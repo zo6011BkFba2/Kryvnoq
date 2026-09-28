@@ -29,6 +29,13 @@ app.UseRouting();
 
 app.UseAuthorization();
 
+// Redirect root URL to Dashboard as the application's landing page
+app.MapGet("/", context =>
+{
+    context.Response.Redirect("/Dashboard");
+    return System.Threading.Tasks.Task.CompletedTask;
+});
+
 app.MapStaticAssets();
 app.MapRazorPages()
    .WithStaticAssets();

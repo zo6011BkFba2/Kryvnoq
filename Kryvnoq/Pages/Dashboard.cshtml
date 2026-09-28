@@ -3,7 +3,80 @@
     ViewData["Title"] = "Dashboard";
 }
 
-<div class="container">
-    <h1>Dashboard</h1>
-    <p>This is the placeholder Dashboard page. Replace with actual dashboard content.</p>
+<style>
+    /* Dashboard four-quadrant responsive grid */
+    .dashboard-root {
+        box-sizing: border-box;
+        padding: 1rem;
+        min-height: calc(100vh - 3.5rem); /* leaves room for header; adjust if needed */
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        gap: 1rem;
+        align-items: stretch;
+        justify-items: stretch;
+        background: transparent;
+        width: 100%;
+    }
+
+    .quadrant {
+        background: var(--bs-body-bg, #fff);
+        border: 1px solid rgba(0,0,0,0.08);
+        border-radius: .5rem;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: .5rem;
+        overflow: auto;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+
+    .quadrant .title {
+        font-size: 1.25rem;
+        font-weight: 600;
+    }
+
+    .quadrant .content {
+        flex: 1 1 auto;
+    }
+
+    /* Small screens: stack quadrants vertically for better readability */
+    @@media (max-width: 767.98px) {
+        .dashboard-root {
+            grid-template-columns: 1fr;
+            grid-template-rows: repeat(4, minmax(120px, auto));
+            min-height: auto;
+        }
+    }
+</style>
+
+<div class="dashboard-root">
+    <section class="quadrant" aria-labelledby="q1">
+        <div class="title" id="q1">Overview</div>
+        <div class="content">
+            <p>Top-left quadrant. Use this area for summary metrics, charts, or quick actions.</p>
+        </div>
+    </section>
+
+    <section class="quadrant" aria-labelledby="q2">
+        <div class="title" id="q2">Activity</div>
+        <div class="content">
+            <p>Top-right quadrant. Place activity feeds, recent uploads, or logs here.</p>
+        </div>
+    </section>
+
+    <section class="quadrant" aria-labelledby="q3">
+        <div class="title" id="q3">Analysis</div>
+        <div class="content">
+            <p>Bottom-left quadrant. Ideal for analysis controls, filters, or model outputs.</p>
+        </div>
+    </section>
+
+    <section class="quadrant" aria-labelledby="q4">
+        <div class="title" id="q4">Details</div>
+        <div class="content">
+            <p>Bottom-right quadrant. Use for detailed tables, item inspectors, or contextual help.</p>
+        </div>
+    </section>
 </div>
+

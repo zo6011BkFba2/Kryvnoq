@@ -5,10 +5,9 @@ namespace Kryvnoq.Pages
 {
     public class IndexModel : PageModel
     {
-        public IActionResult OnGet()
+        public void OnGet()
         {
-            // Redirect root to the Dashboard as the application's landing page
-            return RedirectToPage("/Dashboard");
+
         }
     }
 }
