@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Xml.Linq;
+using System.Text.RegularExpressions;
 using Kryvnoq.Data;
 using Kryvnoq.Models;
 using Microsoft.EntityFrameworkCore;
@@ -105,28 +106,46 @@ namespace Kryvnoq.Services
 
                             var status = "Open";
 
-                            string? mitigation = null;
-                            var solutionElem = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "solution", StringComparison.OrdinalIgnoreCase));
-                            if (solutionElem != null) mitigation = solutionElem.Value?.Trim();
-                            else
-                            {
-                                var pluginOutput = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "plugin_output", StringComparison.OrdinalIgnoreCase));
-                                if (pluginOutput != null) mitigation = pluginOutput.Value?.Trim();
+                                string? mitigation = null;
+                                var solutionElem = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "solution", StringComparison.OrdinalIgnoreCase));
+                                if (solutionElem != null) mitigation = solutionElem.Value?.Trim();
                                 else
                                 {
-                                    var syn = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "synopsis", StringComparison.OrdinalIgnoreCase));
-                                    if (syn != null) mitigation = syn.Value?.Trim();
+                                    var pluginOutput = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "plugin_output", StringComparison.OrdinalIgnoreCase));
+                                    if (pluginOutput != null) mitigation = pluginOutput.Value?.Trim();
+                                    else
+                                    {
+                                        var syn = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "synopsis", StringComparison.OrdinalIgnoreCase));
+                                        if (syn != null) mitigation = syn.Value?.Trim();
+                                    }
                                 }
-                            }
 
-                            var vuln = new Vulnerability
-                            {
-                                CVE = string.IsNullOrWhiteSpace(cve) ? null : cve,
-                                Host = string.IsNullOrWhiteSpace(hostName) ? null : hostName,
-                                Severity = severity,
-                                Status = status,
-                                Mitigation = mitigation
-                            };
+                                // Normalize trivial/placeholder mitigation values (e.g., "n/a", "N/A", "none") to null
+                                if (!string.IsNullOrWhiteSpace(mitigation))
+                                {
+                                    var m = mitigation.Trim();
+                                    if (Regex.IsMatch(m, "^(n\\/?a|none|not applicable)$", RegexOptions.IgnoreCase))
+                                    {
+                                        mitigation = null;
+                                    }
+                                }
+
+                                var vuln = new Vulnerability
+                                {
+                                    CVE = string.IsNullOrWhiteSpace(cve) ? null : cve,
+                                    Host = string.IsNullOrWhiteSpace(hostName) ? null : hostName,
+                                    Severity = severity,
+                                    Status = status,
+                                    Mitigation = mitigation
+                                };
+
+                                // Skip entries that have no CVE and no meaningful mitigation text.
+                                // Some Nessus output contains generic informational items without remediation or identifiers; skip those.
+                                if (string.IsNullOrWhiteSpace(vuln.CVE) && string.IsNullOrWhiteSpace(vuln.Mitigation))
+                                {
+                                    // nothing meaningful to store for this ReportItem
+                                    continue;
+                                }
 
                                 vulnerabilities.Add(vuln);
 

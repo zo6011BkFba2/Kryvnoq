@@ -9,7 +9,9 @@
     .dashboard-root {
         box-sizing: border-box;
         padding: 1rem;
-        min-height: calc(100vh - 3.5rem); /* leaves room for header; adjust if needed */
+        /* give a reasonable viewport-based height so the dashboard isn't overly tall */
+        min-height: 55vh;
+        max-height: 75vh;
         display: grid;
         grid-template-columns: 1fr 1fr;
         grid-template-rows: 1fr 1fr;
@@ -69,7 +71,7 @@
             }
             else
             {
-                <div class="table-responsive" style="max-height:360px; overflow:auto;">
+                <div class="table-responsive" style="max-height:260px; overflow:auto;">
                     <table class="table table-sm table-striped table-hover">
                         <thead class="table-light sticky-top">
                             <tr>
