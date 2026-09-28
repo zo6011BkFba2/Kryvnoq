@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,9 @@ namespace Kryvnoq.Pages
         public int InfoCount { get; set; }
         public int UnknownCount { get; set; }
         public int TotalCount { get; set; }
+        public List<Tutorial> Tutorials { get; set; } = new List<Tutorial>();
+        // Grouped by category (first tag or 'Uncategorized')
+        public Dictionary<string, List<Tutorial>> TutorialGroups { get; set; } = new Dictionary<string, List<Tutorial>>();
 
         public async Task OnGetAsync()
         {
@@ -35,14 +39,14 @@ namespace Kryvnoq.Pages
                 .ToListAsync();
 
             // Compute overall severity counts
-            var groups = await _db.Vulnerabilities
+            var severityGroups = await _db.Vulnerabilities
                 .AsNoTracking()
                 .GroupBy(v => v.Severity ?? "Unknown")
                 .Select(g => new { Severity = g.Key, Count = g.Count() })
                 .ToListAsync();
 
             int severe = 0, high = 0, medium = 0, low = 0, info = 0, unknown = 0;
-            foreach (var g in groups)
+            foreach (var g in severityGroups)
             {
                 var s = (g.Severity ?? string.Empty).Trim();
                 switch (s.ToLowerInvariant())
@@ -77,6 +81,24 @@ namespace Kryvnoq.Pages
             InfoCount = info;
             UnknownCount = unknown;
             TotalCount = severe + high + medium + low + info + unknown;
+
+            // Load tutorials and group them by first relational tag
+            Tutorials = await _db.Tutorials.AsNoTracking().OrderBy(t => t.Title).ToListAsync();
+            var groups = new Dictionary<string, List<Tutorial>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var t in Tutorials)
+            {
+                var tag = "Uncategorized";
+                if (!string.IsNullOrWhiteSpace(t.RelationalTags))
+                {
+                    var first = t.RelationalTags.Split(',').Select(s => s.Trim()).FirstOrDefault(s => !string.IsNullOrEmpty(s));
+                    if (!string.IsNullOrEmpty(first)) tag = first!;
+                }
+
+                if (!groups.ContainsKey(tag)) groups[tag] = new List<Tutorial>();
+                groups[tag].Add(t);
+            }
+
+            TutorialGroups = groups;
         }
     }
 }

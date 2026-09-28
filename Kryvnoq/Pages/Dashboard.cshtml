@@ -129,7 +129,53 @@
     <section class="quadrant" aria-labelledby="q4">
         <div class="title" id="q4">Details</div>
         <div class="content">
-            <p>Bottom-right quadrant. Use for detailed tables, item inspectors, or contextual help.</p>
+            <div class="mb-2"><strong>Learning Hub</strong> — categorized tutorials and guides.</div>
+
+            @if (Model.TutorialGroups == null || !Model.TutorialGroups.Any())
+            {
+                <div class="alert alert-light">No tutorials available.</div>
+            }
+            else
+            {
+                foreach (var grp in Model.TutorialGroups)
+                {
+                    <div class="mb-3">
+                        <h6 class="mb-2">@grp.Key</h6>
+                        <div class="row g-2">
+                            @foreach (var t in grp.Value)
+                            {
+                                <div class="col-12 col-md-6">
+                                    <div class="card h-100">
+                                        <div class="card-body">
+                                            <h5 class="card-title">@t.Title</h5>
+                                            @if (!string.IsNullOrEmpty(t.Description))
+                                            {
+                                                <p class="card-text">@t.Description</p>
+                                            }
+                                            @if (!string.IsNullOrEmpty(t.StepByStepInstructions))
+                                            {
+                                                <details>
+                                                    <summary>Step-by-step</summary>
+                                                    <pre class="small">@t.StepByStepInstructions</pre>
+                                                </details>
+                                            }
+                                            @if (!string.IsNullOrEmpty(t.RelationalTags))
+                                            {
+                                                <div class="mt-2">
+                                                    @foreach (var tag in t.RelationalTags.Split(',').Select(s => s.Trim()).Where(s => !string.IsNullOrEmpty(s)))
+                                                    {
+                                                        <span class="badge bg-secondary me-1">@tag</span>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            }
         </div>
     </section>
 </div>
