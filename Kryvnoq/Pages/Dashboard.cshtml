@@ -102,9 +102,20 @@
     </section>
 
     <section class="quadrant" aria-labelledby="q2">
-        <div class="title" id="q2">Activity</div>
+        <div class="title" id="q2">Severity Distribution</div>
         <div class="content">
-            <p>Top-right quadrant. Place activity feeds, recent uploads, or logs here.</p>
+            <div class="d-flex flex-column">
+                <div class="mb-2"><strong>Total items:</strong> @Model.TotalCount</div>
+                <div class="mb-1"><strong>Severe:</strong> @Model.SevereCount</div>
+                <div class="mb-1"><strong>High:</strong> @Model.HighCount</div>
+                <div class="mb-1"><strong>Medium:</strong> @Model.MediumCount</div>
+                <div class="mb-1"><strong>Low:</strong> @Model.LowCount</div>
+                <div class="mb-1"><strong>Info:</strong> @Model.InfoCount</div>
+                @if (Model.UnknownCount > 0)
+                {
+                    <div class="mt-2 text-muted small">Unknown/Other severities: @Model.UnknownCount</div>
+                }
+            </div>
         </div>
     </section>
 

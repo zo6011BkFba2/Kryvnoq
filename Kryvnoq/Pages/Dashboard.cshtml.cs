@@ -17,6 +17,13 @@ namespace Kryvnoq.Pages
         }
 
         public List<Vulnerability> Vulnerabilities { get; set; } = new List<Vulnerability>();
+        public int SevereCount { get; set; }
+        public int HighCount { get; set; }
+        public int MediumCount { get; set; }
+        public int LowCount { get; set; }
+        public int InfoCount { get; set; }
+        public int UnknownCount { get; set; }
+        public int TotalCount { get; set; }
 
         public async Task OnGetAsync()
         {
@@ -26,6 +33,50 @@ namespace Kryvnoq.Pages
                 .OrderByDescending(v => v.ID)
                 .Take(200)
                 .ToListAsync();
+
+            // Compute overall severity counts
+            var groups = await _db.Vulnerabilities
+                .AsNoTracking()
+                .GroupBy(v => v.Severity ?? "Unknown")
+                .Select(g => new { Severity = g.Key, Count = g.Count() })
+                .ToListAsync();
+
+            int severe = 0, high = 0, medium = 0, low = 0, info = 0, unknown = 0;
+            foreach (var g in groups)
+            {
+                var s = (g.Severity ?? string.Empty).Trim();
+                switch (s.ToLowerInvariant())
+                {
+                    case "critical":
+                    case "severe":
+                        severe += g.Count;
+                        break;
+                    case "high":
+                        high += g.Count;
+                        break;
+                    case "medium":
+                        medium += g.Count;
+                        break;
+                    case "low":
+                        low += g.Count;
+                        break;
+                    case "info":
+                    case "information":
+                        info += g.Count;
+                        break;
+                    default:
+                        unknown += g.Count;
+                        break;
+                }
+            }
+
+            SevereCount = severe;
+            HighCount = high;
+            MediumCount = medium;
+            LowCount = low;
+            InfoCount = info;
+            UnknownCount = unknown;
+            TotalCount = severe + high + medium + low + info + unknown;
         }
     }
 }
