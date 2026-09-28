@@ -1,0 +1,20 @@
+@page
+@model Kryvnoq.Pages.UploadScanModel
+@{
+    Layout = "_Layout";
+}
+
+<h2>Upload Nessus Scan</h2>
+
+<form method="post" enctype="multipart/form-data">
+    <div class="mb-3">
+        <label for="file" class="form-label">Nessus file (.nessus or .xml)</label>
+        <input class="form-control" type="file" id="file" name="file" />
+    </div>
+    <button type="submit" class="btn btn-primary">Upload</button>
+</form>
+
+@if (Model.ResultMessage != null)
+{
+    <div class="alert alert-info mt-3">@Model.ResultMessage</div>
+}
