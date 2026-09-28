@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Kryvnoq.Data;
 using Kryvnoq.Models;
@@ -25,6 +27,14 @@ namespace Kryvnoq.Pages
         public int InfoCount { get; set; }
         public int UnknownCount { get; set; }
         public int TotalCount { get; set; }
+        // Chat support (stored in TempData as JSON)
+        [BindProperty]
+        public string? ChatInput { get; set; }
+
+        [TempData]
+        public string? ChatHistoryJson { get; set; }
+
+        public List<string> ChatMessages { get; set; } = new List<string>();
         public List<Tutorial> Tutorials { get; set; } = new List<Tutorial>();
         // Grouped by category (first tag or 'Uncategorized')
         public Dictionary<string, List<Tutorial>> TutorialGroups { get; set; } = new Dictionary<string, List<Tutorial>>();
@@ -99,6 +109,44 @@ namespace Kryvnoq.Pages
             }
 
             TutorialGroups = groups;
+        }
+        public async Task<IActionResult> OnPostSendChat()
+        {
+            // Load existing chat history from TempData (if any)
+            if (!string.IsNullOrEmpty(ChatHistoryJson))
+            {
+                try
+                {
+                    ChatMessages = JsonSerializer.Deserialize<List<string>>(ChatHistoryJson) ?? new List<string>();
+                }
+                catch
+                {
+                    ChatMessages = new List<string>();
+                }
+            }
+
+            // Append new message if provided
+            if (!string.IsNullOrWhiteSpace(ChatInput))
+            {
+                ChatMessages.Add(ChatInput.Trim());
+            }
+
+            // Persist chat history and clear input for subsequent render
+            ChatHistoryJson = JsonSerializer.Serialize(ChatMessages);
+            ChatInput = string.Empty;
+
+            // Rebuild page model so computed data is present for the immediate render
+            await OnGetAsync();
+            return Page();
+        }
+
+        public async Task<IActionResult> OnPostClearChat()
+        {
+            ChatMessages = new List<string>();
+            ChatHistoryJson = JsonSerializer.Serialize(ChatMessages);
+            ChatInput = string.Empty;
+            await OnGetAsync();
+            return Page();
         }
     }
 }

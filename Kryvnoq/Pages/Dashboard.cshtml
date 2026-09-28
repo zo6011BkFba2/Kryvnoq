@@ -122,7 +122,34 @@
     <section class="quadrant" aria-labelledby="q3">
         <div class="title" id="q3">Analysis</div>
         <div class="content">
-            <p>Bottom-left quadrant. Ideal for analysis controls, filters, or model outputs.</p>
+            <p>Bottom-left quadrant. Use the chat for quick notes, queries, or walkthroughs.</p>
+
+            <div class="card">
+                <div class="card-body" style="max-height:220px; overflow:auto;">
+                    @if (Model.ChatMessages == null || !Model.ChatMessages.Any())
+                    {
+                        <div class="text-muted">No chat history.</div>
+                    }
+                    else
+                    {
+                        <div>
+                            @foreach (var m in Model.ChatMessages)
+                            {
+                                <div class="mb-1">@m</div>
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="card-footer">
+                    <form method="post" asp-page-handler="SendChat" class="d-flex gap-2">
+                        <input name="ChatInput" class="form-control form-control-sm" placeholder="Enter message" value="@Model.ChatInput" />
+                        <button type="submit" class="btn btn-sm btn-primary">Send</button>
+                    </form>
+                    <form method="post" asp-page-handler="ClearChat" class="mt-2">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Clear</button>
+                    </form>
+                </div>
+            </div>
         </div>
     </section>
 
