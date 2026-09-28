@@ -12,11 +12,13 @@ namespace Kryvnoq.Pages
     {
         private readonly INessusParser _parser;
         private readonly ILogger<UploadScanModel> _logger;
+        private readonly Microsoft.AspNetCore.Hosting.IWebHostEnvironment _env;
 
-        public UploadScanModel(INessusParser parser, ILogger<UploadScanModel> logger)
+        public UploadScanModel(INessusParser parser, ILogger<UploadScanModel> logger, Microsoft.AspNetCore.Hosting.IWebHostEnvironment env)
         {
             _parser = parser;
             _logger = logger;
+            _env = env;
         }
 
         [BindProperty]
@@ -51,7 +53,14 @@ namespace Kryvnoq.Pages
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Upload failed");
-                ResultMessage = "Failed to process the uploaded file.";
+                if (_env.IsDevelopment())
+                {
+                    ResultMessage = "Failed to process the uploaded file: " + ex.ToString();
+                }
+                else
+                {
+                    ResultMessage = "Failed to process the uploaded file.";
+                }
             }
 
             return Page();

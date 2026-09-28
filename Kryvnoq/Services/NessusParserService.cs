@@ -33,123 +33,125 @@ namespace Kryvnoq.Services
         {
             if (!IsSupportedFile(fileName)) throw new ArgumentException("Unsupported file type", nameof(fileName));
 
-            XDocument doc;
+            // Stream-parse the Nessus XML to avoid loading entire document into memory and
+            // to process host/reportitem elements incrementally.
+            var vulnerabilities = new List<Vulnerability>();
+            const int batchSize = 200;
+
             try
             {
-                // Load the XML document from stream
-                doc = XDocument.Load(fileStream);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to load Nessus XML document");
-                throw;
-            }
+                var settings = new System.Xml.XmlReaderSettings { IgnoreComments = true, IgnoreWhitespace = true };
+                using var reader = System.Xml.XmlReader.Create(fileStream, settings);
 
-            // Find report hosts
-            // Nessus files typically have: /NessusClientData_v2/Report/ReportHost/ReportItem
-            var ns = doc.Root?.GetDefaultNamespace();
-
-            IEnumerable<XElement> reportHosts = Enumerable.Empty<XElement>();
-            if (doc.Root == null)
-            {
-                return 0;
-            }
-
-            // Try common paths
-            reportHosts = doc.Descendants().Where(e => string.Equals(e.Name.LocalName, "ReportHost", StringComparison.OrdinalIgnoreCase));
-
-            var vulnerabilities = new List<Vulnerability>();
-
-            foreach (var hostElem in reportHosts)
-            {
-                var hostName = hostElem.Attribute("name")?.Value ?? hostElem.Element("HostName")?.Value ?? string.Empty;
-
-                var reportItems = hostElem.Elements().Where(e => string.Equals(e.Name.LocalName, "ReportItem", StringComparison.OrdinalIgnoreCase));
-                foreach (var item in reportItems)
+                int totalSaved = 0;
+                while (reader.ReadToFollowing("ReportHost"))
                 {
+                    // Create a subtree reader and ensure it's positioned before loading
+                    using var sub = reader.ReadSubtree();
+                    // Advance the subtree reader to the element
+                    if (!sub.Read())
+                    {
+                        _logger.LogWarning("Empty ReportHost subtree encountered, skipping.");
+                        continue;
+                    }
+
+                    XElement hostElem;
                     try
                     {
-                        // CVE: may be in child elements named cve
-                        string? cve = null;
-                        var cveElem = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "cve", StringComparison.OrdinalIgnoreCase));
-                        if (cveElem != null)
-                        {
-                            cve = cveElem.Value?.Trim();
-                        }
+                        hostElem = XElement.Load(sub);
+                    }
+                    catch (System.Xml.XmlException xex)
+                    {
+                        _logger.LogWarning(xex, "Failed to load ReportHost subtree, skipping.");
+                        continue;
+                    }
 
-                        // Severity: attribute 'severity' often numeric (0-4)
-                        string severity = "Unknown";
-                        var sevAttr = item.Attribute("severity")?.Value;
-                        if (!string.IsNullOrEmpty(sevAttr) && int.TryParse(sevAttr, out var sevInt))
+                    var hostName = hostElem.Attribute("name")?.Value ?? hostElem.Element("HostName")?.Value ?? string.Empty;
+
+                    var reportItems = hostElem.Elements().Where(e => string.Equals(e.Name.LocalName, "ReportItem", StringComparison.OrdinalIgnoreCase));
+                    foreach (var item in reportItems)
+                    {
+                        try
                         {
-                            severity = sevInt switch
+                            string? cve = null;
+                            var cveElem = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "cve", StringComparison.OrdinalIgnoreCase));
+                            if (cveElem != null) cve = cveElem.Value?.Trim();
+
+                            string severity = "Unknown";
+                            var sevAttr = item.Attribute("severity")?.Value;
+                            if (!string.IsNullOrEmpty(sevAttr) && int.TryParse(sevAttr, out var sevInt))
                             {
-                                0 => "Info",
-                                1 => "Low",
-                                2 => "Medium",
-                                3 => "High",
-                                4 => "Critical",
-                                _ => "Unknown"
-                            };
-                        }
-                        else
-                        {
-                            // maybe text node like "High"
-                            var sevElem = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "severity", StringComparison.OrdinalIgnoreCase));
-                            if (sevElem != null) severity = sevElem.Value?.Trim() ?? severity;
-                        }
-
-                        // Status: Nessus doesn't include remediation status; default to Open
-                        var status = "Open";
-
-                        // Mitigation: try 'solution' element or 'plugin_output' or 'synopsis'
-                        string? mitigation = null;
-                        var solutionElem = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "solution", StringComparison.OrdinalIgnoreCase));
-                        if (solutionElem != null) mitigation = solutionElem.Value?.Trim();
-                        else
-                        {
-                            var pluginOutput = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "plugin_output", StringComparison.OrdinalIgnoreCase));
-                            if (pluginOutput != null) mitigation = pluginOutput.Value?.Trim();
+                                severity = sevInt switch
+                                {
+                                    0 => "Info",
+                                    1 => "Low",
+                                    2 => "Medium",
+                                    3 => "High",
+                                    4 => "Critical",
+                                    _ => "Unknown"
+                                };
+                            }
                             else
                             {
-                                var syn = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "synopsis", StringComparison.OrdinalIgnoreCase));
-                                if (syn != null) mitigation = syn.Value?.Trim();
+                                var sevElem = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "severity", StringComparison.OrdinalIgnoreCase));
+                                if (sevElem != null) severity = sevElem.Value?.Trim() ?? severity;
+                            }
+
+                            var status = "Open";
+
+                            string? mitigation = null;
+                            var solutionElem = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "solution", StringComparison.OrdinalIgnoreCase));
+                            if (solutionElem != null) mitigation = solutionElem.Value?.Trim();
+                            else
+                            {
+                                var pluginOutput = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "plugin_output", StringComparison.OrdinalIgnoreCase));
+                                if (pluginOutput != null) mitigation = pluginOutput.Value?.Trim();
+                                else
+                                {
+                                    var syn = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "synopsis", StringComparison.OrdinalIgnoreCase));
+                                    if (syn != null) mitigation = syn.Value?.Trim();
+                                }
+                            }
+
+                            var vuln = new Vulnerability
+                            {
+                                CVE = string.IsNullOrWhiteSpace(cve) ? null : cve,
+                                Host = string.IsNullOrWhiteSpace(hostName) ? null : hostName,
+                                Severity = severity,
+                                Status = status,
+                                Mitigation = mitigation
+                            };
+
+                            vulnerabilities.Add(vuln);
+
+                            if (vulnerabilities.Count >= batchSize)
+                            {
+                                await _db.Vulnerabilities.AddRangeAsync(vulnerabilities);
+                                await _db.SaveChangesAsync();
+                                totalSaved += vulnerabilities.Count;
+                                vulnerabilities.Clear();
                             }
                         }
-
-                        var vuln = new Vulnerability
+                        catch (Exception ex)
                         {
-                            CVE = string.IsNullOrWhiteSpace(cve) ? null : cve,
-                            Host = string.IsNullOrWhiteSpace(hostName) ? null : hostName,
-                            Severity = severity,
-                            Status = status,
-                            Mitigation = mitigation
-                        };
-
-                        vulnerabilities.Add(vuln);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "Skipping a ReportItem due to parse error");
+                            _logger.LogWarning(ex, "Skipping a ReportItem due to parse error");
+                        }
                     }
                 }
-            }
 
-            if (vulnerabilities.Count == 0)
-            {
-                return 0;
-            }
+                // Save any remaining vulnerabilities
+                if (vulnerabilities.Count > 0)
+                {
+                    await _db.Vulnerabilities.AddRangeAsync(vulnerabilities);
+                    await _db.SaveChangesAsync();
+                    totalSaved += vulnerabilities.Count;
+                }
 
-            // Persist to database
-            try
-            {
-                await _db.Vulnerabilities.AddRangeAsync(vulnerabilities);
-                var saved = await _db.SaveChangesAsync();
-                return vulnerabilities.Count;
+                return totalSaved;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to save parsed vulnerabilities to database");
+                _logger.LogError(ex, "Failed to parse and save Nessus file");
                 throw;
             }
         }

@@ -9,7 +9,7 @@
 <form method="post" enctype="multipart/form-data">
     <div class="mb-3">
         <label for="file" class="form-label">Nessus file (.nessus or .xml)</label>
-        <input type="file" name="UploadFile" class="form-control" />
+        <input type="file" id="fileInput" name="UploadFile" class="form-control" />
     </div>
     <button type="submit" class="btn btn-primary">Upload and Parse</button>
     @Html.AntiForgeryToken()
@@ -19,3 +19,9 @@
 {
     <div class="alert alert-info mt-3">@Model.Message</div>
 }
+
+@if (Model.IsDevelopment)
+{
+    <div class="alert alert-secondary mt-3">Database reset moved to <a asp-page="/DevTools">Dev Tools</a>.</div>
+}
+
