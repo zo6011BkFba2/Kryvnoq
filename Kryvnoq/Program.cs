@@ -1,7 +1,17 @@
+using Microsoft.EntityFrameworkCore;
+using Kryvnoq.Data;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorPages();
+
+// Configure Entity Framework Core DbContext (using SQLite by default).
+// Ensure you have the Microsoft.EntityFrameworkCore.Sqlite package installed.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=app.db";
+builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
+// Register the Nessus parser service
+builder.Services.AddScoped<Kryvnoq.Services.INessusParser, Kryvnoq.Services.NessusParserService>();
 
 var app = builder.Build();
 
