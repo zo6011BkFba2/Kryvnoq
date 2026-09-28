@@ -73,9 +73,15 @@ namespace Kryvnoq.Services
                     {
                         try
                         {
-                            string? cve = null;
-                            var cveElem = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "cve", StringComparison.OrdinalIgnoreCase));
-                            if (cveElem != null) cve = cveElem.Value?.Trim();
+                                // Collect CVE information from any descendant elements that mention 'cve'.
+                                // Some Nessus files put CVE entries in multiple nodes or a parent node; join them if present.
+                                string? cve = null;
+                                var cveElems = item.Descendants().Where(d => d.Name.LocalName != null && d.Name.LocalName.IndexOf("cve", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+                                if (cveElems.Count > 0)
+                                {
+                                    var parts = cveElems.Select(x => x.Value?.Trim()).Where(s => !string.IsNullOrEmpty(s));
+                                    cve = string.Join(";", parts);
+                                }
 
                             string severity = "Unknown";
                             var sevAttr = item.Attribute("severity")?.Value;
@@ -122,15 +128,34 @@ namespace Kryvnoq.Services
                                 Mitigation = mitigation
                             };
 
-                            vulnerabilities.Add(vuln);
+                                vulnerabilities.Add(vuln);
 
-                            if (vulnerabilities.Count >= batchSize)
-                            {
-                                await _db.Vulnerabilities.AddRangeAsync(vulnerabilities);
-                                await _db.SaveChangesAsync();
-                                totalSaved += vulnerabilities.Count;
-                                vulnerabilities.Clear();
-                            }
+                                if (vulnerabilities.Count >= batchSize)
+                                {
+                                    // De-duplicate against existing DB rows to avoid inserting duplicates
+                                    var hosts = vulnerabilities.Select(x => x.Host ?? string.Empty).Distinct().ToList();
+                                    var existing = await _db.Vulnerabilities.AsNoTracking().Where(v => hosts.Contains(v.Host ?? string.Empty)).ToListAsync();
+                                    var existingKeys = new HashSet<string>(existing.Select(e => $"{e.Host}||{e.CVE}||{e.Mitigation}"), StringComparer.OrdinalIgnoreCase);
+
+                                    var toAdd = new List<Vulnerability>();
+                                    var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                                    foreach (var cand in vulnerabilities)
+                                    {
+                                        var key = $"{cand.Host}||{cand.CVE}||{cand.Mitigation}";
+                                        if (existingKeys.Contains(key) || seen.Contains(key)) continue;
+                                        seen.Add(key);
+                                        toAdd.Add(cand);
+                                    }
+
+                                    if (toAdd.Count > 0)
+                                    {
+                                        await _db.Vulnerabilities.AddRangeAsync(toAdd);
+                                        await _db.SaveChangesAsync();
+                                        totalSaved += toAdd.Count;
+                                    }
+
+                                    vulnerabilities.Clear();
+                                }
                         }
                         catch (Exception ex)
                         {
@@ -139,12 +164,29 @@ namespace Kryvnoq.Services
                     }
                 }
 
-                // Save any remaining vulnerabilities
+                // Save any remaining vulnerabilities (apply same de-duplication as above)
                 if (vulnerabilities.Count > 0)
                 {
-                    await _db.Vulnerabilities.AddRangeAsync(vulnerabilities);
-                    await _db.SaveChangesAsync();
-                    totalSaved += vulnerabilities.Count;
+                    var hosts = vulnerabilities.Select(x => x.Host ?? string.Empty).Distinct().ToList();
+                    var existing = await _db.Vulnerabilities.AsNoTracking().Where(v => hosts.Contains(v.Host ?? string.Empty)).ToListAsync();
+                    var existingKeys = new HashSet<string>(existing.Select(e => $"{e.Host}||{e.CVE}||{e.Mitigation}"), StringComparer.OrdinalIgnoreCase);
+
+                    var toAdd = new List<Vulnerability>();
+                    var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var cand in vulnerabilities)
+                    {
+                        var key = $"{cand.Host}||{cand.CVE}||{cand.Mitigation}";
+                        if (existingKeys.Contains(key) || seen.Contains(key)) continue;
+                        seen.Add(key);
+                        toAdd.Add(cand);
+                    }
+
+                    if (toAdd.Count > 0)
+                    {
+                        await _db.Vulnerabilities.AddRangeAsync(toAdd);
+                        await _db.SaveChangesAsync();
+                        totalSaved += toAdd.Count;
+                    }
                 }
 
                 return totalSaved;

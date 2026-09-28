@@ -1,4 +1,5 @@
 @page
+@model Kryvnoq.Pages.DashboardModel
 @{
     ViewData["Title"] = "Dashboard";
 }
@@ -52,12 +53,49 @@
 
 <div class="dashboard-root">
     <section class="quadrant" aria-labelledby="q1">
-        <div class="title" id="q1">Overview</div>
+        <div class="title" id="q1">Vulnerabilities</div>
         <div class="content">
-            <p>Top-left quadrant. Use this area for summary metrics, charts, or quick actions.</p>
-            <div class="mt-2">
-                <a class="btn btn-primary" href="/Upload">Upload Nessus Scan</a>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="small text-muted">Showing recent vulnerabilities</div>
+                <div>
+                    <a class="btn btn-sm btn-primary" href="/Upload">Upload Scan</a>
+                    <a class="btn btn-sm btn-secondary" asp-page="/DevTools">Dev Tools</a>
+                </div>
             </div>
+
+            @if (Model.Vulnerabilities == null || !Model.Vulnerabilities.Any())
+            {
+                <div class="alert alert-light">No vulnerabilities found.</div>
+            }
+            else
+            {
+                <div class="table-responsive" style="max-height:360px; overflow:auto;">
+                    <table class="table table-sm table-striped table-hover">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th scope="col">CVE</th>
+                                <th scope="col">Host</th>
+                                <th scope="col">Severity</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Mitigation</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var v in Model.Vulnerabilities)
+                        {
+                            <tr>
+                                <td>@(string.IsNullOrEmpty(v.CVE) ? "—" : v.CVE)</td>
+                                <td>@(string.IsNullOrEmpty(v.Host) ? "—" : v.Host)</td>
+                                <td>@(string.IsNullOrEmpty(v.Severity) ? "—" : v.Severity)</td>
+                                <td>@(string.IsNullOrEmpty(v.Status) ? "—" : v.Status)</td>
+                                <td>@(string.IsNullOrEmpty(v.Mitigation) ? "—" : v.Mitigation)</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
         </div>
     </section>
 
