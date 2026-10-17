@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Kryvnoq.Data;
 using System.Text;
 using System.Text.Json;
-
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -12,6 +11,8 @@ builder.Services.AddRazorPages();
 builder.Services.AddHttpClient("ollama", c =>
 {
     c.BaseAddress = new Uri(builder.Configuration["Ollama:BaseUrl"] ?? "http://localhost:11434");
+    // Increase timeout to avoid premature cancellation for longer-running requests.
+    c.Timeout = TimeSpan.FromMinutes(5);
 });
 
 // Configure Entity Framework Core DbContext (using SQLite by default).
@@ -63,16 +64,22 @@ app.MapPost("/api/ai/chat", async (HttpContext http, IHttpClientFactory clientFa
 
     var payload = new { model = model, prompt = prompt };
     var client = clientFactory.CreateClient("ollama");
-    var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+    using var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
     // Forward request to local Ollama /api/generate endpoint
-    var resp = await client.PostAsync("/api/generate", content);
-    if (!resp.IsSuccessStatusCode)
+    try
     {
-        return Results.StatusCode((int)resp.StatusCode);
-    }
+        // Pass the ASP.NET request cancellation token so aborting the client request
+        // (e.g. via AbortController in the browser) will cancel the outbound Ollama call
+        using var resp = await client.PostAsync("/api/generate", content, http.RequestAborted);
+        if (!resp.IsSuccessStatusCode)
+        {
+            var err = await resp.Content.ReadAsStringAsync();
+            return Results.StatusCode((int)resp.StatusCode);
+        }
 
-    var body = await resp.Content.ReadAsStringAsync();
+        var body = await resp.Content.ReadAsStringAsync();
+
 
     // Ollama may stream newline-delimited JSON objects. Parse each line and
     // concatenate any 'response' fields into a single plain-text reply.
@@ -102,6 +109,17 @@ app.MapPost("/api/ai/chat", async (HttpContext http, IHttpClientFactory clientFa
     var reply = sb.ToString();
     // Return plain text to the client; client JS expects text.
     return Results.Content(reply, "text/plain");
+    }
+    catch (OperationCanceledException)
+    {
+        // The request was cancelled (client disconnected/aborted). Return 499 (Client Closed Request)
+        return Results.StatusCode(499);
+    }
+    catch (Exception)
+    {
+        // Unexpected error communicating with Ollama
+        return Results.StatusCode(502);
+    }
 });
 
 // Ensure the database and tables exist on startup. This uses EnsureCreated for

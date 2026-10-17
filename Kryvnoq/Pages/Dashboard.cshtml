@@ -146,26 +146,25 @@
 
             <div class="card">
                 <div id="ai-chat-body" class="card-body">
-                    @if (Model.ChatMessages == null || !Model.ChatMessages.Any())
-                    {
-                        <div class="text-muted">No chat history.</div>
-                    }
-                    else
-                    {
-                        <div>
-                            @foreach (var m in Model.ChatMessages)
-                            {
-                                <div class="mb-1">@m</div>
-                            }
-                        </div>
-                    }
+                    <div id="chat-messages-container">
+                        @if (Model.ChatMessages != null && Model.ChatMessages.Any())
+                        {
+                            <div>
+                                @foreach (var m in Model.ChatMessages)
+                                {
+                                    <div class="mb-1">@m</div>
+                                }
+                            </div>
+                        }
+                    </div>
                 </div>
                 <div class="card-footer">
                     <div class="d-flex gap-2">
                         <input id="ai-chat-input" class="form-control form-control-sm" placeholder="Ask the Copilot..." />
                         <button id="ai-chat-send" class="btn btn-sm btn-primary">Send</button>
+                        <button id="ai-chat-stopreset" class="btn btn-sm btn-warning">Stop &amp; Reset</button>
                     </div>
-                    <div class="mt-2">
+                    <div class="mt-2 d-flex gap-2">
                         <button id="ai-chat-clear" class="btn btn-sm btn-outline-secondary">Clear</button>
                     </div>
                 </div>
@@ -173,10 +172,22 @@
 
             <script>
                 (function(){
+                    // Inject a JS representation of current vulnerabilities (limit to first 50 entries)
+                    var vulnerabilities = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Vulnerabilities.Select(v => new { v.CVE, v.Host, v.Severity, v.Status, v.Mitigation }).Take(50)));
+
                     var bodyEl = document.getElementById('ai-chat-body');
+                    var messagesContainer = document.getElementById('chat-messages-container');
                     var input = document.getElementById('ai-chat-input');
                     var sendBtn = document.getElementById('ai-chat-send');
+                    var stopResetBtn = document.getElementById('ai-chat-stopreset');
                     var clearBtn = document.getElementById('ai-chat-clear');
+
+                    // Chat memory key (sessionStorage keeps data per tab until closed)
+                    var CHAT_STORAGE_KEY = 'aiChatMessages_v1';
+                    var messagesCache = [];
+                    var abortController = null;
+
+                    var SYSTEM_PROMPT = `You are a Security Operations Center (SOC) analyst assistant. Provide concise, plain-text responses only. Do not use any markup, formatting, bullet points, numbered lists, headings, code blocks, or JSON. Return only unformatted sentences or short paragraphs. When relevant, include concise triage steps and remediation advice, and prioritize severity, host context, and practical remediation steps.`;
 
                     function escapeHtml(s){
                         return String(s).replace(/[&<>"']/g, function(c){
@@ -184,39 +195,85 @@
                         });
                     }
 
-                    function appendMessage(who, msg){
+                    function appendMessage(who, msg, skipSave){
                         var d = document.createElement('div');
                         d.className = 'mb-1';
                         d.innerHTML = '<strong>' + escapeHtml(who) + ':</strong> ' + escapeHtml(msg);
-                        bodyEl.appendChild(d);
+                        messagesContainer.appendChild(d);
                         bodyEl.scrollTop = bodyEl.scrollHeight;
+                        if (!skipSave) {
+                            messagesCache.push({ who: who, msg: msg });
+                            try { sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messagesCache)); } catch (e) { /* ignore storage errors */ }
+                        }
+                    }
+
+                    // Restore messages from sessionStorage (if any)
+                    try {
+                        var saved = sessionStorage.getItem(CHAT_STORAGE_KEY);
+                        if (saved) {
+                            messagesCache = JSON.parse(saved) || [];
+                            for (var i = 0; i < messagesCache.length; i++) {
+                                var m = messagesCache[i];
+                                appendMessage(m.who, m.msg, true);
+                            }
+                        }
+                    } catch (e) {
+                        // ignore parse/storage errors
                     }
 
                     sendBtn.addEventListener('click', async function(e){
                         e.preventDefault();
-                        var prompt = (input.value || '').trim();
-                        if(!prompt) return;
-                        appendMessage('You', prompt);
+                        var userPrompt = (input.value || '').trim();
+                        if(!userPrompt) return;
+                        appendMessage('You', userPrompt);
                         input.value = '';
                         sendBtn.disabled = true;
                         try{
+                            // Build combined prompt: for now exclude the vulnerability summary and send only the system + user prompts.
+                            var combined = SYSTEM_PROMPT + "\n\nUser:\n" + userPrompt;
+
+                            // AbortController allows stopping a long-running request via the Stop button
+                            abortController = new AbortController();
                             var res = await fetch('/api/ai/chat', {
                                 method: 'POST',
                                 headers: {'Content-Type':'application/json'},
-                                body: JSON.stringify({ prompt: prompt })
+                                body: JSON.stringify({ prompt: combined }),
+                                signal: abortController.signal
                             });
                             var text = await res.text();
                             appendMessage('Copilot', text);
                         }catch(err){
-                            appendMessage('Copilot', 'Error: ' + (err && err.message ? err.message : err));
+                            if (err && err.name === 'AbortError') {
+                                appendMessage('System', 'Request stopped by user.');
+                            } else {
+                                appendMessage('Copilot', 'Error: ' + (err && err.message ? err.message : err));
+                            }
                         }finally{
+                            abortController = null;
                             sendBtn.disabled = false;
                         }
                     });
 
                     clearBtn.addEventListener('click', function(e){
                         e.preventDefault();
-                        bodyEl.innerHTML = '<div class="text-muted">No chat history.</div>';
+                        messagesContainer.innerHTML = '';
+                        messagesCache = [];
+                        try { sessionStorage.removeItem(CHAT_STORAGE_KEY); } catch (e) { }
+                    });
+
+                    stopResetBtn.addEventListener('click', function(e){
+                        e.preventDefault();
+                        // Abort any in-flight request and clear chat memory immediately.
+                        if (abortController) {
+                            try { abortController.abort(); } catch (ex) { }
+                            abortController = null;
+                        }
+                        // Clear UI and stored messages to free memory/resources
+                        messagesContainer.innerHTML = '';
+                        messagesCache = [];
+                        try { sessionStorage.removeItem(CHAT_STORAGE_KEY); } catch (ex) { }
+                        // Indicate reset to the user; do not save this system message to storage
+                        appendMessage('System', 'Chat stopped and reset to default.', true);
                     });
                 })();
             </script>
