@@ -9,14 +9,13 @@
     .dashboard-root {
         box-sizing: border-box;
         padding: 1rem;
-        /* give a reasonable viewport-based height so the dashboard isn't overly tall */
+        /* allow dashboard to grow with content so full data is visible; page will scroll instead of inner panels */
         min-height: 55vh;
-        max-height: 75vh;
         display: grid;
         grid-template-columns: 1fr 1fr;
-        grid-template-rows: 1fr 1fr;
+        grid-auto-rows: minmax(200px, auto);
         gap: 1rem;
-        align-items: stretch;
+        align-items: start;
         justify-items: stretch;
         background: transparent;
         width: 100%;
@@ -30,7 +29,7 @@
         display: flex;
         flex-direction: column;
         gap: .5rem;
-        overflow: auto;
+        overflow: visible; /* allow quadrant to expand to show content */
         box-shadow: 0 1px 2px rgba(0,0,0,0.03);
     }
 
@@ -41,6 +40,27 @@
 
     .quadrant .content {
         flex: 1 1 auto;
+        min-height: 0; /* allow content to shrink so inner overflow works */
+    }
+
+    /* make cards inside quadrants fill available space and scroll internally */
+    .quadrant .card {
+        display: flex;
+        flex-direction: column;
+        height: auto;
+    }
+
+    .quadrant .card .card-body {
+        flex: 0 1 auto;
+        min-height: 0;
+        overflow: visible;
+    }
+
+    /* table container inside vulnerabilities quadrant fills space and scrolls internally */
+    .table-container {
+        flex: 0 1 auto;
+        min-height: 0;
+        overflow: visible;
     }
 
     /* Small screens: stack quadrants vertically for better readability */
@@ -71,7 +91,7 @@
             }
             else
             {
-                <div class="table-responsive" style="max-height:260px; overflow:auto;">
+                <div class="table-responsive table-container">
                     <table class="table table-sm table-striped table-hover">
                         <thead class="table-light sticky-top">
                             <tr>
@@ -125,7 +145,7 @@
             <p>Bottom-left quadrant. Use the chat for quick notes, queries, or walkthroughs.</p>
 
             <div class="card">
-                <div id="ai-chat-body" class="card-body" style="max-height:220px; overflow:auto;">
+                <div id="ai-chat-body" class="card-body">
                     @if (Model.ChatMessages == null || !Model.ChatMessages.Any())
                     {
                         <div class="text-muted">No chat history.</div>
