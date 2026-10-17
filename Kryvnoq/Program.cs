@@ -1,10 +1,18 @@
 using Microsoft.EntityFrameworkCore;
 using Kryvnoq.Data;
+using System.Text;
+using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorPages();
+
+// HttpClient for calling local Ollama API (used by the in-dashboard AI copilot)
+builder.Services.AddHttpClient("ollama", c =>
+{
+    c.BaseAddress = new Uri(builder.Configuration["Ollama:BaseUrl"] ?? "http://localhost:11434");
+});
 
 // Configure Entity Framework Core DbContext (using SQLite by default).
 // Ensure you have the Microsoft.EntityFrameworkCore.Sqlite package installed.
@@ -39,6 +47,62 @@ app.MapGet("/", context =>
 app.MapStaticAssets();
 app.MapRazorPages()
    .WithStaticAssets();
+
+// Minimal proxy endpoint for local Ollama model (gemma4-optimized:latest)
+app.MapPost("/api/ai/chat", async (HttpContext http, IHttpClientFactory clientFactory, IConfiguration cfg) =>
+{
+    // Read request JSON body { prompt: "..." }
+    using var doc = await JsonDocument.ParseAsync(http.Request.Body);
+    if (!doc.RootElement.TryGetProperty("prompt", out var p))
+    {
+        return Results.BadRequest(new { error = "Missing 'prompt' in request body" });
+    }
+    var prompt = p.GetString() ?? string.Empty;
+
+    var model = cfg["Ollama:Model"] ?? "gemma4-optimized:latest";
+
+    var payload = new { model = model, prompt = prompt };
+    var client = clientFactory.CreateClient("ollama");
+    var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+
+    // Forward request to local Ollama /api/generate endpoint
+    var resp = await client.PostAsync("/api/generate", content);
+    if (!resp.IsSuccessStatusCode)
+    {
+        return Results.StatusCode((int)resp.StatusCode);
+    }
+
+    var body = await resp.Content.ReadAsStringAsync();
+
+    // Ollama may stream newline-delimited JSON objects. Parse each line and
+    // concatenate any 'response' fields into a single plain-text reply.
+    var sb = new StringBuilder();
+    var lines = body.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+    foreach (var line in lines)
+    {
+        try
+        {
+            using var jd = JsonDocument.Parse(line);
+            if (jd.RootElement.TryGetProperty("response", out var r) && r.ValueKind == JsonValueKind.String)
+            {
+                sb.Append(r.GetString());
+            }
+            else if (jd.RootElement.TryGetProperty("thinking", out var t) && t.ValueKind == JsonValueKind.String)
+            {
+                // optional: ignore 'thinking' fragments or include if desired
+            }
+        }
+        catch
+        {
+            // if line is not JSON, append raw line
+            sb.Append(line);
+        }
+    }
+
+    var reply = sb.ToString();
+    // Return plain text to the client; client JS expects text.
+    return Results.Content(reply, "text/plain");
+});
 
 // Ensure the database and tables exist on startup. This uses EnsureCreated for
 // simple scenarios where migrations are not being used. For production, prefer

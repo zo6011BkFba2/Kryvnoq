@@ -125,7 +125,7 @@
             <p>Bottom-left quadrant. Use the chat for quick notes, queries, or walkthroughs.</p>
 
             <div class="card">
-                <div class="card-body" style="max-height:220px; overflow:auto;">
+                <div id="ai-chat-body" class="card-body" style="max-height:220px; overflow:auto;">
                     @if (Model.ChatMessages == null || !Model.ChatMessages.Any())
                     {
                         <div class="text-muted">No chat history.</div>
@@ -141,15 +141,65 @@
                     }
                 </div>
                 <div class="card-footer">
-                    <form method="post" asp-page-handler="SendChat" class="d-flex gap-2">
-                        <input name="ChatInput" class="form-control form-control-sm" placeholder="Enter message" value="@Model.ChatInput" />
-                        <button type="submit" class="btn btn-sm btn-primary">Send</button>
-                    </form>
-                    <form method="post" asp-page-handler="ClearChat" class="mt-2">
-                        <button type="submit" class="btn btn-sm btn-outline-secondary">Clear</button>
-                    </form>
+                    <div class="d-flex gap-2">
+                        <input id="ai-chat-input" class="form-control form-control-sm" placeholder="Ask the Copilot..." />
+                        <button id="ai-chat-send" class="btn btn-sm btn-primary">Send</button>
+                    </div>
+                    <div class="mt-2">
+                        <button id="ai-chat-clear" class="btn btn-sm btn-outline-secondary">Clear</button>
+                    </div>
                 </div>
             </div>
+
+            <script>
+                (function(){
+                    var bodyEl = document.getElementById('ai-chat-body');
+                    var input = document.getElementById('ai-chat-input');
+                    var sendBtn = document.getElementById('ai-chat-send');
+                    var clearBtn = document.getElementById('ai-chat-clear');
+
+                    function escapeHtml(s){
+                        return String(s).replace(/[&<>"']/g, function(c){
+                            return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+                        });
+                    }
+
+                    function appendMessage(who, msg){
+                        var d = document.createElement('div');
+                        d.className = 'mb-1';
+                        d.innerHTML = '<strong>' + escapeHtml(who) + ':</strong> ' + escapeHtml(msg);
+                        bodyEl.appendChild(d);
+                        bodyEl.scrollTop = bodyEl.scrollHeight;
+                    }
+
+                    sendBtn.addEventListener('click', async function(e){
+                        e.preventDefault();
+                        var prompt = (input.value || '').trim();
+                        if(!prompt) return;
+                        appendMessage('You', prompt);
+                        input.value = '';
+                        sendBtn.disabled = true;
+                        try{
+                            var res = await fetch('/api/ai/chat', {
+                                method: 'POST',
+                                headers: {'Content-Type':'application/json'},
+                                body: JSON.stringify({ prompt: prompt })
+                            });
+                            var text = await res.text();
+                            appendMessage('Copilot', text);
+                        }catch(err){
+                            appendMessage('Copilot', 'Error: ' + (err && err.message ? err.message : err));
+                        }finally{
+                            sendBtn.disabled = false;
+                        }
+                    });
+
+                    clearBtn.addEventListener('click', function(e){
+                        e.preventDefault();
+                        bodyEl.innerHTML = '<div class="text-muted">No chat history.</div>';
+                    });
+                })();
+            </script>
         </div>
     </section>
 
