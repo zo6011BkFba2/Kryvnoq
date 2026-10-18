@@ -26,6 +26,7 @@ public partial class Program
         {
             var db = scope.ServiceProvider.GetRequiredService<KryvnoqAPI.Data.AppDbContext>();
             await db.Database.EnsureCreatedAsync();
+            await KryvnoqAPI.Services.TutorialCatalogSeeder.SeedAsync(db);
         }
 
         // Configure the HTTP request pipeline.

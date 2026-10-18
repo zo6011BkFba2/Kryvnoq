@@ -63,6 +63,7 @@ namespace CapstoneFrontend.ViewModels
 
         public bool ShowClearActions => !IsClearConfirmationPending;
         public event EventHandler? DataCleared;
+        public event EventHandler? ExerciseProgressResetRequested;
 
         partial void OnIsClearConfirmationPendingChanged(bool value) => OnPropertyChanged(nameof(ShowClearActions));
 
@@ -145,7 +146,8 @@ namespace CapstoneFrontend.ViewModels
         [RelayCommand]
         private void ResetProgress()
         {
-            StatusMessage = "There is no exercise progress to reset yet.";
+            ExerciseProgressResetRequested?.Invoke(this, EventArgs.Empty);
+            StatusMessage = "Exercise progress reset.";
         }
 
         [RelayCommand]

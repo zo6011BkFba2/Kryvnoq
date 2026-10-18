@@ -41,13 +41,24 @@ public sealed class TutorialsController : ControllerBase
                 string.Equals(tutorialTag, requestedTag, StringComparison.OrdinalIgnoreCase))).ToList();
         }
 
-        if (!string.IsNullOrWhiteSpace(cve) || !string.IsNullOrWhiteSpace(severity))
+        if (!string.IsNullOrWhiteSpace(cve))
         {
-            var cveTerm = cve?.Trim();
-            var severityTerm = severity?.Trim();
-            tutorials = tutorials.Where(t => GetTags(t).Any(tutorialTag =>
-                (!string.IsNullOrWhiteSpace(cveTerm) && tutorialTag.Contains(cveTerm, StringComparison.OrdinalIgnoreCase)) ||
-                (!string.IsNullOrWhiteSpace(severityTerm) && string.Equals(tutorialTag, severityTerm, StringComparison.OrdinalIgnoreCase)))).ToList();
+            var cveTerm = cve.Trim();
+            var cveMatches = tutorials.Where(tutorial => GetTags(tutorial).Any(tutorialTag =>
+                tutorialTag.Contains(cveTerm, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (cveMatches.Count > 0)
+                tutorials = cveMatches;
+        }
+
+        if (!string.IsNullOrWhiteSpace(severity) &&
+            (string.IsNullOrWhiteSpace(cve) || !tutorials.Any(tutorial => GetTags(tutorial).Any(tutorialTag =>
+                tutorialTag.Contains(cve.Trim(), StringComparison.OrdinalIgnoreCase)))))
+        {
+            var severityTerm = severity.Trim();
+            var severityMatches = tutorials.Where(tutorial => GetTags(tutorial).Any(tutorialTag =>
+                string.Equals(tutorialTag, severityTerm, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (severityMatches.Count > 0)
+                tutorials = severityMatches;
         }
 
         return Ok(tutorials);

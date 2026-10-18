@@ -91,10 +91,10 @@
             <views:HomePage DataContext="{Binding HomeVm}"/>
     </Panel>
         <Panel IsVisible="{Binding IsInformation}">
-            <views:InformationPage/>
+            <views:InformationPage DataContext="{Binding InformationVm}"/>
     </Panel>
         <Panel IsVisible="{Binding IsExercises}">
-            <views:ExercisesPage/>
+            <views:ExercisesPage DataContext="{Binding ExercisesVm}"/>
     </Panel>
         <Panel IsVisible="{Binding IsSettings}">
             <views:SettingsPage DataContext="{Binding SettingsVm}"/>

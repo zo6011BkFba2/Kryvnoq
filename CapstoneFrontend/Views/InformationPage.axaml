@@ -27,79 +27,33 @@
         </Style>
      </UserControl.Styles>
 
-     <ScrollViewer>
-        <StackPanel Margin="24,8,24,24" Spacing="24">
-
-            <!-- OWASP Top 10 of 2025-->
-            <Border Classes="panel">
-                <StackPanel Spacing="16">
-                <Border Classes="pill">
-                    <TextBlock Text="OWASP Top 10 (2025)" FontSize="16" FontWeight="SemiBold"/>
-                </Border>
-                    <TextBlock Text="The OWASP Top 10 summarizes common categories of web application security risks. A category is a guide for review; it does not by itself confirm that an application is vulnerable."
-                               TextWrapping="Wrap"/>
-
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="32">
-                        <ItemsControl Grid.Column="0" ItemsSource="{Binding OWASPLeft}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><StackPanel Spacing="8"/></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="m:OWASPItem">
-                                <Border Classes="owasp">
-                                    <StackPanel Spacing="6">
-                                        <StackPanel Orientation="Horizontal" Spacing="10">
-                                            <TextBlock Text="{Binding Code}" FontWeight="SemiBold"/>
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-
-                        <ItemsControl Grid.Column="1" ItemsSource="{Binding OWASPRight}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><StackPanel Spacing="8"/></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="m:OWASPItem">
-                                <Border Classes="owasp">
-                                    <StackPanel Spacing="6">
-                                        <StackPanel Orientation="Horizontal" Spacing="10">
-                                            <TextBlock Text="{Binding Code}" FontWeight="SemiBold"/>
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+    <ScrollViewer>
+      <StackPanel Margin="24,8,24,24">
+        <Border Classes="panel">
+          <StackPanel Spacing="12">
+            <Border Classes="pill">
+              <TextBlock Text="OWASP Top 10:2025 List" FontSize="16" FontWeight="SemiBold"/>
+            </Border>
+            <ItemsControl ItemsSource="{Binding OWASPTopTen}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="8"/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:OWASPItem">
+                  <Border Classes="owasp">
+                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="4">
+                      <TextBlock Text="{Binding Code}" FontWeight="SemiBold"/>
+                      <TextBlock Grid.Column="1" Text=" - "/>
+                      <TextBlock Grid.Column="2" Text="{Binding Name}" TextWrapping="Wrap"/>
                     </Grid>
-                </StackPanel>
-            </Border>
-
-            <Border Classes="panel">
-              <StackPanel Spacing="16">
-                <Border Classes="pill">
-                  <TextBlock Text="Understanding vulnerabilities" FontSize="16" FontWeight="SemiBold"/>
-                </Border>
-                <TextBlock Text="A vulnerability is a weakness in software, configuration, or design that could affect confidentiality, integrity, or availability. A scanner finding should be reviewed and validated before deciding how to respond."
-                           TextWrapping="Wrap"/>
-                <TextBlock Text="A useful review process" FontWeight="SemiBold"/>
-                <StackPanel Spacing="8">
-                  <TextBlock Text="1. Confirm the affected product, version, and evidence." TextWrapping="Wrap"/>
-                  <TextBlock Text="2. Assess exposure, potential impact, and asset importance." TextWrapping="Wrap"/>
-                  <TextBlock Text="3. Prioritize based on severity and the environment where the system is used." TextWrapping="Wrap"/>
-                  <TextBlock Text="4. Apply vendor updates or documented mitigations, then verify the result." TextWrapping="Wrap"/>
-                </StackPanel>
-                <TextBlock Text="Only test systems you own or are authorized to assess. Use isolated training environments for exercises."
-                           Classes="muted" TextWrapping="Wrap"/>
-              </StackPanel>
-            </Border>
-
-        </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
     </ScrollViewer>
 </UserControl>

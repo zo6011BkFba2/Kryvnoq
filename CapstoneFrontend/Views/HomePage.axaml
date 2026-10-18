@@ -356,7 +356,7 @@
           </Grid>
           <TextBlock Text="{Binding TutorialErrorMessage}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap"/>
           <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsTutorialLoading}" Height="4"/>
-          <TextBlock Text="No tutorials match the selected vulnerability or filters." Classes="muted"
+          <TextBlock Text="No tutorials match the current search or tag filter." Classes="muted"
                      IsVisible="{Binding IsTutorialEmpty}"/>
           <ListBox ItemsSource="{Binding Tutorials}" SelectedItem="{Binding SelectedTutorial, Mode=TwoWay}"
                    Background="Transparent" BorderThickness="0" MaxHeight="220">
@@ -372,7 +372,8 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <Border Background="{DynamicResource AppChatBubbleBrush}" CornerRadius="6" Padding="12">
+          <Border Background="{DynamicResource AppChatBubbleBrush}" CornerRadius="6" Padding="12"
+                  IsVisible="{Binding HasSelectedTutorial}">
             <StackPanel Spacing="8">
               <TextBlock Text="{Binding SelectedTutorial.Title}" FontWeight="SemiBold"/>
               <TextBlock Text="{Binding SelectedTutorial.Description}" TextWrapping="Wrap"/>

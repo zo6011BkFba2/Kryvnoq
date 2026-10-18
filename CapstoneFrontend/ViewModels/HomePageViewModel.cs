@@ -106,6 +106,7 @@ public partial class HomePageViewModel : ViewModelBase
     public bool CanInteract => !IsBusy;
     public bool CanSendChat => !IsChatBusy && !string.IsNullOrWhiteSpace(ChatInput);
     public bool NoSelectedTicket => !HasSelectedTicket;
+    public bool HasSelectedTutorial => SelectedTutorial is not null;
     public string IdSortLabel => GetSortLabel("ID", "id");
     public string VulnerabilitySortLabel => GetSortLabel("Vulnerability", "title");
     public string SeveritySortLabel => GetSortLabel("Severity", "severity");
@@ -162,6 +163,7 @@ public partial class HomePageViewModel : ViewModelBase
         HasSelectedTicket = value is not null;
         _ = LoadTutorialsAsync();
     }
+    partial void OnSelectedTutorialChanged(ApiClient.TutorialDto? value) => OnPropertyChanged(nameof(HasSelectedTutorial));
     partial void OnTutorialSearchTextChanged(string value) => _ = TutorialSearchDebouncedAsync();
     partial void OnTutorialTagFilterChanged(string value) => _ = TutorialSearchDebouncedAsync();
     partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(CanInteract));
@@ -347,6 +349,7 @@ public partial class HomePageViewModel : ViewModelBase
             Content = message.Content
         }).ToList();
         ChatMessages.Add(new ChatMessage("user", prompt));
+        IsChatEmpty = false;
         ChatMessages.Add(new ChatMessage("assistant", ""));
         ChatInput = "";
         ChatErrorMessage = "";
@@ -627,6 +630,8 @@ public partial class HomePageViewModel : ViewModelBase
         catch (Exception ex)
         {
             TutorialErrorMessage = $"Could not load tutorials: {ex.Message}";
+            _allTutorials = [];
+            UpdateTutorialsCollection();
         }
         finally
         {
