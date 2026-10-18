@@ -28,13 +28,13 @@ namespace CapstoneFrontend.Views
 
                 var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                 {
-                    Title = "Select a Nessus scan",
+                    Title = "Select a Nessus scan export",
                     AllowMultiple = false,
                     FileTypeFilter =
                     [
                         new FilePickerFileType("Nessus scan files")
                         {
-                            Patterns = ["*.nessus", "*.xml"]
+                            Patterns = ["*.nessus", "*.xml", "*.csv"]
                         }
                     ]
                 });
@@ -49,7 +49,7 @@ namespace CapstoneFrontend.Views
                     return;
                 }
 
-                viewModel.UploadScanCommand.Execute(filePath);
+                viewModel.PreviewScanCommand.Execute(filePath);
             }
             catch (Exception ex)
             {

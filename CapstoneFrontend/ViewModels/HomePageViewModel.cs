@@ -2,10 +2,15 @@ using CapstoneFrontend.Models;
 using CapstoneFrontend.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Avalonia;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace CapstoneFrontend.ViewModels;
@@ -13,11 +18,22 @@ namespace CapstoneFrontend.ViewModels;
 public partial class HomePageViewModel : ViewModelBase
 {
     private readonly ApiClient _apiClient;
+    private readonly SettingsPageViewModel _settings;
     private List<Ticket> _allTickets = [];
     private string _priorityFilter = "All";
-    private string _sortMode = "None";
+    private string _sortMode = "newest";
+    private string _statusFilter = "Active";
+    private const int PageSize = 50;
+    private CancellationTokenSource? _searchDebounce;
+    private CancellationTokenSource? _tutorialSearchDebounce;
+    private List<ApiClient.TutorialDto> _allTutorials = [];
+    private bool _tutorialsAscending = true;
+    private string? _selectedScanPath;
 
     public ObservableCollection<Ticket> Tickets { get; } = [];
+    public ObservableCollection<ApiClient.TutorialDto> Tutorials { get; } = [];
+    public ObservableCollection<ChatMessage> ChatMessages { get; } = [];
+    public ObservableCollection<ScanImportHistoryEntry> ImportHistory { get; } = [];
 
     [ObservableProperty]
     private string _searchText = "";
@@ -41,18 +57,115 @@ public partial class HomePageViewModel : ViewModelBase
     private bool _isBusy;
 
     [ObservableProperty]
-    private string _errorMessage = "";
+    private bool _isEmpty;
 
+    [ObservableProperty]
+    private bool _isTutorialLoading;
+
+    [ObservableProperty]
+    private bool _isTutorialEmpty;
+
+    [ObservableProperty]
+    private bool _isChatEmpty = true;
+
+    [ObservableProperty]
+    private bool _hasSelectedTicket;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsListView))]
+    private bool _isGridView;
+
+    [ObservableProperty]
+    private string _errorMessage = "";
     [ObservableProperty]
     private string _statusMessage = "";
 
-    public HomePageViewModel(ApiClient apiClient)
+    [ObservableProperty]
+    private string _importPreviewMessage = "";
+
+    [ObservableProperty]
+    private bool _hasImportPreview;
+
+    [ObservableProperty]
+    private bool _isImportHistoryEmpty = true;
+
+    [ObservableProperty]
+    private Ticket? _selectedTicket;
+
+    [ObservableProperty]
+    private int _page = 1;
+
+    [ObservableProperty]
+    private int _pageCount = 1;
+
+    [ObservableProperty]
+    private int _filteredCount;
+
+    public bool IsListView => !IsGridView;
+    public bool CanInteract => !IsBusy;
+    public bool CanSendChat => !IsChatBusy && !string.IsNullOrWhiteSpace(ChatInput);
+    public bool NoSelectedTicket => !HasSelectedTicket;
+
+    [ObservableProperty]
+    private string _tutorialSearchText = "";
+
+    [ObservableProperty]
+    private string _tutorialTagFilter = "";
+
+    [ObservableProperty]
+    private ApiClient.TutorialDto? _selectedTutorial;
+
+    [ObservableProperty]
+    private string _tutorialErrorMessage = "";
+
+    [ObservableProperty]
+    private string _chatInput = "";
+
+    [ObservableProperty]
+    private bool _isChatBusy;
+
+    [ObservableProperty]
+    private bool _isChatExpanded = true;
+
+    [ObservableProperty]
+    private bool _isChatVisible = true;
+
+    [ObservableProperty]
+    private string _chatErrorMessage = "";
+
+    public HomePageViewModel(ApiClient apiClient, SettingsPageViewModel settings)
     {
         _apiClient = apiClient;
+        _settings = settings;
+        _priorityFilter = settings.DefaultPriorityFilter;
+        _statusFilter = settings.DefaultStatusFilter;
+        _sortMode = GetSortToken(settings.DefaultSort);
+        IsChatVisible = settings.ChatAssistantEnabled;
+        settings.PropertyChanged += OnSettingsChanged;
+        settings.DataCleared += OnDataCleared;
+        LoadChatHistory();
+        LoadImportHistory();
         _ = RefreshAsync();
     }
 
-    partial void OnSearchTextChanged(string value) => ApplyFilters();
+    partial void OnSearchTextChanged(string value) => _ = SearchDebouncedAsync();
+    partial void OnSelectedTicketChanged(Ticket? value)
+    {
+        HasSelectedTicket = value is not null;
+        _ = LoadTutorialsAsync();
+    }
+    partial void OnTutorialSearchTextChanged(string value) => _ = TutorialSearchDebouncedAsync();
+    partial void OnTutorialTagFilterChanged(string value) => _ = TutorialSearchDebouncedAsync();
+    partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(CanInteract));
+    partial void OnIsChatBusyChanged(bool value) => OnPropertyChanged(nameof(CanSendChat));
+    partial void OnChatInputChanged(string value) => OnPropertyChanged(nameof(CanSendChat));
+    partial void OnHasSelectedTicketChanged(bool value) => OnPropertyChanged(nameof(NoSelectedTicket));
+
+    private void OnDataCleared(object? sender, EventArgs e)
+    {
+        Page = 1;
+        _ = RefreshAsync();
+    }
 
     [RelayCommand]
     private async Task RefreshAsync()
@@ -79,24 +192,62 @@ public partial class HomePageViewModel : ViewModelBase
         }
     }
 
+    private void LoadImportHistory()
+    {
+        try
+        {
+            var path = GetImportHistoryPath();
+            if (!File.Exists(path))
+                return;
+
+            var history = JsonSerializer.Deserialize<List<ScanImportHistoryEntry>>(File.ReadAllText(path)) ?? [];
+            foreach (var entry in history.Take(50))
+                ImportHistory.Add(entry);
+            IsImportHistoryEmpty = ImportHistory.Count == 0;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not load import history: {ex.Message}";
+        }
+    }
+
+    private void SaveImportHistory()
+    {
+        try
+        {
+            var path = GetImportHistoryPath();
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, JsonSerializer.Serialize(ImportHistory.ToList()));
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not save import history: {ex.Message}";
+        }
+    }
+
     [RelayCommand]
-    private async Task UploadScanAsync(string filePath)
+    private async Task PreviewScanAsync(string filePath)
     {
         if (IsBusy || string.IsNullOrWhiteSpace(filePath))
             return;
 
+        _selectedScanPath = filePath;
+        HasImportPreview = false;
         IsBusy = true;
         ErrorMessage = "";
-        StatusMessage = "Uploading scan...";
+        StatusMessage = "Analyzing scan...";
         try
         {
-            var imported = await _apiClient.UploadScanAsync(filePath);
-            await LoadDashboardAsync();
-            StatusMessage = $"Imported {imported} vulnerabilities.";
+            var preview = await _apiClient.PreviewScanAsync(filePath);
+            ImportPreviewMessage = $"{preview.ParsedRows} valid rows; {preview.ImportedRows} new; " +
+                                   $"{preview.DuplicateRows} duplicates; {preview.SkippedRows} skipped.";
+            HasImportPreview = true;
+            StatusMessage = "Review the import summary, then confirm to save.";
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Could not upload scan: {ex.Message}";
+            _selectedScanPath = null;
+            ErrorMessage = $"Could not preview scan: {ex.Message}";
             StatusMessage = "";
         }
         finally
@@ -106,75 +257,405 @@ public partial class HomePageViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void SetPriority(string priority)
+    private async Task ConfirmImportAsync()
+    {
+        if (IsBusy || !HasImportPreview || string.IsNullOrWhiteSpace(_selectedScanPath))
+            return;
+
+        IsBusy = true;
+        ErrorMessage = "";
+        StatusMessage = "Importing scan...";
+        try
+        {
+            var result = await _apiClient.UploadScanAsync(_selectedScanPath);
+            var entry = new ScanImportHistoryEntry(
+                Path.GetFileName(_selectedScanPath),
+                DateTimeOffset.Now,
+                result.ImportedRows,
+                result.DuplicateRows,
+                result.SkippedRows);
+            ImportHistory.Insert(0, entry);
+            while (ImportHistory.Count > 50)
+                ImportHistory.RemoveAt(ImportHistory.Count - 1);
+            IsImportHistoryEmpty = ImportHistory.Count == 0;
+            SaveImportHistory();
+
+            _selectedScanPath = null;
+            HasImportPreview = false;
+            ImportPreviewMessage = "";
+            Page = 1;
+            await LoadDashboardAsync();
+            StatusMessage = $"Imported {result.ImportedRows} vulnerabilities; " +
+                            $"{result.DuplicateRows} duplicates skipped.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not import scan: {ex.Message}";
+            StatusMessage = "";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SetPriorityAsync(string priority)
     {
         _priorityFilter = priority;
-        ApplyFilters();
+        Page = 1;
+        await RefreshAsync();
     }
 
     [RelayCommand]
-    private void SetSort(string mode)
+    private void ToggleTutorialSort()
     {
-        _sortMode = mode;
-        ApplyFilters();
+        _tutorialsAscending = !_tutorialsAscending;
+        UpdateTutorialsCollection();
     }
 
     [RelayCommand]
-    private void ResetFilters()
+    private void SetViewMode(string mode)
     {
-        _priorityFilter = "All";
-        _sortMode = "None";
+        IsGridView = string.Equals(mode, "Grid", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [RelayCommand]
+    private void ToggleChat()
+    {
+        IsChatExpanded = !IsChatExpanded;
+    }
+
+    [RelayCommand]
+    private async Task SendChatAsync()
+    {
+        var prompt = ChatInput.Trim();
+        if (IsChatBusy || prompt.Length == 0)
+            return;
+
+        var history = ChatMessages.Select(message => new ApiClient.ChatTurn
+        {
+            Role = message.Role,
+            Content = message.Content
+        }).ToList();
+        ChatMessages.Add(new ChatMessage("user", prompt));
+        ChatMessages.Add(new ChatMessage("assistant", ""));
+        ChatInput = "";
+        ChatErrorMessage = "";
+        IsChatBusy = true;
+
+        try
+        {
+            int? vulnerabilityId = _settings.ChatUsesSelectedVulnerability &&
+                                   int.TryParse(SelectedTicket?.Id, out var id) ? id : null;
+            var response = new StringBuilder();
+            await foreach (var token in _apiClient.StreamChatAsync(history, prompt, vulnerabilityId))
+            {
+                response.Append(token);
+                ChatMessages[^1] = new ChatMessage("assistant", response.ToString());
+            }
+
+            if (response.Length == 0)
+                throw new InvalidOperationException("The local tutor returned an empty response.");
+
+            SaveChatHistory();
+        }
+        catch (Exception ex)
+        {
+            ChatErrorMessage = ex.Message;
+            if (ChatMessages.Count > 0 && ChatMessages[^1].Role == "assistant" && ChatMessages[^1].Content.Length == 0)
+                ChatMessages.RemoveAt(ChatMessages.Count - 1);
+            SaveChatHistory();
+        }
+        finally
+        {
+            IsChatBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearChat()
+    {
+        ChatMessages.Clear();
+        IsChatEmpty = true;
+        ChatErrorMessage = "";
+        SaveChatHistory();
+    }
+
+    [RelayCommand]
+    private async Task SetSortAsync(string mode)
+    {
+        _sortMode = mode switch
+        {
+            "TitleAsc" => "title-asc",
+            "TitleDesc" => "title-desc",
+            "HostAsc" => "host-asc",
+            "HostDesc" => "host-desc",
+            _ => "newest"
+        };
+        Page = 1;
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task SetStatusFilterAsync(string status)
+    {
+        _statusFilter = status;
+        Page = 1;
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task ResetFiltersAsync()
+    {
+        _searchDebounce?.Cancel();
+        _priorityFilter = _settings.DefaultPriorityFilter;
+        _sortMode = GetSortToken(_settings.DefaultSort);
+        _statusFilter = _settings.DefaultStatusFilter;
         SearchText = "";
-        ApplyFilters();
+        Page = 1;
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task SetSelectedStatusAsync(string status)
+    {
+        if (SelectedTicket is null || !int.TryParse(SelectedTicket.Id, out var id))
+            return;
+
+        IsBusy = true;
+        ErrorMessage = "";
+        try
+        {
+            await _apiClient.UpdateVulnerabilityStatusAsync(id, status);
+            await LoadDashboardAsync();
+            StatusMessage = $"Vulnerability marked {status.ToLowerInvariant()}.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not update vulnerability status: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task NextPageAsync()
+    {
+        if (Page >= PageCount || IsBusy)
+            return;
+
+        Page++;
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task PreviousPageAsync()
+    {
+        if (Page <= 1 || IsBusy)
+            return;
+
+        Page--;
+        await RefreshAsync();
+    }
+
+    private async Task SearchDebouncedAsync()
+    {
+        _searchDebounce?.Cancel();
+        _searchDebounce?.Dispose();
+        var debounce = _searchDebounce = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(300, debounce.Token);
+            Page = 1;
+            await RefreshAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private async Task LoadDashboardAsync()
     {
-        var summary = await _apiClient.GetDashboardSummaryAsync();
+        var summary = await _apiClient.GetDashboardSummaryAsync(
+            Page,
+            PageSize,
+            SearchText,
+            _priorityFilter,
+            _statusFilter,
+            _sortMode);
         TotalCount = summary.Counts.Total;
         SevereCount = summary.Counts.Severe;
         HighCount = summary.Counts.High;
         MediumCount = summary.Counts.Medium;
         LowCount = summary.Counts.Low;
+        FilteredCount = summary.FilteredCount;
+        PageCount = Math.Max(1, (FilteredCount + PageSize - 1) / PageSize);
 
         _allTickets = summary.Vulnerabilities.Select(v => new Ticket(
             v.Id.ToString(),
             v.Cve ?? v.Mitigation ?? "Unidentified vulnerability",
             v.Severity ?? "Unknown",
             v.Status ?? "Open",
-            v.Host ?? "Unknown host")).ToList();
-
-        ApplyFilters();
-    }
-
-    private void ApplyFilters()
-    {
-        IEnumerable<Ticket> query = _allTickets;
-        var search = SearchText?.Trim();
-        if (!string.IsNullOrEmpty(search))
-        {
-            query = query.Where(t =>
-                t.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                t.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                t.Priority.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                t.Status.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                t.Host.Contains(search, StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (_priorityFilter != "All")
-            query = query.Where(t => string.Equals(t.Priority, _priorityFilter, StringComparison.OrdinalIgnoreCase));
-
-        query = _sortMode switch
-        {
-            "TitleAsc" => query.OrderBy(t => t.Title, StringComparer.OrdinalIgnoreCase),
-            "TitleDesc" => query.OrderByDescending(t => t.Title, StringComparer.OrdinalIgnoreCase),
-            "HostAsc" => query.OrderBy(t => t.Host, StringComparer.OrdinalIgnoreCase),
-            "HostDesc" => query.OrderByDescending(t => t.Host, StringComparer.OrdinalIgnoreCase),
-            _ => query
-        };
+            v.Host ?? "Unknown host",
+            v.Mitigation,
+            GetTicketRowPadding())).ToList();
 
         Tickets.Clear();
-        foreach (var ticket in query)
+        foreach (var ticket in _allTickets)
             Tickets.Add(ticket);
+        IsEmpty = Tickets.Count == 0;
+
+        if (SelectedTicket is not null)
+            SelectedTicket = Tickets.FirstOrDefault(ticket => ticket.Id == SelectedTicket.Id);
+
+        if (SelectedTicket is null)
+            await LoadTutorialsAsync();
     }
+
+    private async Task TutorialSearchDebouncedAsync()
+    {
+        _tutorialSearchDebounce?.Cancel();
+        _tutorialSearchDebounce?.Dispose();
+        var debounce = _tutorialSearchDebounce = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(250, debounce.Token);
+            await LoadTutorialsAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task LoadTutorialsAsync()
+    {
+        IsTutorialLoading = true;
+        try
+        {
+            var selectedCve = SelectedTicket?.Title.StartsWith("CVE-", StringComparison.OrdinalIgnoreCase) == true
+                ? SelectedTicket.Title
+                : "";
+            _allTutorials = await _apiClient.GetTutorialsAsync(
+                TutorialSearchText,
+                TutorialTagFilter,
+                selectedCve,
+                SelectedTicket?.Priority ?? "");
+            TutorialErrorMessage = "";
+            UpdateTutorialsCollection();
+        }
+        catch (Exception ex)
+        {
+            TutorialErrorMessage = $"Could not load tutorials: {ex.Message}";
+        }
+        finally
+        {
+            IsTutorialLoading = false;
+        }
+    }
+
+    private void UpdateTutorialsCollection()
+    {
+        var selectedId = SelectedTutorial?.Id;
+        var ordered = _tutorialsAscending
+            ? _allTutorials.OrderBy(tutorial => tutorial.Title, StringComparer.OrdinalIgnoreCase)
+            : _allTutorials.OrderByDescending(tutorial => tutorial.Title, StringComparer.OrdinalIgnoreCase);
+
+        Tutorials.Clear();
+        foreach (var tutorial in ordered)
+            Tutorials.Add(tutorial);
+        IsTutorialEmpty = Tutorials.Count == 0;
+
+        SelectedTutorial = selectedId is null
+            ? Tutorials.FirstOrDefault()
+            : Tutorials.FirstOrDefault(tutorial => tutorial.Id == selectedId) ?? Tutorials.FirstOrDefault();
+    }
+
+    private void LoadChatHistory()
+    {
+        try
+        {
+            var path = GetChatHistoryPath();
+            if (!File.Exists(path))
+                return;
+
+            var history = JsonSerializer.Deserialize<List<ChatMessage>>(File.ReadAllText(path)) ?? [];
+            foreach (var message in history.TakeLast(100))
+                ChatMessages.Add(message);
+            IsChatEmpty = ChatMessages.Count == 0;
+        }
+        catch (Exception ex)
+        {
+            ChatErrorMessage = $"Could not load local chat history: {ex.Message}";
+        }
+    }
+
+    private void SaveChatHistory()
+    {
+        try
+        {
+            var path = GetChatHistoryPath();
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, JsonSerializer.Serialize(ChatMessages.ToList()));
+        }
+        catch (Exception ex)
+        {
+            ChatErrorMessage = $"Could not save local chat history: {ex.Message}";
+        }
+    }
+
+    private static string GetChatHistoryPath() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Kryvnoq",
+        "chat-history.json");
+
+    private static string GetImportHistoryPath() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Kryvnoq",
+        "import-history.json");
+
+    public Thickness GetTicketRowPadding() => _settings.SelectedDensity == "Compact"
+        ? new Thickness(0, 5)
+        : new Thickness(0, 12);
+
+    private void OnSettingsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(SettingsPageViewModel.SelectedDensity):
+                for (var index = 0; index < Tickets.Count; index++)
+                    Tickets[index] = Tickets[index] with { RowPadding = GetTicketRowPadding() };
+                break;
+            case nameof(SettingsPageViewModel.DefaultSort):
+                _sortMode = GetSortToken(_settings.DefaultSort);
+                Page = 1;
+                _ = RefreshAsync();
+                break;
+            case nameof(SettingsPageViewModel.DefaultPriorityFilter):
+                _priorityFilter = _settings.DefaultPriorityFilter;
+                Page = 1;
+                _ = RefreshAsync();
+                break;
+            case nameof(SettingsPageViewModel.DefaultStatusFilter):
+                _statusFilter = _settings.DefaultStatusFilter;
+                Page = 1;
+                _ = RefreshAsync();
+                break;
+            case nameof(SettingsPageViewModel.ChatAssistantEnabled):
+                IsChatVisible = _settings.ChatAssistantEnabled;
+                break;
+        }
+    }
+
+    private static string GetSortToken(string? sort) => sort switch
+    {
+        "Title A to Z" => "title-asc",
+        "Title Z to A" => "title-desc",
+        "Host A to Z" => "host-asc",
+        "Host Z to A" => "host-desc",
+        _ => "newest"
+    };
+
 }

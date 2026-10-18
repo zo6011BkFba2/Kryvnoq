@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -21,14 +23,29 @@ public sealed class ApiClient
         return new ApiClient(new HttpClient { BaseAddress = new Uri(baseAddress, UriKind.Absolute) });
     }
 
+    private sealed class ClearDataResult
+    {
+        public int Deleted { get; set; }
+    }
+
     public ApiClient(HttpClient httpClient)
     {
         _httpClient = httpClient;
     }
 
-    public async Task<DashboardSummary> GetDashboardSummaryAsync(CancellationToken cancellationToken = default)
+    public async Task<DashboardSummary> GetDashboardSummaryAsync(
+        int page = 1,
+        int pageSize = 50,
+        string search = "",
+        string severity = "All",
+        string status = "Active",
+        string sort = "newest",
+        CancellationToken cancellationToken = default)
     {
-        using var response = await _httpClient.GetAsync("api/dashboard/summary", cancellationToken);
+        var uri = $"api/dashboard/summary?page={page}&pageSize={pageSize}" +
+                  $"&search={Uri.EscapeDataString(search)}&severity={Uri.EscapeDataString(severity)}" +
+                  $"&status={Uri.EscapeDataString(status)}&sort={Uri.EscapeDataString(sort)}";
+        using var response = await _httpClient.GetAsync(uri, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
@@ -36,7 +53,97 @@ public sealed class ApiClient
             ?? throw new InvalidOperationException("The API returned an empty dashboard response.");
     }
 
-    public async Task<int> UploadScanAsync(string filePath, CancellationToken cancellationToken = default)
+    public async Task UpdateVulnerabilityStatusAsync(int id, string status, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PutAsJsonAsync(
+            $"api/vulnerabilities/{id}/status",
+            new { Status = status },
+            JsonOptions,
+            cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task<List<TutorialDto>> GetTutorialsAsync(
+        string search = "",
+        string tag = "",
+        string cve = "",
+        string severity = "",
+        CancellationToken cancellationToken = default)
+    {
+        var uri = $"api/tutorials?search={Uri.EscapeDataString(search)}&tag={Uri.EscapeDataString(tag)}" +
+                  $"&cve={Uri.EscapeDataString(cve)}&severity={Uri.EscapeDataString(severity)}";
+        using var response = await _httpClient.GetAsync(uri, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        return await JsonSerializer.DeserializeAsync<List<TutorialDto>>(stream, JsonOptions, cancellationToken) ?? [];
+    }
+
+    public async IAsyncEnumerable<string> StreamChatAsync(
+        IReadOnlyList<ChatTurn> history,
+        string message,
+        int? vulnerabilityId,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/dashboard/chat")
+        {
+            Content = JsonContent.Create(new ChatRequest
+            {
+                History = history,
+                Message = message,
+                VulnerabilityId = vulnerabilityId
+            }, options: JsonOptions)
+        };
+        using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var reader = new StreamReader(stream);
+        var eventType = "message";
+        while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        {
+            if (line.StartsWith("event: ", StringComparison.Ordinal))
+            {
+                eventType = line[7..];
+                continue;
+            }
+
+            if (!line.StartsWith("data: ", StringComparison.Ordinal))
+                continue;
+
+            var content = JsonSerializer.Deserialize<string>(line[6..], JsonOptions) ?? string.Empty;
+            if (eventType == "error")
+                throw new HttpRequestException(content);
+
+            yield return content;
+            eventType = "message";
+        }
+    }
+
+    public Task<ScanImportSummary> PreviewScanAsync(string filePath, CancellationToken cancellationToken = default) =>
+        UploadScanFileAsync("api/uploads/preview", filePath, cancellationToken);
+
+    public Task<ScanImportSummary> UploadScanAsync(string filePath, CancellationToken cancellationToken = default) =>
+        UploadScanFileAsync("api/uploads/scan", filePath, cancellationToken);
+
+    public Task<byte[]> ExportVulnerabilitiesAsync(CancellationToken cancellationToken = default) =>
+        _httpClient.GetByteArrayAsync("api/data/export", cancellationToken);
+
+    public Task<byte[]> DownloadDatabaseBackupAsync(CancellationToken cancellationToken = default) =>
+        _httpClient.GetByteArrayAsync("api/data/backup", cancellationToken);
+
+    public async Task<int> ClearVulnerabilitiesAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.DeleteAsync("api/data/vulnerabilities", cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<ClearDataResult>(JsonOptions, cancellationToken);
+        return result?.Deleted ?? throw new InvalidOperationException("The API returned an empty clear-data response.");
+    }
+
+    private async Task<ScanImportSummary> UploadScanFileAsync(
+        string endpoint,
+        string filePath,
+        CancellationToken cancellationToken)
     {
         await using var fileStream = File.OpenRead(filePath);
         using var content = new MultipartFormDataContent();
@@ -44,18 +151,21 @@ public sealed class ApiClient
         fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         content.Add(fileContent, "file", Path.GetFileName(filePath));
 
-        using var response = await _httpClient.PostAsync("api/uploads/scan", content, cancellationToken);
+        using var response = await _httpClient.PostAsync(endpoint, content, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        var result = await JsonSerializer.DeserializeAsync<UploadResult>(stream, JsonOptions, cancellationToken);
-        return result?.Imported ?? throw new InvalidOperationException("The API returned an empty upload response.");
+        return await JsonSerializer.DeserializeAsync<ScanImportSummary>(stream, JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("The API returned an empty scan result.");
     }
 
     public sealed class DashboardSummary
     {
         public List<VulnerabilityDto> Vulnerabilities { get; set; } = [];
         public SeverityCounts Counts { get; set; } = new();
+        public int Page { get; set; }
+        public int PageSize { get; set; }
+        public int FilteredCount { get; set; }
     }
 
     public sealed class VulnerabilityDto
@@ -66,6 +176,15 @@ public sealed class ApiClient
         public string? Severity { get; set; }
         public string? Status { get; set; }
         public string? Mitigation { get; set; }
+    }
+
+    public sealed class TutorialDto
+    {
+        public int Id { get; set; }
+        public string? Title { get; set; }
+        public string? Description { get; set; }
+        public string? StepByStepInstructions { get; set; }
+        public string? RelationalTags { get; set; }
     }
 
     public sealed class SeverityCounts
@@ -80,8 +199,24 @@ public sealed class ApiClient
         public int Total { get; set; }
     }
 
-    private sealed class UploadResult
+    public sealed class ScanImportSummary
     {
-        public int Imported { get; set; }
+        public int ParsedRows { get; set; }
+        public int ImportedRows { get; set; }
+        public int DuplicateRows { get; set; }
+        public int SkippedRows { get; set; }
+    }
+
+    public sealed class ChatTurn
+    {
+        public string Role { get; set; } = "";
+        public string Content { get; set; } = "";
+    }
+
+    private sealed class ChatRequest
+    {
+        public IReadOnlyList<ChatTurn> History { get; set; } = [];
+        public string Message { get; set; } = "";
+        public int? VulnerabilityId { get; set; }
     }
 }

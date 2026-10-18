@@ -7,7 +7,7 @@ namespace CapstoneFrontend.ViewModels;
 public partial class MainViewModel : ViewModelBase
 {
     public HomePageViewModel HomeVm { get; }
-    public SettingsPageViewModel SettingsVm { get; } = new();
+    public SettingsPageViewModel SettingsVm { get; }
     public UserDetailsPageViewModel UserDetailsVm { get; } = new();
 
     public MainViewModel() : this(ApiClient.CreateDefault())
@@ -16,7 +16,8 @@ public partial class MainViewModel : ViewModelBase
 
     public MainViewModel(ApiClient apiClient)
     {
-        HomeVm = new HomePageViewModel(apiClient);
+        SettingsVm = new SettingsPageViewModel(apiClient);
+        HomeVm = new HomePageViewModel(apiClient, SettingsVm);
     }
 
     [ObservableProperty]
