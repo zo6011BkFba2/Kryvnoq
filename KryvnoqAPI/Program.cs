@@ -1,10 +1,19 @@
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+
+// Configure Entity Framework Core DbContext (use SQLite by default).
+// Ensure Microsoft.EntityFrameworkCore and provider packages are referenced in the project file.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=app.db";
+builder.Services.AddDbContext<KryvnoqAPI.Data.AppDbContext>(options => options.UseSqlite(connectionString));
+
+// Register application services
+builder.Services.AddScoped<KryvnoqAPI.Services.INessusParser, KryvnoqAPI.Services.NessusParserService>();
 
 var app = builder.Build();
 
