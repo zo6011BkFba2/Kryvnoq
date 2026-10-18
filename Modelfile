@@ -1,0 +1,5 @@
+FROM gemma4:e2b
+# Reduce context window from 128k to 4k to save massive amounts of RAM
+PARAMETER num_ctx 4096
+# Reduce predictability to keep responses sharp at lower context sizes
+PARAMETER temperature 0.7

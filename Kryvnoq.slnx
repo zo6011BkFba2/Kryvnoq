@@ -1,4 +1,4 @@
 <Solution>
-  <Project Path="D:/Capstone/CapstoneFrontend/CapstoneFrontend/CapstoneFrontend.csproj" />
-  <Project Path="Kryvnoq/Kryvnoq.csproj" />
+  <Project Path="CapstoneFrontend\CapstoneFrontend.csproj" />
+  <Project Path="KryvnoqAPI/KryvnoqAPI.csproj" Id="d60e65d4-01da-46e0-b4fc-e1dd44b99572" />
 </Solution>
