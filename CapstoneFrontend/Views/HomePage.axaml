@@ -129,7 +129,7 @@
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
         <TextBlock Text="Vulnerabilities" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
         <Button Grid.Column="1" Classes="small" Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanInteract}"/>
-        <Button Grid.Column="2" Classes="small" Content="Preview scan..." Click="OnUploadScanClick" IsEnabled="{Binding CanInteract}"/>
+        <Button Grid.Column="2" Classes="small" Content="Import and Preview scan..." Click="OnUploadScanClick" IsEnabled="{Binding CanInteract}"/>
       </Grid>
       <TextBlock Text="{Binding ImportPreviewMessage}" TextWrapping="Wrap" IsVisible="{Binding HasImportPreview}"/>
       <Button Content="Confirm import" Command="{Binding ConfirmImportCommand}"
