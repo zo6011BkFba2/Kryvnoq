@@ -15,7 +15,7 @@ namespace CapstoneFrontend.ViewModels
         private string _sortMode = "None";
 
         // Will later be updated to reflect imported data
-        // CURRENTLY just for showcase ONLY
+        // CURRENTLY just for showcase ONLY 
         private readonly List<Ticket> _allTickets = new()
         {
             new("000", "A", "High",   "Oct 5"),
