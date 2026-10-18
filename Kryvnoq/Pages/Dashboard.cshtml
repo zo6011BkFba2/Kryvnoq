@@ -1,0 +1,336 @@
+@page
+@model Kryvnoq.Pages.DashboardModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<style>
+    /* Dashboard four-quadrant responsive grid */
+    .dashboard-root {
+        box-sizing: border-box;
+        padding: 1rem;
+        /* allow dashboard to grow with content so full data is visible; page will scroll instead of inner panels */
+        min-height: 55vh;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-auto-rows: minmax(200px, auto);
+        gap: 1rem;
+        align-items: start;
+        justify-items: stretch;
+        background: transparent;
+        width: 100%;
+    }
+
+    .quadrant {
+        background: var(--bs-body-bg, #fff);
+        border: 1px solid rgba(0,0,0,0.08);
+        border-radius: .5rem;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: .5rem;
+        overflow: visible; /* allow quadrant to expand to show content */
+        box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+
+    .quadrant .title {
+        font-size: 1.25rem;
+        font-weight: 600;
+    }
+
+    .quadrant .content {
+        flex: 1 1 auto;
+        min-height: 0; /* allow content to shrink so inner overflow works */
+    }
+
+    /* make cards inside quadrants fill available space and scroll internally */
+    .quadrant .card {
+        display: flex;
+        flex-direction: column;
+        height: auto;
+    }
+
+    .quadrant .card .card-body {
+        flex: 0 1 auto;
+        min-height: 0;
+        overflow: visible;
+    }
+
+    /* table container inside vulnerabilities quadrant fills space and scrolls internally */
+    .table-container {
+        flex: 0 1 auto;
+        min-height: 0;
+        overflow: visible;
+    }
+
+    /* Small screens: stack quadrants vertically for better readability */
+    @@media (max-width: 767.98px) {
+        .dashboard-root {
+            grid-template-columns: 1fr;
+            grid-template-rows: repeat(4, minmax(120px, auto));
+            min-height: auto;
+        }
+    }
+</style>
+
+<div class="dashboard-root">
+    <section class="quadrant" aria-labelledby="q1">
+        <div class="title" id="q1">Vulnerabilities</div>
+        <div class="content">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="small text-muted">Showing recent vulnerabilities</div>
+                <div>
+                    <a class="btn btn-sm btn-primary" href="/Upload">Upload Scan</a>
+                    <a class="btn btn-sm btn-secondary" asp-page="/DevTools">Dev Tools</a>
+                </div>
+            </div>
+
+            @if (Model.Vulnerabilities == null || !Model.Vulnerabilities.Any())
+            {
+                <div class="alert alert-light">No vulnerabilities found.</div>
+            }
+            else
+            {
+                <div class="table-responsive table-container">
+                    <table class="table table-sm table-striped table-hover">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th scope="col">CVE</th>
+                                <th scope="col">Host</th>
+                                <th scope="col">Severity</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Mitigation</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var v in Model.Vulnerabilities)
+                        {
+                            <tr>
+                                <td>@(string.IsNullOrEmpty(v.CVE) ? "—" : v.CVE)</td>
+                                <td>@(string.IsNullOrEmpty(v.Host) ? "—" : v.Host)</td>
+                                <td>@(string.IsNullOrEmpty(v.Severity) ? "—" : v.Severity)</td>
+                                <td>@(string.IsNullOrEmpty(v.Status) ? "—" : v.Status)</td>
+                                <td>@(string.IsNullOrEmpty(v.Mitigation) ? "—" : v.Mitigation)</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+        </div>
+    </section>
+
+    <section class="quadrant" aria-labelledby="q2">
+        <div class="title" id="q2">Severity Distribution</div>
+        <div class="content">
+            <div class="d-flex flex-column">
+                <div class="mb-2"><strong>Total items:</strong> @Model.TotalCount</div>
+                <div class="mb-1"><strong>Severe:</strong> @Model.SevereCount</div>
+                <div class="mb-1"><strong>High:</strong> @Model.HighCount</div>
+                <div class="mb-1"><strong>Medium:</strong> @Model.MediumCount</div>
+                <div class="mb-1"><strong>Low:</strong> @Model.LowCount</div>
+                <div class="mb-1"><strong>Info:</strong> @Model.InfoCount</div>
+                @if (Model.UnknownCount > 0)
+                {
+                    <div class="mt-2 text-muted small">Unknown/Other severities: @Model.UnknownCount</div>
+                }
+            </div>
+        </div>
+    </section>
+
+    <section class="quadrant" aria-labelledby="q3">
+        <div class="title" id="q3">Analysis</div>
+        <div class="content">
+            <p>Bottom-left quadrant. Use the chat for quick notes, queries, or walkthroughs.</p>
+
+            <div class="card">
+                <div id="ai-chat-body" class="card-body">
+                    <div id="chat-messages-container">
+                        @if (Model.ChatMessages != null && Model.ChatMessages.Any())
+                        {
+                            <div>
+                                @foreach (var m in Model.ChatMessages)
+                                {
+                                    <div class="mb-1">@m</div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <div class="d-flex gap-2">
+                        <input id="ai-chat-input" class="form-control form-control-sm" placeholder="Ask the Copilot..." />
+                        <button id="ai-chat-send" class="btn btn-sm btn-primary">Send</button>
+                        <button id="ai-chat-stopreset" class="btn btn-sm btn-warning">Stop &amp; Reset</button>
+                    </div>
+                    <div class="mt-2 d-flex gap-2">
+                        <button id="ai-chat-clear" class="btn btn-sm btn-outline-secondary">Clear</button>
+                    </div>
+                </div>
+            </div>
+
+            <script>
+                (function(){
+                    // Inject a JS representation of current vulnerabilities (limit to first 50 entries)
+                    var vulnerabilities = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Vulnerabilities.Select(v => new { v.CVE, v.Host, v.Severity, v.Status, v.Mitigation }).Take(50)));
+
+                    var bodyEl = document.getElementById('ai-chat-body');
+                    var messagesContainer = document.getElementById('chat-messages-container');
+                    var input = document.getElementById('ai-chat-input');
+                    var sendBtn = document.getElementById('ai-chat-send');
+                    var stopResetBtn = document.getElementById('ai-chat-stopreset');
+                    var clearBtn = document.getElementById('ai-chat-clear');
+
+                    // Chat memory key (sessionStorage keeps data per tab until closed)
+                    var CHAT_STORAGE_KEY = 'aiChatMessages_v1';
+                    var messagesCache = [];
+                    var abortController = null;
+
+                    var SYSTEM_PROMPT = `You are a Security Operations Center (SOC) analyst assistant. Provide concise, plain-text responses only. Do not use any markup, formatting, bullet points, numbered lists, headings, code blocks, or JSON. Return only unformatted sentences or short paragraphs. When relevant, include concise triage steps and remediation advice, and prioritize severity, host context, and practical remediation steps.`;
+
+                    function escapeHtml(s){
+                        return String(s).replace(/[&<>"']/g, function(c){
+                            return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+                        });
+                    }
+
+                    function appendMessage(who, msg, skipSave){
+                        var d = document.createElement('div');
+                        d.className = 'mb-1';
+                        d.innerHTML = '<strong>' + escapeHtml(who) + ':</strong> ' + escapeHtml(msg);
+                        messagesContainer.appendChild(d);
+                        bodyEl.scrollTop = bodyEl.scrollHeight;
+                        if (!skipSave) {
+                            messagesCache.push({ who: who, msg: msg });
+                            try { sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messagesCache)); } catch (e) { /* ignore storage errors */ }
+                        }
+                    }
+
+                    // Restore messages from sessionStorage (if any)
+                    try {
+                        var saved = sessionStorage.getItem(CHAT_STORAGE_KEY);
+                        if (saved) {
+                            messagesCache = JSON.parse(saved) || [];
+                            for (var i = 0; i < messagesCache.length; i++) {
+                                var m = messagesCache[i];
+                                appendMessage(m.who, m.msg, true);
+                            }
+                        }
+                    } catch (e) {
+                        // ignore parse/storage errors
+                    }
+
+                    sendBtn.addEventListener('click', async function(e){
+                        e.preventDefault();
+                        var userPrompt = (input.value || '').trim();
+                        if(!userPrompt) return;
+                        appendMessage('You', userPrompt);
+                        input.value = '';
+                        sendBtn.disabled = true;
+                        try{
+                            // Build combined prompt: for now exclude the vulnerability summary and send only the system + user prompts.
+                            var combined = SYSTEM_PROMPT + "\n\nUser:\n" + userPrompt;
+
+                            // AbortController allows stopping a long-running request via the Stop button
+                            abortController = new AbortController();
+                            var res = await fetch('/api/ai/chat', {
+                                method: 'POST',
+                                headers: {'Content-Type':'application/json'},
+                                body: JSON.stringify({ prompt: combined }),
+                                signal: abortController.signal
+                            });
+                            var text = await res.text();
+                            appendMessage('Copilot', text);
+                        }catch(err){
+                            if (err && err.name === 'AbortError') {
+                                appendMessage('System', 'Request stopped by user.');
+                            } else {
+                                appendMessage('Copilot', 'Error: ' + (err && err.message ? err.message : err));
+                            }
+                        }finally{
+                            abortController = null;
+                            sendBtn.disabled = false;
+                        }
+                    });
+
+                    clearBtn.addEventListener('click', function(e){
+                        e.preventDefault();
+                        messagesContainer.innerHTML = '';
+                        messagesCache = [];
+                        try { sessionStorage.removeItem(CHAT_STORAGE_KEY); } catch (e) { }
+                    });
+
+                    stopResetBtn.addEventListener('click', function(e){
+                        e.preventDefault();
+                        // Abort any in-flight request and clear chat memory immediately.
+                        if (abortController) {
+                            try { abortController.abort(); } catch (ex) { }
+                            abortController = null;
+                        }
+                        // Clear UI and stored messages to free memory/resources
+                        messagesContainer.innerHTML = '';
+                        messagesCache = [];
+                        try { sessionStorage.removeItem(CHAT_STORAGE_KEY); } catch (ex) { }
+                        // Indicate reset to the user; do not save this system message to storage
+                        appendMessage('System', 'Chat stopped and reset to default.', true);
+                    });
+                })();
+            </script>
+        </div>
+    </section>
+
+    <section class="quadrant" aria-labelledby="q4">
+        <div class="title" id="q4">Details</div>
+        <div class="content">
+            <div class="mb-2"><strong>Learning Hub</strong> — categorized tutorials and guides.</div>
+
+            @if (Model.TutorialGroups == null || !Model.TutorialGroups.Any())
+            {
+                <div class="alert alert-light">No tutorials available.</div>
+            }
+            else
+            {
+                foreach (var grp in Model.TutorialGroups)
+                {
+                    <div class="mb-3">
+                        <h6 class="mb-2">@grp.Key</h6>
+                        <div class="row g-2">
+                            @foreach (var t in grp.Value)
+                            {
+                                <div class="col-12 col-md-6">
+                                    <div class="card h-100">
+                                        <div class="card-body">
+                                            <h5 class="card-title">@t.Title</h5>
+                                            @if (!string.IsNullOrEmpty(t.Description))
+                                            {
+                                                <p class="card-text">@t.Description</p>
+                                            }
+                                            @if (!string.IsNullOrEmpty(t.StepByStepInstructions))
+                                            {
+                                                <details>
+                                                    <summary>Step-by-step</summary>
+                                                    <pre class="small">@t.StepByStepInstructions</pre>
+                                                </details>
+                                            }
+                                            @if (!string.IsNullOrEmpty(t.RelationalTags))
+                                            {
+                                                <div class="mt-2">
+                                                    @foreach (var tag in t.RelationalTags.Split(',').Select(s => s.Trim()).Where(s => !string.IsNullOrEmpty(s)))
+                                                    {
+                                                        <span class="badge bg-secondary me-1">@tag</span>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </section>
+</div>
+

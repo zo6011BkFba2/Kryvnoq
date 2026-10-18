@@ -1,0 +1,35 @@
+@page
+@model Kryvnoq.Pages.DevToolsModel
+@{
+    ViewData["Title"] = "Dev Tools";
+}
+
+<h1>Development Tools</h1>
+
+@if (!Model.IsDevelopment)
+{
+    <div class="alert alert-warning">Dev Tools are available only in the Development environment.</div>
+}
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="alert alert-info">@Model.Message</div>
+}
+
+<div class="mb-3">
+    <p>Current database statistics:</p>
+    <ul>
+        <li>Vulnerabilities: @Model.VulnerabilityCount</li>
+        <li>Tutorials: @Model.TutorialCount</li>
+    </ul>
+</div>
+
+<form method="post" asp-page-handler="Reset" onsubmit="return confirm('Reset the database? This will delete all data. Continue?');">
+    <button type="submit" class="btn btn-danger" @(Model.IsDevelopment ? string.Empty : "disabled")>Reset Database (Development only)</button>
+    @Html.AntiForgeryToken()
+</form>
+
+<form method="post" asp-page-handler="Seed" onsubmit="return confirm('Seed sample data? This will add demo records. Continue?');" class="mt-3">
+    <button type="submit" class="btn btn-secondary" @(Model.IsDevelopment ? string.Empty : "disabled")>Seed Sample Data (Development only)</button>
+    @Html.AntiForgeryToken()
+</form>
