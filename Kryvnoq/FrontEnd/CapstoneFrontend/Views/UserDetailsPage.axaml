@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CapstoneFrontend.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="CapstoneFrontend.Views.UserDetailsPage"
+             x:DataType="vm:UserDetailsPageViewModel"
+             FontSize="16">
+
+  <Design.DataContext>
+    <vm:UserDetailsPageViewModel/>
+  </Design.DataContext>
+
+  <UserControl.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="#E3E3E3"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="24,20"/>
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="26"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="#888888"/>
+      <Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="Width" Value="340"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+    </Style>
+    <Style Selector="ToggleSwitch">
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="OnContent" Value=""/>
+      <Setter Property="OffContent" Value=""/>
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer>
+    <StackPanel Margin="24,8,24,24" Spacing="16" MaxWidth="1100" HorizontalAlignment="Center">
+
+      <!-- Profile -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="Profile"/>
+
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <Border Width="64" Height="64" CornerRadius="32" Background="#D9D9D9">
+              <TextBlock Text="{Binding Initials}" FontSize="26" FontWeight="SemiBold"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/>
+              <TextBlock Classes="muted" Text="{Binding Role}"/>
+            </StackPanel>
+          </StackPanel>
+
+          <Grid ColumnDefinitions="*,340" ColumnSpacing="32">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Display name"/>
+              <TextBlock Classes="muted" Text="Shown across the app"/>
+            </StackPanel>
+            <TextBox Grid.Column="1" Text="{Binding DisplayName}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,340" ColumnSpacing="32">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Email"/>
+              <TextBlock Classes="muted" Text="Managed by your sign-in account"/>
+            </StackPanel>
+            <TextBox Grid.Column="1" Text="{Binding Email}" IsReadOnly="True"/>
+          </Grid>
+
+          <Button Content="Save changes" HorizontalAlignment="Left"
+                  Command="{Binding SaveProfileCommand}"/>
+        </StackPanel>
+      </Border>
+
+      <!-- Security -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="Password Management"/>
+
+          <Grid ColumnDefinitions="*,340" ColumnSpacing="32">
+            <TextBlock Text="Current password" VerticalAlignment="Center"/>
+            <TextBox Grid.Column="1" PasswordChar="?" Text="{Binding CurrentPassword}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,340" ColumnSpacing="32">
+            <TextBlock Text="New password" VerticalAlignment="Center"/>
+            <TextBox Grid.Column="1" PasswordChar="?" Text="{Binding NewPassword}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,340" ColumnSpacing="32">
+            <TextBlock Text="Confirm new password" VerticalAlignment="Center"/>
+            <TextBox Grid.Column="1" PasswordChar="?" Text="{Binding ConfirmPassword}"/>
+          </Grid>
+
+          <Button Content="Update password" HorizontalAlignment="Left"
+                  Command="{Binding UpdatePasswordCommand}"/>
+        </StackPanel>
+      </Border>
+
+      <!-- Activity -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="Activity"/>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Member since"/>
+            <TextBlock Grid.Column="1" Classes="muted" Text="{Binding MemberSince}"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Last sign-in"/>
+            <TextBlock Grid.Column="1" Classes="muted" Text="{Binding LastSignIn}"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Exercises completed"/>
+            <TextBlock Grid.Column="1" Classes="muted" Text="{Binding ExercisesCompleted}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Session -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="Session"/>
+          <Button Content="Sign out" HorizontalAlignment="Left"
+                  Command="{Binding SignOutCommand}"/>
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

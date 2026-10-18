@@ -6,4 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <None Include="FrontEnd\CapstoneFrontend.sln" />
+    <None Include="FrontEnd\CapstoneFrontend\CapstoneFrontend.csproj" />
+  </ItemGroup>
+
 </Project>
