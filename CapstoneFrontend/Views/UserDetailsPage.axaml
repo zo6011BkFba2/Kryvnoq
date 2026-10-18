@@ -14,8 +14,8 @@
 
   <UserControl.Styles>
     <Style Selector="Border.card">
-      <Setter Property="Background" Value="White"/>
-      <Setter Property="BorderBrush" Value="#E3E3E3"/>
+      <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="24,20"/>
@@ -25,7 +25,7 @@
       <Setter Property="FontWeight" Value="Bold"/>
     </Style>
     <Style Selector="TextBlock.muted">
-      <Setter Property="Foreground" Value="#888888"/>
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
       <Setter Property="FontSize" Value="14"/>
     </Style>
     <Style Selector="TextBox">
@@ -48,7 +48,7 @@
           <TextBlock Classes="section" Text="Profile"/>
 
           <StackPanel Orientation="Horizontal" Spacing="16">
-            <Border Width="64" Height="64" CornerRadius="32" Background="#D9D9D9">
+            <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource AppAvatarBrush}">
               <TextBlock Text="{Binding Initials}" FontSize="26" FontWeight="SemiBold"
                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>

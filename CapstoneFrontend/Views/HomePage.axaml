@@ -7,21 +7,21 @@
 
   <UserControl.Styles>
     <Style Selector="Border.card">
-      <Setter Property="Background" Value="White"/>
-      <Setter Property="BorderBrush" Value="#E3E3E3"/>
+      <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="18,14"/>
     </Style>
     <Style Selector="Border.badge">
-      <Setter Property="BorderBrush" Value="#DDDDDD"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="5"/>
       <Setter Property="Padding" Value="8,2"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
     </Style>
     <Style Selector="TextBlock.muted">
-      <Setter Property="Foreground" Value="#888888"/>
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
     </Style>
 
     <!-- Smaller toolbar buttons -->
@@ -32,6 +32,15 @@
       <Setter Property="MinWidth" Value="0"/>
       <Setter Property="Height" Value="28"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.tableHeader">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
     <!-- Priority colors -->
@@ -74,7 +83,7 @@
     </Style>
   </UserControl.Styles>
 
-  <ScrollViewer>
+  <ScrollViewer x:Name="HomeScrollViewer">
     <StackPanel Margin="24,8,24,24" Spacing="16">
 
       <!-- Stat cards -->
@@ -111,7 +120,7 @@
         </Border>
       </Grid>
 
-      <Border Background="#FFF4CE" BorderBrush="#D6A800" BorderThickness="1" CornerRadius="6" Padding="10">
+      <Border Background="{DynamicResource AppWarningBrush}" BorderBrush="{DynamicResource AppWarningBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10">
         <TextBlock Text="Educational use only. Perform all remediation exercises in an isolated training sandbox. Kryvnoq does not make changes to target systems."
                    TextWrapping="Wrap"/>
       </Border>
@@ -130,7 +139,7 @@
       <ListBox ItemsSource="{Binding ImportHistory}" Background="Transparent" BorderThickness="0" MaxHeight="140">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="m:ScanImportHistoryEntry">
-            <Border BorderBrush="#EEEEEE" BorderThickness="0,1,0,0" Padding="6">
+            <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="6">
               <Grid ColumnDefinitions="*,Auto">
                 <StackPanel>
                   <TextBlock Text="{Binding FileName}" FontWeight="SemiBold"/>
@@ -151,7 +160,7 @@
       </ListBox>
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4"/>
       <TextBlock Text="{Binding StatusMessage}" Classes="muted"/>
-      <TextBlock Text="{Binding ErrorMessage}" Foreground="#B42318" TextWrapping="Wrap"/>
+      <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap"/>
 
       <!-- Search / filter / view toggle -->
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
@@ -205,11 +214,16 @@
 
       <!-- Table header -->
       <Grid ColumnDefinitions="70,*,110,110,180" Margin="0,8,0,0" IsVisible="{Binding IsListView}">
-        <TextBlock Grid.Column="0" Text="ID" Classes="muted"/>
-        <TextBlock Grid.Column="1" Text="Vulnerability"/>
-        <TextBlock Grid.Column="2" Text="Severity"/>
-        <TextBlock Grid.Column="3" Text="Status"/>
-        <TextBlock Grid.Column="4" Text="Host"/>
+        <Button Grid.Column="0" Classes="tableHeader" Content="{Binding IdSortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="Id" IsEnabled="{Binding CanInteract}"/>
+        <Button Grid.Column="1" Classes="tableHeader" Content="{Binding VulnerabilitySortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="Name" IsEnabled="{Binding CanInteract}"/>
+        <Button Grid.Column="2" Classes="tableHeader" Content="{Binding SeveritySortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="Severity" IsEnabled="{Binding CanInteract}"/>
+        <Button Grid.Column="3" Classes="tableHeader" Content="{Binding StatusSortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="Status" IsEnabled="{Binding CanInteract}"/>
+        <Button Grid.Column="4" Classes="tableHeader" Content="{Binding HostSortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="Host" IsEnabled="{Binding CanInteract}"/>
       </Grid>
 
       <!-- Table rows -->
@@ -217,7 +231,7 @@
                Background="Transparent" BorderThickness="0" IsVisible="{Binding IsListView}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="m:Ticket">
-            <Border BorderBrush="#EEEEEE" BorderThickness="0,1,0,0" Padding="0,12">
+            <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="0,12">
               <Grid ColumnDefinitions="70,*,110,110,180">
                 <TextBlock Grid.Column="0" Text="{Binding Id}" Classes="muted"
                            VerticalAlignment="Center"/>
@@ -295,34 +309,38 @@
 
       <Border Classes="card" IsVisible="{Binding IsChatVisible}">
         <StackPanel Spacing="12">
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
             <TextBlock Text="AI Tutor" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
             <Button Grid.Column="1" Content="Toggle chat" Command="{Binding ToggleChatCommand}"/>
             <Button Grid.Column="2" Content="Clear history" Command="{Binding ClearChatCommand}"/>
+            <Button Grid.Column="3" Content="Tutor defaults" Command="{Binding ResetTutorDefaultsCommand}"/>
           </Grid>
           <StackPanel Spacing="10" IsVisible="{Binding IsChatExpanded}">
             <TextBlock Text="Educational guidance only. Perform remediation only in an isolated training sandbox."
                        Classes="muted" TextWrapping="Wrap"/>
-            <ListBox ItemsSource="{Binding ChatMessages}" Background="Transparent" BorderThickness="0" MaxHeight="280">
-              <ListBox.ItemTemplate>
+            <ItemsControl ItemsSource="{Binding ChatMessages}">
+              <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="m:ChatMessage">
-                  <Border Background="#F7F7F7" CornerRadius="6" Padding="10" Margin="0,3">
+                  <Border Background="{DynamicResource AppChatBubbleBrush}" CornerRadius="6" Padding="10" Margin="0,3">
                     <StackPanel Spacing="4">
                       <TextBlock Text="{Binding Role}" FontWeight="SemiBold"/>
                       <TextBlock Text="{Binding Content}" TextWrapping="Wrap"/>
                     </StackPanel>
                   </Border>
                 </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <TextBlock Text="No messages yet. Ask about the selected vulnerability." Classes="muted"
                        IsVisible="{Binding IsChatEmpty}"/>
             <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsChatBusy}" Height="4"/>
-            <TextBlock Text="{Binding ChatErrorMessage}" Foreground="#B42318" TextWrapping="Wrap"/>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Text="{Binding ChatStatusMessage}" Classes="muted" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding ChatErrorMessage}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap"/>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
               <TextBox Text="{Binding ChatInput, Mode=TwoWay}" PlaceholderText="Ask about a vulnerability..."
                        AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56"/>
               <Button Grid.Column="1" Content="Send" Command="{Binding SendChatCommand}" IsEnabled="{Binding CanSendChat}"/>
+              <Button Grid.Column="2" Content="Stop AI" Command="{Binding StopChatCommand}"
+                      IsVisible="{Binding IsChatBusy}"/>
             </Grid>
           </StackPanel>
         </StackPanel>
@@ -336,7 +354,7 @@
             <TextBox Grid.Column="1" PlaceholderText="Filter by tag..." Text="{Binding TutorialTagFilter, Mode=TwoWay}"/>
             <Button Grid.Column="2" Content="Sort title" Command="{Binding ToggleTutorialSortCommand}"/>
           </Grid>
-          <TextBlock Text="{Binding TutorialErrorMessage}" Foreground="#B42318" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding TutorialErrorMessage}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap"/>
           <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsTutorialLoading}" Height="4"/>
           <TextBlock Text="No tutorials match the selected vulnerability or filters." Classes="muted"
                      IsVisible="{Binding IsTutorialEmpty}"/>
@@ -344,7 +362,7 @@
                    Background="Transparent" BorderThickness="0" MaxHeight="220">
             <ListBox.ItemTemplate>
               <DataTemplate>
-                <Border BorderBrush="#EEEEEE" BorderThickness="0,1,0,0" Padding="8">
+                <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="8">
                   <StackPanel Spacing="4">
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
                     <TextBlock Text="{Binding Description}" Classes="muted" TextWrapping="Wrap"/>
@@ -354,7 +372,7 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <Border Background="#F7F7F7" CornerRadius="6" Padding="12">
+          <Border Background="{DynamicResource AppChatBubbleBrush}" CornerRadius="6" Padding="12">
             <StackPanel Spacing="8">
               <TextBlock Text="{Binding SelectedTutorial.Title}" FontWeight="SemiBold"/>
               <TextBlock Text="{Binding SelectedTutorial.Description}" TextWrapping="Wrap"/>

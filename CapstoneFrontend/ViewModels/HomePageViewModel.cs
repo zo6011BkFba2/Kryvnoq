@@ -26,6 +26,7 @@ public partial class HomePageViewModel : ViewModelBase
     private const int PageSize = 50;
     private CancellationTokenSource? _searchDebounce;
     private CancellationTokenSource? _tutorialSearchDebounce;
+    private CancellationTokenSource? _chatCancellationSource;
     private List<ApiClient.TutorialDto> _allTutorials = [];
     private bool _tutorialsAscending = true;
     private string? _selectedScanPath;
@@ -105,6 +106,11 @@ public partial class HomePageViewModel : ViewModelBase
     public bool CanInteract => !IsBusy;
     public bool CanSendChat => !IsChatBusy && !string.IsNullOrWhiteSpace(ChatInput);
     public bool NoSelectedTicket => !HasSelectedTicket;
+    public string IdSortLabel => GetSortLabel("ID", "id");
+    public string VulnerabilitySortLabel => GetSortLabel("Vulnerability", "title");
+    public string SeveritySortLabel => GetSortLabel("Severity", "severity");
+    public string StatusSortLabel => GetSortLabel("Status", "status");
+    public string HostSortLabel => GetSortLabel("Host", "host");
 
     [ObservableProperty]
     private string _tutorialSearchText = "";
@@ -132,6 +138,8 @@ public partial class HomePageViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _chatErrorMessage = "";
+
+    public string ChatStatusMessage { get; private set; } = "";
 
     public HomePageViewModel(ApiClient apiClient, SettingsPageViewModel settings)
     {
@@ -342,14 +350,17 @@ public partial class HomePageViewModel : ViewModelBase
         ChatMessages.Add(new ChatMessage("assistant", ""));
         ChatInput = "";
         ChatErrorMessage = "";
+        SetChatStatusMessage("");
         IsChatBusy = true;
+        using var cancellationSource = new CancellationTokenSource();
+        _chatCancellationSource = cancellationSource;
 
         try
         {
             int? vulnerabilityId = _settings.ChatUsesSelectedVulnerability &&
                                    int.TryParse(SelectedTicket?.Id, out var id) ? id : null;
             var response = new StringBuilder();
-            await foreach (var token in _apiClient.StreamChatAsync(history, prompt, vulnerabilityId))
+            await foreach (var token in _apiClient.StreamChatAsync(history, prompt, vulnerabilityId, cancellationSource.Token))
             {
                 response.Append(token);
                 ChatMessages[^1] = new ChatMessage("assistant", response.ToString());
@@ -358,6 +369,13 @@ public partial class HomePageViewModel : ViewModelBase
             if (response.Length == 0)
                 throw new InvalidOperationException("The local tutor returned an empty response.");
 
+            SaveChatHistory();
+        }
+        catch (OperationCanceledException) when (cancellationSource.IsCancellationRequested)
+        {
+            // Cancelled by user (StopChat) or programmatically. Treat partial assistant content as handled.
+            if (ChatMessages.Count > 0 && ChatMessages[^1].Role == "assistant" && ChatMessages[^1].Content.Length == 0)
+                ChatMessages.RemoveAt(ChatMessages.Count - 1);
             SaveChatHistory();
         }
         catch (Exception ex)
@@ -369,8 +387,20 @@ public partial class HomePageViewModel : ViewModelBase
         }
         finally
         {
+            _chatCancellationSource = null;
             IsChatBusy = false;
         }
+    }
+
+    [RelayCommand]
+    private void StopChat() => _chatCancellationSource?.Cancel();
+
+    [RelayCommand]
+    private void ResetTutorDefaults()
+    {
+        _settings.ChatAssistantEnabled = true;
+        _settings.ChatUsesSelectedVulnerability = true;
+        SetChatStatusMessage("Tutor settings restored to defaults. The Ollama model is managed by API configuration.");
     }
 
     [RelayCommand]
@@ -379,7 +409,14 @@ public partial class HomePageViewModel : ViewModelBase
         ChatMessages.Clear();
         IsChatEmpty = true;
         ChatErrorMessage = "";
+        SetChatStatusMessage("");
         SaveChatHistory();
+    }
+
+    private void SetChatStatusMessage(string message)
+    {
+        ChatStatusMessage = message;
+        OnPropertyChanged(nameof(ChatStatusMessage));
     }
 
     [RelayCommand]
@@ -387,12 +424,48 @@ public partial class HomePageViewModel : ViewModelBase
     {
         _sortMode = mode switch
         {
+            "IdAsc" => "id-asc",
+            "IdDesc" => "id-desc",
             "TitleAsc" => "title-asc",
             "TitleDesc" => "title-desc",
+            "SeverityAsc" => "severity-asc",
+            "SeverityDesc" => "severity-desc",
+            "StatusAsc" => "status-asc",
+            "StatusDesc" => "status-desc",
             "HostAsc" => "host-asc",
             "HostDesc" => "host-desc",
             _ => "newest"
         };
+        await ApplySortAsync();
+    }
+
+    [RelayCommand]
+    private Task SortByColumnAsync(string column)
+    {
+        var key = column.ToLowerInvariant() switch
+        {
+            "id" => "id",
+            "name" => "title",
+            "severity" => "severity",
+            "status" => "status",
+            "host" => "host",
+            _ => null
+        };
+        if (key is null)
+            return Task.CompletedTask;
+
+        var ascending = !_sortMode.Equals($"{key}-asc", StringComparison.OrdinalIgnoreCase);
+        _sortMode = $"{key}-{(ascending ? "asc" : "desc")}";
+        return ApplySortAsync();
+    }
+
+    private async Task ApplySortAsync()
+    {
+        OnPropertyChanged(nameof(IdSortLabel));
+        OnPropertyChanged(nameof(VulnerabilitySortLabel));
+        OnPropertyChanged(nameof(SeveritySortLabel));
+        OnPropertyChanged(nameof(StatusSortLabel));
+        OnPropertyChanged(nameof(HostSortLabel));
         Page = 1;
         await RefreshAsync();
     }
@@ -411,6 +484,11 @@ public partial class HomePageViewModel : ViewModelBase
         _searchDebounce?.Cancel();
         _priorityFilter = _settings.DefaultPriorityFilter;
         _sortMode = GetSortToken(_settings.DefaultSort);
+        OnPropertyChanged(nameof(IdSortLabel));
+        OnPropertyChanged(nameof(VulnerabilitySortLabel));
+        OnPropertyChanged(nameof(SeveritySortLabel));
+        OnPropertyChanged(nameof(StatusSortLabel));
+        OnPropertyChanged(nameof(HostSortLabel));
         _statusFilter = _settings.DefaultStatusFilter;
         SearchText = "";
         Page = 1;
@@ -630,6 +708,11 @@ public partial class HomePageViewModel : ViewModelBase
                 break;
             case nameof(SettingsPageViewModel.DefaultSort):
                 _sortMode = GetSortToken(_settings.DefaultSort);
+                OnPropertyChanged(nameof(IdSortLabel));
+                OnPropertyChanged(nameof(VulnerabilitySortLabel));
+                OnPropertyChanged(nameof(SeveritySortLabel));
+                OnPropertyChanged(nameof(StatusSortLabel));
+                OnPropertyChanged(nameof(HostSortLabel));
                 Page = 1;
                 _ = RefreshAsync();
                 break;
@@ -657,5 +740,14 @@ public partial class HomePageViewModel : ViewModelBase
         "Host Z to A" => "host-desc",
         _ => "newest"
     };
+
+    private string GetSortLabel(string label, string key)
+    {
+        if (!_sortMode.StartsWith($"{key}-", StringComparison.OrdinalIgnoreCase))
+            return label;
+
+        var direction = _sortMode.EndsWith("-asc", StringComparison.OrdinalIgnoreCase) ? "▲" : "▼";
+        return $"{label} {direction}";
+    }
 
 }

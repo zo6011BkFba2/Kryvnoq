@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using CapstoneFrontend.Services;
 using Avalonia;
+using Avalonia.Media;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,6 +16,23 @@ namespace CapstoneFrontend.ViewModels
 {
     public partial class SettingsPageViewModel : ViewModelBase
     {
+        private static readonly Dictionary<string, (string Light, string Dark)> ThemePalette = new()
+        {
+            ["AppWindowBrush"] = ("#FAFAFA", "#161616"),
+            ["AppSurfaceBrush"] = ("#FFFFFF", "#202020"),
+            ["AppPanelBrush"] = ("#F2F2F2", "#2B2B2B"),
+            ["AppInsetBrush"] = ("#EAEAEA", "#383838"),
+            ["AppBorderBrush"] = ("#E3E3E3", "#444444"),
+            ["AppSubtleBorderBrush"] = ("#EEEEEE", "#3A3A3A"),
+            ["AppTextBrush"] = ("#1B1B1B", "#F3F3F3"),
+            ["AppMutedTextBrush"] = ("#707070", "#B3B3B3"),
+            ["AppErrorBrush"] = ("#B42318", "#FF8A80"),
+            ["AppWarningBrush"] = ("#FFF4CE", "#3C341A"),
+            ["AppWarningBorderBrush"] = ("#D6A800", "#8C751E"),
+            ["AppChatBubbleBrush"] = ("#F7F7F7", "#303030"),
+            ["AppAvatarBrush"] = ("#D9D9D9", "#454545")
+        };
+
         private readonly ApiClient _apiClient;
         public List<string> Theme { get; } = new() { "System", "Light", "Dark" };
         public List<string> Filter { get; } = new() { "Newest first", "Title A to Z", "Title Z to A", "Host A to Z", "Host Z to A" };
@@ -57,6 +75,8 @@ namespace CapstoneFrontend.ViewModels
             _apiClient = apiClient;
             LoadSettings();
             ApplyTheme();
+            if (Application.Current is { } application)
+                application.ActualThemeVariantChanged += OnActualThemeVariantChanged;
             PropertyChanged += OnSettingChanged;
         }
 
@@ -163,7 +183,27 @@ namespace CapstoneFrontend.ViewModels
                 _ => ThemeVariant.Default
             };
             if (Application.Current is { } application)
+            {
                 application.RequestedThemeVariant = theme;
+                var useDarkPalette = SelectedTheme == "Dark" ||
+                                     (SelectedTheme == "System" && application.ActualThemeVariant == ThemeVariant.Dark);
+                ApplyPalette(application, useDarkPalette);
+            }
+        }
+
+        private void OnActualThemeVariantChanged(object? sender, EventArgs e)
+        {
+            if (SelectedTheme == "System" && Application.Current is { } application)
+                ApplyPalette(application, application.ActualThemeVariant == ThemeVariant.Dark);
+        }
+
+        private static void ApplyPalette(Application application, bool useDarkPalette)
+        {
+            foreach (var (key, colors) in ThemePalette)
+            {
+                var color = Color.Parse(useDarkPalette ? colors.Dark : colors.Light);
+                application.Resources[key] = new SolidColorBrush(color);
+            }
         }
 
         private void LoadSettings()

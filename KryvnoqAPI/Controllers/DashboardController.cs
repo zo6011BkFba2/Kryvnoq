@@ -101,8 +101,14 @@ namespace KryvnoqAPI.Controllers
             var filteredCount = await query.CountAsync();
             var orderedQuery = sort.ToLowerInvariant() switch
             {
+                "id-asc" => query.OrderBy(v => v.ID),
+                "id-desc" => query.OrderByDescending(v => v.ID),
                 "title-asc" => query.OrderBy(v => v.CVE),
                 "title-desc" => query.OrderByDescending(v => v.CVE),
+                "severity-asc" => query.OrderBy(v => v.Severity),
+                "severity-desc" => query.OrderByDescending(v => v.Severity),
+                "status-asc" => query.OrderBy(v => v.Status),
+                "status-desc" => query.OrderByDescending(v => v.Status),
                 "host-asc" => query.OrderBy(v => v.Host),
                 "host-desc" => query.OrderByDescending(v => v.Host),
                 "newest" => query.OrderByDescending(v => v.ID),
