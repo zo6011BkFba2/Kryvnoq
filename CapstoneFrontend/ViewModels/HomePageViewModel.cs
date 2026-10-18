@@ -1,121 +1,180 @@
-﻿using CapstoneFrontend.Models;
+using CapstoneFrontend.Models;
+using CapstoneFrontend.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 
-namespace CapstoneFrontend.ViewModels
+namespace CapstoneFrontend.ViewModels;
+
+public partial class HomePageViewModel : ViewModelBase
 {
-    public partial class HomePageViewModel: ViewModelBase
-    {
-        private string _priorityFilter = "All";
-        private string _sortMode = "None";
+    private readonly ApiClient _apiClient;
+    private List<Ticket> _allTickets = [];
+    private string _priorityFilter = "All";
+    private string _sortMode = "None";
 
-        // Will later be updated to reflect imported data
-        // CURRENTLY just for showcase ONLY 
-        private readonly List<Ticket> _allTickets = new()
+    public ObservableCollection<Ticket> Tickets { get; } = [];
+
+    [ObservableProperty]
+    private string _searchText = "";
+
+    [ObservableProperty]
+    private int _totalCount;
+
+    [ObservableProperty]
+    private int _severeCount;
+
+    [ObservableProperty]
+    private int _highCount;
+
+    [ObservableProperty]
+    private int _mediumCount;
+
+    [ObservableProperty]
+    private int _lowCount;
+
+    [ObservableProperty]
+    private bool _isBusy;
+
+    [ObservableProperty]
+    private string _errorMessage = "";
+
+    [ObservableProperty]
+    private string _statusMessage = "";
+
+    public HomePageViewModel(ApiClient apiClient)
+    {
+        _apiClient = apiClient;
+        _ = RefreshAsync();
+    }
+
+    partial void OnSearchTextChanged(string value) => ApplyFilters();
+
+    [RelayCommand]
+    private async Task RefreshAsync()
+    {
+        if (IsBusy)
+            return;
+
+        IsBusy = true;
+        ErrorMessage = "";
+        StatusMessage = "Loading dashboard...";
+        try
         {
-            new("000", "A", "High",   "Oct 5"),
-            new("001", "B", "Low",    "Dec 5"),
-            new("002", "C", "High",   "Jan 5"),
-            new("003", "D", "Low",    "Nov 5"),
-            new("004", "E", "Medium", "Aug 5"),
-            new("005", "F", "Medium", "Aug 10"),
-            new("006", "G", "Medium", "Dec 5"),
-            new("007", "H", "Low",    "Dec 5"),
-            new("009", "I", "Medium", "Aug 5"),
-            new("010", "J", "High",   "Dec 16"),
-            new("011", "K", "Low",    "Dec 9"),
-            new("012", "L", "Low",    "Dec 5"),
-            new("013", "M", "Medium", "Dec 5"),
-            new("014", "N", "Medium", "Aug 31"),
-            new("015", "O", "High",   "Dec 5"),
-            new("016", "P", "High",   "Dec 5"),
-            new("017", "Q", "Low",    "Dec 5"),
-            new("018", "R", "Medium", "Dec 5"),
-            new("019", "S", "Low",    "Dec 5"),
-            new("020", "T", "High",   "Dec 5"),
+            await LoadDashboardAsync();
+            StatusMessage = $"Loaded {TotalCount} vulnerabilities.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not load dashboard data: {ex.Message}";
+            StatusMessage = "";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task UploadScanAsync(string filePath)
+    {
+        if (IsBusy || string.IsNullOrWhiteSpace(filePath))
+            return;
+
+        IsBusy = true;
+        ErrorMessage = "";
+        StatusMessage = "Uploading scan...";
+        try
+        {
+            var imported = await _apiClient.UploadScanAsync(filePath);
+            await LoadDashboardAsync();
+            StatusMessage = $"Imported {imported} vulnerabilities.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not upload scan: {ex.Message}";
+            StatusMessage = "";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void SetPriority(string priority)
+    {
+        _priorityFilter = priority;
+        ApplyFilters();
+    }
+
+    [RelayCommand]
+    private void SetSort(string mode)
+    {
+        _sortMode = mode;
+        ApplyFilters();
+    }
+
+    [RelayCommand]
+    private void ResetFilters()
+    {
+        _priorityFilter = "All";
+        _sortMode = "None";
+        SearchText = "";
+        ApplyFilters();
+    }
+
+    private async Task LoadDashboardAsync()
+    {
+        var summary = await _apiClient.GetDashboardSummaryAsync();
+        TotalCount = summary.Counts.Total;
+        SevereCount = summary.Counts.Severe;
+        HighCount = summary.Counts.High;
+        MediumCount = summary.Counts.Medium;
+        LowCount = summary.Counts.Low;
+
+        _allTickets = summary.Vulnerabilities.Select(v => new Ticket(
+            v.Id.ToString(),
+            v.Cve ?? v.Mitigation ?? "Unidentified vulnerability",
+            v.Severity ?? "Unknown",
+            v.Status ?? "Open",
+            v.Host ?? "Unknown host")).ToList();
+
+        ApplyFilters();
+    }
+
+    private void ApplyFilters()
+    {
+        IEnumerable<Ticket> query = _allTickets;
+        var search = SearchText?.Trim();
+        if (!string.IsNullOrEmpty(search))
+        {
+            query = query.Where(t =>
+                t.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                t.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                t.Priority.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                t.Status.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                t.Host.Contains(search, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (_priorityFilter != "All")
+            query = query.Where(t => string.Equals(t.Priority, _priorityFilter, StringComparison.OrdinalIgnoreCase));
+
+        query = _sortMode switch
+        {
+            "TitleAsc" => query.OrderBy(t => t.Title, StringComparer.OrdinalIgnoreCase),
+            "TitleDesc" => query.OrderByDescending(t => t.Title, StringComparer.OrdinalIgnoreCase),
+            "HostAsc" => query.OrderBy(t => t.Host, StringComparer.OrdinalIgnoreCase),
+            "HostDesc" => query.OrderByDescending(t => t.Host, StringComparer.OrdinalIgnoreCase),
+            _ => query
         };
 
-
-        // Filter System for Home Page
-        public ObservableCollection<Ticket> Tickets { get; } = new();
-
-        public HomePageViewModel()
-        {
-            ApplyFilters();
-        }
-
-        [RelayCommand]
-        private void SetPriority(string priority)
-        {
-            _priorityFilter = priority;
-            ApplyFilters();
-        }
-
-        [RelayCommand]
-        private void SetSort(string mode)
-        {
-            _sortMode = mode;
-            ApplyFilters();
-        }
-
-        [RelayCommand]
-        private void ResetFilters()
-        {
-            _priorityFilter = "All";
-            _sortMode = "None";
-            ApplyFilters();
-            SearchText = "";
-        }
-
-        [ObservableProperty]
-        private string _searchText = "";
-        partial void OnSearchTextChanged(string value) => ApplyFilters();
-
-        private void ApplyFilters()
-        {
-            IEnumerable<Ticket> query = _allTickets;
-
-            var search = SearchText?.Trim();
-            if (!string.IsNullOrEmpty(search))
-            {
-                query = query.Where(t =>
-                    (t.Id?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (t.Title?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (t.Priority?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (t.Date?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false));
-            }
-
-            if (_priorityFilter != "All")
-                query = query.Where(t => string.Equals(t.Priority, _priorityFilter,
-                                                       StringComparison.OrdinalIgnoreCase));
-
-            query = _sortMode switch
-            {
-                "TitleAsc" => query.OrderBy(t => t.Title, StringComparer.OrdinalIgnoreCase),
-                "TitleDesc" => query.OrderByDescending(t => t.Title, StringComparer.OrdinalIgnoreCase),
-                "DateNewest" => query.OrderByDescending(t => ParseDate(t.Date)),
-                "DateOldest" => query.OrderBy(t => ParseDate(t.Date)),
-                _ => query
-            };
-
-            Tickets.Clear();
-            foreach (var t in query)
-                Tickets.Add(t);
-        }
-
-        // Changes string date into filterable date
-        private static DateTime ParseDate(string? text)
-        {
-            return DateTime.TryParseExact(text, new[] { "MMM d", "MMM dd" },
-                       CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
-                ? d
-                : DateTime.MinValue;
-        }
-
+        Tickets.Clear();
+        foreach (var ticket in query)
+            Tickets.Add(ticket);
     }
 }

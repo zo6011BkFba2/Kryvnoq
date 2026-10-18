@@ -1,14 +1,23 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.VisualBasic;
-using System.Runtime;
+using CapstoneFrontend.Services;
 
 namespace CapstoneFrontend.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
+    public HomePageViewModel HomeVm { get; }
     public SettingsPageViewModel SettingsVm { get; } = new();
     public UserDetailsPageViewModel UserDetailsVm { get; } = new();
+
+    public MainViewModel() : this(ApiClient.CreateDefault())
+    {
+    }
+
+    public MainViewModel(ApiClient apiClient)
+    {
+        HomeVm = new HomePageViewModel(apiClient);
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsHome), nameof(IsInformation), nameof(IsExercises), nameof(IsSettings), nameof(IsUserDetails))]

@@ -17,6 +17,12 @@ builder.Services.AddScoped<KryvnoqAPI.Services.INessusParser, KryvnoqAPI.Service
 
 var app = builder.Build();
 
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<KryvnoqAPI.Data.AppDbContext>();
+    await db.Database.EnsureCreatedAsync();
+}
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {

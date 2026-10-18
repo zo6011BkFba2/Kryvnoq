@@ -361,3 +361,6 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+/KryvnoqAPI/app.db
+/KryvnoqAPI/app.db-shm
+/KryvnoqAPI/app.db-wal

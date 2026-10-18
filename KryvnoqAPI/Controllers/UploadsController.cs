@@ -28,7 +28,6 @@ namespace KryvnoqAPI.Controllers
         /// </summary>
         [HttpPost("scan")]
         [RequestSizeLimit(50 * 1024 * 1024)] // 50 MB limit
-        [ValidateAntiForgeryToken]
         public async Task<IActionResult> UploadScan([FromForm] IFormFile file)
         {
             if (file == null)

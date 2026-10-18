@@ -58,39 +58,64 @@
     <Style Selector="Border.badge[Tag=Low] > TextBlock">
       <Setter Property="Foreground" Value="#166534"/>
     </Style>
+    <Style Selector="Border.badge[Tag=Critical]">
+      <Setter Property="Background" Value="#FDE2E2"/>
+      <Setter Property="BorderBrush" Value="#F5B5B5"/>
+    </Style>
+    <Style Selector="Border.badge[Tag=Critical] > TextBlock">
+      <Setter Property="Foreground" Value="#B42318"/>
+    </Style>
   </UserControl.Styles>
 
   <ScrollViewer>
     <StackPanel Margin="24,8,24,24" Spacing="16">
 
       <!-- Stat cards -->
-      <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
+      <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="12">
         <Border Grid.Column="0" Classes="card">
           <StackPanel Spacing="6">
-            <TextBlock Text="Main A" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="Data A" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
+            <TextBlock Text="Total" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            <TextBlock Text="{Binding TotalCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
           </StackPanel>
         </Border>
         <Border Grid.Column="1" Classes="card">
           <StackPanel Spacing="6">
-            <TextBlock Text="Main B" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="Data B" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
+            <TextBlock Text="Critical / Severe" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            <TextBlock Text="{Binding SevereCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
           </StackPanel>
         </Border>
         <Border Grid.Column="2" Classes="card">
           <StackPanel Spacing="6">
-            <TextBlock Text="Main C" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="Data C" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
+            <TextBlock Text="High" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            <TextBlock Text="{Binding HighCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="3" Classes="card">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Medium" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            <TextBlock Text="{Binding MediumCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="4" Classes="card">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Low" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            <TextBlock Text="{Binding LowCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
           </StackPanel>
         </Border>
       </Grid>
 
       <!-- Section heading -->
-      <TextBlock Text="Active Issues" FontSize="16" FontWeight="SemiBold"/>
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <TextBlock Text="Vulnerabilities" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Classes="small" Content="Refresh" Command="{Binding RefreshCommand}"/>
+        <Button Grid.Column="2" Classes="small" Content="Upload scan..." Click="OnUploadScanClick"/>
+      </Grid>
+      <TextBlock Text="{Binding StatusMessage}" Classes="muted"/>
+      <TextBlock Text="{Binding ErrorMessage}" Foreground="#B42318" TextWrapping="Wrap"/>
 
       <!-- Search / filter / view toggle -->
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-        <TextBox Grid.Column="0" PlaceholderText="Search tickets..." MaxWidth="420"
+        <TextBox Grid.Column="0" PlaceholderText="Search vulnerabilities..." MaxWidth="420"
          HorizontalAlignment="Left" Width="420"
          Text="{Binding SearchText, Mode=TwoWay}"/>
         
@@ -104,6 +129,9 @@
                 <MenuItem Header="High"   Command="{Binding SetPriorityCommand}" CommandParameter="High"/>
                 <MenuItem Header="Medium" Command="{Binding SetPriorityCommand}" CommandParameter="Medium"/>
                 <MenuItem Header="Low"    Command="{Binding SetPriorityCommand}" CommandParameter="Low"/>
+                <MenuItem Header="Critical" Command="{Binding SetPriorityCommand}" CommandParameter="Critical"/>
+                <MenuItem Header="Info" Command="{Binding SetPriorityCommand}" CommandParameter="Info"/>
+                <MenuItem Header="Unknown" Command="{Binding SetPriorityCommand}" CommandParameter="Unknown"/>
               </MenuItem>
 
               <MenuItem Header="Title">
@@ -111,9 +139,9 @@
                 <MenuItem Header="Z to A" Command="{Binding SetSortCommand}" CommandParameter="TitleDesc"/>
               </MenuItem>
 
-              <MenuItem Header="Date">
-                <MenuItem Header="Newest first" Command="{Binding SetSortCommand}" CommandParameter="DateNewest"/>
-                <MenuItem Header="Oldest first" Command="{Binding SetSortCommand}" CommandParameter="DateOldest"/>
+              <MenuItem Header="Host">
+                <MenuItem Header="A to Z" Command="{Binding SetSortCommand}" CommandParameter="HostAsc"/>
+                <MenuItem Header="Z to A" Command="{Binding SetSortCommand}" CommandParameter="HostDesc"/>
               </MenuItem>
 
               <Separator/>
@@ -130,12 +158,12 @@
       </Grid>
 
       <!-- Table header -->
-      <Grid ColumnDefinitions="110,*,110,90,80,40" Margin="0,8,0,0">
-        <TextBlock Grid.Column="0" Text="Task" Classes="muted"/>
-        <TextBlock Grid.Column="1" Text="Title"/>
-        <TextBlock Grid.Column="2" Text="Priority"/>
-        <TextBlock Grid.Column="3" Text="Date"/>
-        <TextBlock Grid.Column="4" Text="Owner"/>
+      <Grid ColumnDefinitions="70,*,110,110,180" Margin="0,8,0,0">
+        <TextBlock Grid.Column="0" Text="ID" Classes="muted"/>
+        <TextBlock Grid.Column="1" Text="Vulnerability"/>
+        <TextBlock Grid.Column="2" Text="Severity"/>
+        <TextBlock Grid.Column="3" Text="Status"/>
+        <TextBlock Grid.Column="4" Text="Host"/>
       </Grid>
 
       <!-- Table rows -->
@@ -143,7 +171,7 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="m:Ticket">
             <Border BorderBrush="#EEEEEE" BorderThickness="0,1,0,0" Padding="0,12">
-              <Grid ColumnDefinitions="110,*,110,90,80,40">
+              <Grid ColumnDefinitions="70,*,110,110,180">
                 <TextBlock Grid.Column="0" Text="{Binding Id}" Classes="muted"
                            VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="{Binding Title}"
@@ -152,12 +180,10 @@
                         Tag="{Binding Priority}">
                   <TextBlock Text="{Binding Priority}" FontSize="11" FontWeight="SemiBold"/>
                 </Border>
-                <TextBlock Grid.Column="3" Text="{Binding Date}" Classes="muted"
+                <TextBlock Grid.Column="3" Text="{Binding Status}" Classes="muted"
                            VerticalAlignment="Center"/>
-                <Ellipse Grid.Column="4" Width="24" Height="24" Fill="Gray"
-                         HorizontalAlignment="Left"/>
-                <TextBlock Grid.Column="5" Text="..." Classes="muted"
-                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="4" Text="{Binding Host}" Classes="muted"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
               </Grid>
             </Border>
           </DataTemplate>

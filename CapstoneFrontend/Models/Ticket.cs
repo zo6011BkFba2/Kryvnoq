@@ -6,5 +6,5 @@ using System.Threading.Tasks;
 
 namespace CapstoneFrontend.Models
 {
-    public record Ticket(string Id, string Title, string Priority, string Date);
+public record Ticket(string Id, string Title, string Priority, string Status, string Host);
 }

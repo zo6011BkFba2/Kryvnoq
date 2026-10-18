@@ -87,7 +87,7 @@
 
     <Panel>
         <Panel IsVisible="{Binding IsHome}">
-            <views:HomePage/>
+            <views:HomePage DataContext="{Binding HomeVm}"/>
     </Panel>
         <Panel IsVisible="{Binding IsInformation}">
             <views:InformationPage/>
