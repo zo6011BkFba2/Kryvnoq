@@ -1,0 +1,176 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CapstoneFrontend.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="CapstoneFrontend.Views.SettingsPage"
+             x:DataType="vm:SettingsPageViewModel"
+             FontSize="25">
+
+  <Design.DataContext>
+    <vm:SettingsPageViewModel/>
+  </Design.DataContext>
+
+  <UserControl.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="#E3E3E3"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="80,35"/>
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="30"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="#888888"/>
+      <Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="Width" Value="220"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ToggleSwitch">
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="OnContent" Value=""/>
+      <Setter Property="OffContent" Value=""/>
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer>
+<StackPanel Margin="24,8,24,24" Spacing="16" MaxWidth="5000" HorizontalAlignment="Center">
+      <!-- Appearance -->
+      <Border Classes="card">
+        <StackPanel Spacing="15">
+          <TextBlock Classes="section" Text="Appearance"/>
+
+          <Grid ColumnDefinitions="*,120">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Theme"/>
+              <TextBlock Classes="muted" Text="Light, dark, or follow your system"/>
+            </StackPanel>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Theme}"
+                      SelectedItem="{Binding SelectedTheme}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,120">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Display density"/>
+              <TextBlock Classes="muted" Text="Row spacing in lists"/>
+            </StackPanel>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Density}"
+                      SelectedItem="{Binding SelectedDensity}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Ticket list defaults -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="Ticket list"/>
+
+          <Grid ColumnDefinitions="*,120">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Default sort"/>
+              <TextBlock Classes="muted" Text="Applied when the Home page loads"/>
+            </StackPanel>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Filter}"
+                      SelectedItem="{Binding DefaultSort}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,120">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Default priority filter"/>
+              <TextBlock Classes="muted" Text="Which priorities to show first"/>
+            </StackPanel>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Priority}"
+                      SelectedItem="{Binding DefaultPriorityFilter}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,120">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Date format"/>
+              <TextBlock Classes="muted" Text="How dates appear in tickets"/>
+            </StackPanel>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding DateFormat}"
+                      SelectedItem="{Binding SelectedDateFormat}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Chat assistant -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="Chat assistant"/>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Show assistant"/>
+              <TextBlock Classes="muted" Text="Show or hide the chat assistant"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ChatAssistantEnabled}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Link back to Information"/>
+              <TextBlock Classes="muted" Text="Let answers link to related Information sections"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ChatLinksToInformation}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Exercises -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="Exercises"/>
+
+          <Grid ColumnDefinitions="*,220" ColumnSpacing="40">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Difficulty"/>
+              <TextBlock Classes="muted" Text="Default level for new exercises"/>
+            </StackPanel>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Difficulty}"
+                      SelectedItem="{Binding SelectedDifficulty}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Show hints"/>
+              <TextBlock Classes="muted" Text="Display hints while working on exercises"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowHints}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Reset progress"/>
+              <TextBlock Classes="muted" Text="Clear all completed exercises"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="Reset" Command="{Binding ResetProgressCommand}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- About + reset -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="About"/>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Version" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="{Binding AppVersion}" Classes="muted"
+                       VerticalAlignment="Center"/>
+          </Grid>
+
+          <Button Content="Reset to defaults" HorizontalAlignment="Center"
+                  Command="{Binding ResetToDefaultsCommand}"/>
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
