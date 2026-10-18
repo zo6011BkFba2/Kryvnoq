@@ -83,7 +83,7 @@
               HorizontalAlignment="Right" VerticalAlignment="Center">
     <Button Content="Account Name" Command="{Binding NavigateCommand}" CommandParameter="UserDetails"/>
     <Ellipse Width="40" Height="40" Fill="{DynamicResource AppAvatarBrush}"/>
-  </StackPanel> !-->
+  </StackPanel> -->
 </Grid>
 
     <Panel>
