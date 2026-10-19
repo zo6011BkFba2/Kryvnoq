@@ -8,89 +8,55 @@
 
      <UserControl.Styles>
         <Style Selector="Border.panel">
-            <Setter Property="Background" Value="#F2F2F2"/>
+            <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
             <Setter Property="CornerRadius" Value="16"/>
             <Setter Property="Padding" Value="16"/>
         </Style>
         <Style Selector="Border.pill">
-            <Setter Property="Background" Value="#D9D9D9"/>
+            <Setter Property="Background" Value="{DynamicResource AppInsetBrush}"/>
             <Setter Property="CornerRadius" Value="6"/>
             <Setter Property="Padding" Value="24,8"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
         </Style>
-        <Style Selector="Button.owasp">
-            <Setter Property="Background" Value="#DADADA"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="Padding" Value="14,10"/>
+        <Style Selector="Border.owasp">
+            <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="6"/>
-        </Style>
-        <Style Selector="Button.owasp:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#CFCFCF"/>
+            <Setter Property="Padding" Value="14,10"/>
         </Style>
      </UserControl.Styles>
 
-     <ScrollViewer>
-        <StackPanel Margin="24,8,24,24" Spacing="24">
-
-            <!-- OWASP Top 10 of 2025-->
-            <Border Classes="panel">
-                <StackPanel Spacing="16">
-                <Border Classes="pill">
-                    <TextBlock Text="OWASP Top 10" FontSize="16" FontWeight="SemiBold"/>
-                </Border>
-
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="32">
-                        <ItemsControl Grid.Column="0" ItemsSource="{Binding OWASPLeft}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><StackPanel Spacing="8"/></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="m:OWASPItem">
-                                <Button Classes="owasp">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <TextBlock Text="{Binding Code}" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding Name}"/>
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-
-                        <ItemsControl Grid.Column="1" ItemsSource="{Binding OWASPRight}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><StackPanel Spacing="8"/></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="m:OWASPItem">
-                                <Button Classes="owasp">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <TextBlock Text="{Binding Code}" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding Name}"/>
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </Grid>
-                </StackPanel>
+    <ScrollViewer>
+      <StackPanel Margin="24,8,24,24">
+        <Border Classes="panel">
+          <StackPanel Spacing="12">
+            <Border Classes="pill">
+              <TextBlock Text="OWASP Top 10:2025 List" FontSize="16" FontWeight="SemiBold"/>
             </Border>
-
-              <!-- Vulnerabilities -->
-            <Border Classes="panel" MinHeight="260">
-              <StackPanel Spacing="16">
-                <Border Classes="pill">
-                  <TextBlock Text="Vulnerabilities" FontSize="16" FontWeight="SemiBold"/>
-                </Border>
-                <TextBlock Text="Text Here and within the OWASP section will be added at a later date. Chat assistant will be able to link back to information sections. Information will be available at all times, but the Assistant will find relevant sections."
-                            FontWeight="SemiBold" FontSize="15"
-                            TextWrapping="Wrap"
-                            TextAlignment="Center"
-                            HorizontalAlignment="Center"
-                            Margin="0,48,0,0"/>
-              </StackPanel>
-            </Border>
-
-        </StackPanel>
+            <ItemsControl ItemsSource="{Binding OWASPTopTen}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="8"/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:OWASPItem">
+                  <Border Classes="owasp">
+                    <StackPanel Spacing="6">
+                      <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="4">
+                        <TextBlock Text="{Binding Code}" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="1" Text=" - "/>
+                        <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      </Grid>
+                      <TextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
     </ScrollViewer>
 </UserControl>

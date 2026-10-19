@@ -14,8 +14,8 @@
 
   <UserControl.Styles>
     <Style Selector="Border.card">
-      <Setter Property="Background" Value="White"/>
-      <Setter Property="BorderBrush" Value="#E3E3E3"/>
+      <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="80,35"/>
@@ -25,7 +25,7 @@
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="TextBlock.muted">
-      <Setter Property="Foreground" Value="#888888"/>
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
       <Setter Property="FontSize" Value="14"/>
     </Style>
     <Style Selector="ComboBox">
@@ -91,11 +91,11 @@
 
           <Grid ColumnDefinitions="*,120">
             <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="Date format"/>
-              <TextBlock Classes="muted" Text="How dates appear in tickets"/>
+              <TextBlock Text="Default status filter"/>
+              <TextBlock Classes="muted" Text="Which vulnerability states appear on Home"/>
             </StackPanel>
-            <ComboBox Grid.Column="1" ItemsSource="{Binding DateFormat}"
-                      SelectedItem="{Binding SelectedDateFormat}"/>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Status}"
+                      SelectedItem="{Binding DefaultStatusFilter}"/>
           </Grid>
         </StackPanel>
       </Border>
@@ -115,10 +115,10 @@
 
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="Link back to Information"/>
-              <TextBlock Classes="muted" Text="Let answers link to related Information sections"/>
+              <TextBlock Text="Include selected vulnerability context"/>
+              <TextBlock Classes="muted" Text="Send the selected row’s CVE, host, severity, and mitigation to the local tutor"/>
             </StackPanel>
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ChatLinksToInformation}"/>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ChatUsesSelectedVulnerability}"/>
           </Grid>
         </StackPanel>
       </Border>
@@ -158,6 +158,25 @@
       <!-- About + reset -->
       <Border Classes="card">
         <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="Data management"/>
+          <TextBlock Classes="muted" Text="Exports and backups are saved to the Kryvnoq folder in Documents." TextWrapping="Wrap"/>
+          <Button Content="Export vulnerabilities to CSV" Command="{Binding ExportVulnerabilitiesCommand}" HorizontalAlignment="Left"/>
+          <Button Content="Back up local database" Command="{Binding BackupDatabaseCommand}" HorizontalAlignment="Left"/>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowClearActions}">
+            <Button Content="Clear vulnerability data..." Command="{Binding RequestClearVulnerabilitiesCommand}"/>
+          </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding IsClearConfirmationPending}">
+            <TextBlock Text="This permanently deletes all imported vulnerability records. Tutorial data is retained." TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Confirm clear" Command="{Binding ConfirmClearVulnerabilitiesCommand}"/>
+              <Button Content="Cancel" Command="{Binding CancelClearVulnerabilitiesCommand}"/>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="14">
           <TextBlock Classes="section" Text="About"/>
 
           <Grid ColumnDefinitions="*,Auto">
@@ -170,6 +189,8 @@
                   Command="{Binding ResetToDefaultsCommand}"/>
         </StackPanel>
       </Border>
+
+      <TextBlock Text="{Binding StatusMessage}" Classes="muted" TextWrapping="Wrap"/>
 
     </StackPanel>
   </ScrollViewer>

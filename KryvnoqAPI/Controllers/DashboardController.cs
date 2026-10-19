@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using KryvnoqAPI.Data;
 using KryvnoqAPI.Models;
+using KryvnoqAPI.Services;
 
 namespace KryvnoqAPI.Controllers
 {
@@ -15,24 +16,31 @@ namespace KryvnoqAPI.Controllers
     public class DashboardController : ControllerBase
     {
         private readonly AppDbContext _db;
+        private readonly IOllamaTutorService _tutor;
 
-        public DashboardController(AppDbContext db)
+        public DashboardController(AppDbContext db, IOllamaTutorService tutor)
         {
             _db = db;
+            _tutor = tutor;
         }
 
         [HttpGet("summary")]
-        public async Task<IActionResult> GetSummary()
+        public async Task<IActionResult> GetSummary(
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 50,
+            [FromQuery] string? search = null,
+            [FromQuery] string? severity = null,
+            [FromQuery] string status = "Active",
+            [FromQuery] string sort = "newest")
         {
-            // Load latest vulnerabilities; limit to 200 for performance
-            var vulnerabilities = await _db.Vulnerabilities
-                .AsNoTracking()
-                .OrderByDescending(v => v.ID)
-                .Take(200)
-                .ToListAsync();
+            page = Math.Max(page, 1);
+            pageSize = Math.Clamp(pageSize, 1, 100);
+            if (!new[] { "Active", "Resolved", "All" }.Contains(status, StringComparer.OrdinalIgnoreCase))
+                return BadRequest(new { error = "Status must be Active, Resolved, or All." });
 
-            // Compute severity counts
-            var severityGroups = await _db.Vulnerabilities
+            var activeVulnerabilities = _db.Vulnerabilities.AsNoTracking()
+                .Where(v => v.Status == null || v.Status == "Open" || v.Status == "Active");
+            var severityGroups = await activeVulnerabilities
                 .AsNoTracking()
                 .GroupBy(v => v.Severity ?? "Unknown")
                 .Select(g => new { Severity = g.Key, Count = g.Count() })
@@ -67,6 +75,53 @@ namespace KryvnoqAPI.Controllers
                 }
             }
 
+            var query = _db.Vulnerabilities.AsNoTracking();
+            if (string.Equals(status, "Active", StringComparison.OrdinalIgnoreCase))
+                query = query.Where(v => v.Status == null || v.Status == "Open" || v.Status == "Active");
+            else if (string.Equals(status, "Resolved", StringComparison.OrdinalIgnoreCase))
+                query = query.Where(v => v.Status == "Resolved");
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var term = search.Trim();
+                query = query.Where(v => (v.CVE ?? "").Contains(term) ||
+                                         (v.Host ?? "").Contains(term) ||
+                                         (v.Mitigation ?? "").Contains(term));
+            }
+
+            if (!string.IsNullOrWhiteSpace(severity) && !string.Equals(severity, "All", StringComparison.OrdinalIgnoreCase))
+            {
+                var requestedSeverity = severity.Trim();
+                if (string.Equals(requestedSeverity, "Severe", StringComparison.OrdinalIgnoreCase))
+                    query = query.Where(v => v.Severity == "Severe" || v.Severity == "Critical");
+                else
+                    query = query.Where(v => v.Severity == requestedSeverity);
+            }
+
+            var filteredCount = await query.CountAsync();
+            var orderedQuery = sort.ToLowerInvariant() switch
+            {
+                "id-asc" => query.OrderBy(v => v.ID),
+                "id-desc" => query.OrderByDescending(v => v.ID),
+                "title-asc" => query.OrderBy(v => v.CVE),
+                "title-desc" => query.OrderByDescending(v => v.CVE),
+                "severity-asc" => query.OrderBy(v => v.Severity),
+                "severity-desc" => query.OrderByDescending(v => v.Severity),
+                "status-asc" => query.OrderBy(v => v.Status),
+                "status-desc" => query.OrderByDescending(v => v.Status),
+                "host-asc" => query.OrderBy(v => v.Host),
+                "host-desc" => query.OrderByDescending(v => v.Host),
+                "newest" => query.OrderByDescending(v => v.ID),
+                _ => null
+            };
+            if (orderedQuery is null)
+                return BadRequest(new { error = "Unsupported sort order." });
+
+            var vulnerabilities = await orderedQuery
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
             var tutorials = await _db.Tutorials.AsNoTracking().OrderBy(t => t.Title).ToListAsync();
             var groups = new Dictionary<string, List<Tutorial>>(StringComparer.OrdinalIgnoreCase);
             foreach (var t in tutorials)
@@ -86,35 +141,56 @@ namespace KryvnoqAPI.Controllers
             {
                 Vulnerabilities = vulnerabilities,
                 Counts = new { Severe = severe, High = high, Medium = medium, Low = low, Info = info, Unknown = unknown, Total = severe + high + medium + low + info + unknown },
+                Page = page,
+                PageSize = pageSize,
+                FilteredCount = filteredCount,
                 Tutorials = tutorials,
                 TutorialGroups = groups
             });
         }
 
-        public class ChatRequest
-        {
-            public List<string>? History { get; set; }
-            public string? Message { get; set; }
-        }
-
         [HttpPost("chat")]
-        public async Task<IActionResult> PostChat([FromBody] ChatRequest req)
+        public async Task StreamChat([FromBody] ChatPromptRequest request, CancellationToken cancellationToken)
         {
-            var history = req?.History ?? new List<string>();
-            if (!string.IsNullOrWhiteSpace(req?.Message))
+            if (string.IsNullOrWhiteSpace(request.Message))
             {
-                history.Add(req.Message.Trim());
+                Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
             }
 
-            // Rebuild counts/tutorials for immediate response
-            var counts = await _db.Vulnerabilities.AsNoTracking()
-                .GroupBy(v => v.Severity ?? "Unknown")
-                .Select(g => new { Severity = g.Key, Count = g.Count() })
-                .ToListAsync();
+            Vulnerability? vulnerability = null;
+            if (request.VulnerabilityId is int vulnerabilityId)
+            {
+                vulnerability = await _db.Vulnerabilities.AsNoTracking()
+                    .FirstOrDefaultAsync(v => v.ID == vulnerabilityId, cancellationToken);
+                if (vulnerability is null)
+                {
+                    Response.StatusCode = StatusCodes.Status404NotFound;
+                    return;
+                }
+            }
 
-            var tutorials = await _db.Tutorials.AsNoTracking().OrderBy(t => t.Title).ToListAsync();
+            Response.ContentType = "text/event-stream";
+            try
+            {
+                await foreach (var token in _tutor.StreamResponseAsync(
+                    request.Message.Trim(), request.History, vulnerability, cancellationToken))
+                {
+                    await Response.WriteAsync($"data: {JsonSerializer.Serialize(token)}\n\n", cancellationToken);
+                    await Response.Body.FlushAsync(cancellationToken);
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+            }
+            catch (Exception)
+            {
+                await Response.WriteAsync(
+                    $"event: error\ndata: {JsonSerializer.Serialize("The local tutor is unavailable. Start Ollama and verify the configured Gemma 4 model.")}\n\n",
+                    CancellationToken.None);
+                await Response.Body.FlushAsync(CancellationToken.None);
+            }
 
-            return Ok(new { History = history, Counts = counts, Tutorials = tutorials });
         }
 
         [HttpPost("clear-chat")]

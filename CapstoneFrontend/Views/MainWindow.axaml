@@ -8,14 +8,15 @@
         x:Class="CapstoneFrontend.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Title="Capstone" Width="1280" Height="800" MinWidth="900" MinHeight="600">
+        Title="Capstone" Width="1280" Height="800" MinWidth="900" MinHeight="600"
+        Background="{DynamicResource AppWindowBrush}" Foreground="{DynamicResource AppTextBrush}">
         <!-- Icon file above is currently temporary -->
 
 <Window.Styles>
 
   <!-- Color behind Tabs -->
   <Style Selector="Border.segTrack">
-    <Setter Property="Background" Value="#F4F4F4"/>
+    <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
     <Setter Property="CornerRadius" Value="10"/>
     <Setter Property="Padding" Value="4"/>
   </Style>
@@ -23,7 +24,7 @@
   <!-- Label for Tabs -->
   <Style Selector="RadioButton.seg">
     <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Foreground" Value="#111111"/>
+    <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}"/>
     <Setter Property="Padding" Value="16,8"/>
     <Setter Property="CornerRadius" Value="8"/>
     <Setter Property="FontSize" Value="14"/>
@@ -42,12 +43,12 @@
 
   <!-- Hovering Behavior -->
   <Style Selector="RadioButton.seg:pointerover /template/ Border#chip">
-    <Setter Property="Background" Value="#EAEAEA"/>
+    <Setter Property="Background" Value="{DynamicResource AppInsetBrush}"/>
   </Style>
 
   <!-- Selection Behavior -->
   <Style Selector="RadioButton.seg:checked /template/ Border#chip">
-    <Setter Property="Background" Value="White"/>
+    <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
     <Setter Property="BoxShadow" Value="0 1 3 0 #22000000"/>
   </Style>
 </Window.Styles>
@@ -78,22 +79,22 @@
     </StackPanel>
   </Border>
 
-  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12"
+  <!-- <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12"
               HorizontalAlignment="Right" VerticalAlignment="Center">
     <Button Content="Account Name" Command="{Binding NavigateCommand}" CommandParameter="UserDetails"/>
-    <Ellipse Width="40" Height="40" Fill="Gray"/>
-  </StackPanel>
+    <Ellipse Width="40" Height="40" Fill="{DynamicResource AppAvatarBrush}"/>
+  </StackPanel> -->
 </Grid>
 
     <Panel>
         <Panel IsVisible="{Binding IsHome}">
-            <views:HomePage/>
+            <views:HomePage DataContext="{Binding HomeVm}"/>
     </Panel>
         <Panel IsVisible="{Binding IsInformation}">
-            <views:InformationPage/>
+            <views:InformationPage DataContext="{Binding InformationVm}"/>
     </Panel>
         <Panel IsVisible="{Binding IsExercises}">
-            <views:ExercisesPage/>
+            <views:ExercisesPage DataContext="{Binding ExercisesVm}"/>
     </Panel>
         <Panel IsVisible="{Binding IsSettings}">
             <views:SettingsPage DataContext="{Binding SettingsVm}"/>

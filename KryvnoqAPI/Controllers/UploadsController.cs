@@ -23,22 +23,30 @@ namespace KryvnoqAPI.Controllers
         }
 
         /// <summary>
-        /// Accept a multipart file upload containing a Nessus scan (.nessus or .xml).
+        /// Accept a multipart Nessus scan upload (.nessus, .xml, or .csv).
         /// Returns the number of vulnerabilities persisted.
         /// </summary>
         [HttpPost("scan")]
         [RequestSizeLimit(50 * 1024 * 1024)] // 50 MB limit
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> UploadScan([FromForm] IFormFile file)
+        public Task<IActionResult> UploadScan([FromForm] IFormFile? file) => ProcessUploadAsync(file, preview: false);
+
+        [HttpPost("preview")]
+        [RequestSizeLimit(50 * 1024 * 1024)]
+        public Task<IActionResult> PreviewScan([FromForm] IFormFile? file) => ProcessUploadAsync(file, preview: true);
+
+        private async Task<IActionResult> ProcessUploadAsync(IFormFile? file, bool preview)
         {
             if (file == null)
             {
                 return BadRequest(new { error = "No file provided" });
             }
 
+            if (file.Length == 0)
+                return BadRequest(new { error = "The selected file is empty." });
+
             if (!_parser.IsSupportedFile(file.FileName))
             {
-                return BadRequest(new { error = "Unsupported file extension. Allowed: .nessus, .xml" });
+                return BadRequest(new { error = "Unsupported file extension. Allowed: .nessus, .xml, .csv" });
             }
 
             var tempPath = string.Empty;
@@ -53,8 +61,15 @@ namespace KryvnoqAPI.Controllers
                 }
 
                 await using var readStream = System.IO.File.OpenRead(tempPath);
-                var count = await _parser.ParseAndSaveAsync(readStream, file.FileName);
-                return Ok(new { imported = count });
+                var result = preview
+                    ? await _parser.PreviewAsync(readStream, file.FileName)
+                    : await _parser.ParseAndSaveAsync(readStream, file.FileName);
+                return Ok(result);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or System.Xml.XmlException or
+                                       Microsoft.VisualBasic.FileIO.MalformedLineException or ArgumentException)
+            {
+                return BadRequest(new { error = ex.Message });
             }
             catch (Exception ex)
             {

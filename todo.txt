@@ -1,0 +1,49 @@
+Current implementation
+Frontend
+•	The Avalonia desktop app has Home, Information, Exercises, Settings, and Account screens with working navigation.
+•	Home calls the API for vulnerability totals and rows, and supports local search, severity filtering, sorting, refresh, and Nessus/XML upload.
+•	Information displays a static OWASP list. Exercises is a placeholder. Account fields and actions are placeholders.
+•	Several Home controls are visual-only (List/Grid); vulnerability rows are not selectable, and status cannot be changed.
+•	Settings can reset its in-memory values, but most preferences are not applied or saved. Chat and exercise preferences currently have nothing to control.
+Backend
+•	The API creates a SQLite database and accepts Nessus-style XML uploads. The parser extracts host, CVE, severity, and mitigation data, with basic duplicate suppression.
+•	GET /api/dashboard/summary returns up to 200 recent vulnerabilities, severity totals, and tutorials. The totals cover all rows, regardless of status.
+•	Tutorial records and tag grouping exist, but there is no tutorial browsing UI or dedicated tutorial workflow.
+•	Chat endpoints exist, but they do not call a language model: the chat route echoes history and returns counts and tutorials.
+•	Development-only seed, reset, and count endpoints exist.
+SRS coverage and gaps
+SRS area	Current state	Main remaining work
+REQ-ING Ingestion	Partial: Nessus-like XML only; extension checks, parsing, and basic normalization exist.	Add CSV and other agreed scanner formats; improve validation and import feedback; test malformed, large, and hostile XML.
+REQ-DSH Dashboard	Partial: counts and a vulnerability list are displayed.	Implement the severity chart, host metrics, row selection, and active/resolved state changes. Counts must reflect active records.
+REQ-AI Tutor	Not implemented: backend routes are stubs and there is no chat UI.	Integrate the specified local Gemma 4 runtime, pass selected vulnerability context, and provide a persistent, collapsible chat with locally stored history.
+REQ-TUT Tutorial hub	Partial backend data model; no usable catalog or detail panel.	Add tutorial browsing, search/filter/sort, step-by-step content, and links from selected vulnerabilities to relevant tutorials.
+Safety and privacy	The parser appears to process data as XML rather than execute it; the database is local by default.	Add explicit sandbox warnings, verify XML protections with tests, and enforce the SRS’s local-only data/model boundaries.
+Performance and quality	The API limits displayed rows to 200, but no performance evidence or tests were found.	Add tests and measure import time, UI responsiveness, and behavior with larger datasets.
+Prioritized work
+1.	Complete the core assessment workflow. Agree on supported formats, strengthen import validation and deduplication, and add vulnerability detail and status-update API operations. Make dashboard totals and filters reflect active/resolved state.
+2.	Build the dashboard and tutorial workflow. Add the severity visualization, host-oriented metrics, selectable vulnerability details, and tutorials related to the selection.
+3.	Implement the tutor. Connect to the approved local Gemma 4 serving setup and include selected vulnerability context; don’t treat the existing chat endpoints as AI functionality.
+4.	Add tests and verify nonfunctional requirements. Cover parsing, status transitions, API integration, and UI behavior; measure the SRS’s five-second ingestion target on representative files.
+Useful quality-of-life additions
+•	Import preview, progress/error detail, duplicate summaries, and an import history showing source file and time.
+•	Server-side paging/search/filtering so the Home view isn’t limited to searching only the latest 200 rows.
+•	Useful empty/offline states and visible API connection status.
+•	Working List/Grid controls, clearer row details, and accessible keyboard navigation.
+•	Persisted settings that actually affect theme, density, and defaults.
+•	Local export, backup, and clear-data actions, with clear warnings before destructive operations.
+The most important product decision is the SRS-versus-implementation architecture. The next functional priority is the complete ingest → review → manually resolve → updated metrics workflow.
+
+Keep the existing single-column dashboard. Its order should be:
+1.	Vulnerability metrics and table.
+2.	AI chatbot below the table.
+3.	Tutorial hub below the chatbot.
+Then implement the supporting work in this order:
+1.	Confirm the Avalonia desktop/API architecture.
+2.	Define API contracts for vulnerability status changes, tutorial lookup, and local Gemma 4 requests.
+3.	Extend ingestion and persistence for the agreed file formats and vulnerability status lifecycle.
+4.	Add selectable vulnerability details and manual resolve/reopen actions.
+5.	Implement tutorial search, filters, sorting, and links to the selected vulnerability.
+6.	Integrate the local Gemma 4 tutor with selected vulnerability context and local chat history.
+7.	Add the chatbot and tutorial hub beneath the table in the specified order.
+8.	Add loading, empty, error, import-progress, and sandbox-warning states.
+9.	Add parser, API, and UI tests; verify performance, local-data handling, and safe XML processing.

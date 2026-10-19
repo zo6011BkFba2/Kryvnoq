@@ -1,11 +1,83 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CapstoneFrontend.ViewModels"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="CapstoneFrontend.Views.ExercisesPage">
+             x:Class="CapstoneFrontend.Views.ExercisesPage"
+             x:DataType="vm:ExercisesPageViewModel">
 
-      <TextBlock Text="Exercises" FontSize="30"
-             HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,20,0,0"/>
+  <UserControl.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="18,14"/>
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer>
+    <StackPanel Margin="24,8,24,24" Spacing="16">
+      <TextBlock Text="Exercises" FontSize="24" FontWeight="SemiBold"/>
+
+      <Border Classes="card">
+        <Grid ColumnDefinitions="*,220" ColumnSpacing="16">
+          <StackPanel Spacing="6" VerticalAlignment="Center">
+            <TextBlock Text="Exercise progress" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding ProgressText}" Classes="muted"/>
+            <TextBlock Text="{Binding ProgressMessage}" Classes="muted" TextWrapping="Wrap"/>
+          </StackPanel>
+          <ComboBox Grid.Column="1" ItemsSource="{Binding DifficultyLevels}"
+                    SelectedItem="{Binding SelectedDifficulty, Mode=TwoWay}"
+                    VerticalAlignment="Center"/>
+        </Grid>
+      </Border>
+
+      <Grid ColumnDefinitions="300,*" ColumnSpacing="16">
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Available exercises" FontWeight="SemiBold"/>
+            <TextBlock Text="No exercises are available at this difficulty." Classes="muted"
+                       IsVisible="{Binding IsExercisesEmpty}" TextWrapping="Wrap"/>
+            <ListBox ItemsSource="{Binding Exercises}" SelectedItem="{Binding SelectedExercise, Mode=TwoWay}"
+                     Background="Transparent" BorderThickness="0" MaxHeight="420">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}"
+                          BorderThickness="0,0,0,1" Padding="8">
+                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap"/>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Classes="card" IsVisible="{Binding HasSelectedExercise}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="{Binding SelectedExercise.Title}" FontSize="18" FontWeight="SemiBold"
+                       TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding SelectedExercise.Scenario}" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding SelectedExercise.Question}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <ListBox ItemsSource="{Binding SelectedExercise.Options}"
+                     SelectedItem="{Binding SelectedAnswer, Mode=TwoWay}"
+                     Background="Transparent" MaxHeight="180"/>
+            <StackPanel Spacing="4" IsVisible="{Binding ShowHints}">
+              <TextBlock Text="Hint" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding HintText}" Classes="muted" TextWrapping="Wrap"/>
+            </StackPanel>
+            <TextBlock Text="{Binding CompletionText}" Classes="muted"/>
+            <TextBlock Text="{Binding AnswerFeedback}" TextWrapping="Wrap"/>
+            <Button Content="Check answer" Command="{Binding CheckAnswerCommand}"
+                    IsEnabled="{Binding CanCheckAnswer}" HorizontalAlignment="Left"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
 
 </UserControl>

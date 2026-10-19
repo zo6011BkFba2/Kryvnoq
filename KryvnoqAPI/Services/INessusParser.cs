@@ -1,19 +1,20 @@
 using System.IO;
 using System.Threading.Tasks;
+using KryvnoqAPI.Models;
 
 namespace KryvnoqAPI.Services
 {
     public interface INessusParser
     {
         /// <summary>
-        /// Returns true if the filename looks like a supported Nessus scan file (.nessus or .xml)
+        /// Returns true if the filename looks like a supported Nessus scan file (.nessus, .xml, or .csv)
         /// </summary>
         bool IsSupportedFile(string fileName);
 
         /// <summary>
-        /// Parse the provided stream (Nessus XML) and persist vulnerabilities to the database.
-        /// Returns the number of vulnerabilities saved.
+        /// Preview or persist a Nessus XML or CSV import.
         /// </summary>
-        Task<int> ParseAndSaveAsync(Stream fileStream, string fileName);
+        Task<ScanImportResult> PreviewAsync(Stream fileStream, string fileName);
+        Task<ScanImportResult> ParseAndSaveAsync(Stream fileStream, string fileName);
     }
 }
