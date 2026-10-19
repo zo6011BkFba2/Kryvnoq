@@ -64,7 +64,12 @@ public sealed class DataManagementController : ControllerBase
     [HttpDelete("vulnerabilities")]
     public async Task<IActionResult> ClearVulnerabilities(CancellationToken cancellationToken)
     {
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         var count = await _db.Vulnerabilities.ExecuteDeleteAsync(cancellationToken);
+        await _db.Database.ExecuteSqlRawAsync(
+            "DELETE FROM sqlite_sequence WHERE name = 'Vulnerabilities'",
+            cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Ok(new { deleted = count });
     }
 

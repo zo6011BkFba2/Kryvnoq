@@ -42,6 +42,28 @@
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
+    <Style Selector="Button.tableRow">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Button.tableRow:pointerover">
+      <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
+    </Style>
+    <Style Selector="Button.tutorialRow">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Button.tutorialRow:pointerover">
+      <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
+    </Style>
 
     <!-- Priority colors -->
     <Style Selector="Border.badge[Tag=High]">
@@ -83,7 +105,7 @@
     </Style>
   </UserControl.Styles>
 
-  <ScrollViewer x:Name="HomeScrollViewer">
+  <ScrollViewer>
     <StackPanel Margin="24,8,24,24" Spacing="16">
 
       <!-- Stat cards -->
@@ -136,8 +158,8 @@
               IsVisible="{Binding HasImportPreview}" IsEnabled="{Binding CanInteract}" HorizontalAlignment="Left"/>
       <TextBlock Text="Recent imports" FontWeight="SemiBold"/>
       <TextBlock Text="No scans imported yet." Classes="muted" IsVisible="{Binding IsImportHistoryEmpty}"/>
-      <ListBox ItemsSource="{Binding ImportHistory}" Background="Transparent" BorderThickness="0" MaxHeight="140">
-        <ListBox.ItemTemplate>
+      <ItemsControl ItemsSource="{Binding ImportHistory}">
+        <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="m:ScanImportHistoryEntry">
             <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="6">
               <Grid ColumnDefinitions="*,Auto">
@@ -156,8 +178,8 @@
               </Grid>
             </Border>
           </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4"/>
       <TextBlock Text="{Binding StatusMessage}" Classes="muted"/>
       <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap"/>
@@ -227,37 +249,38 @@
       </Grid>
 
       <!-- Table rows -->
-      <ListBox ItemsSource="{Binding Tickets}" SelectedItem="{Binding SelectedTicket, Mode=TwoWay}"
-               Background="Transparent" BorderThickness="0" IsVisible="{Binding IsListView}">
-        <ListBox.ItemTemplate>
+      <ItemsControl ItemsSource="{Binding Tickets}" IsVisible="{Binding IsListView}">
+        <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="m:Ticket">
-            <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="0,12">
-              <Grid ColumnDefinitions="70,*,110,110,180">
-                <TextBlock Grid.Column="0" Text="{Binding Id}" Classes="muted"
-                           VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding Title}"
-                           VerticalAlignment="Center"/>
-                <Border Grid.Column="2" Classes="badge" VerticalAlignment="Center"
-                        Tag="{Binding Priority}">
-                  <TextBlock Text="{Binding Priority}" FontSize="11" FontWeight="SemiBold"/>
-                </Border>
-                <TextBlock Grid.Column="3" Text="{Binding Status}" Classes="muted"
-                           VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="4" Text="{Binding Host}" Classes="muted"
-                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-              </Grid>
-            </Border>
+            <Button Classes="tableRow" Click="OnTicketRowClick">
+              <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="0,12">
+                <Grid ColumnDefinitions="70,*,110,110,180">
+                  <TextBlock Grid.Column="0" Text="{Binding Id}" Classes="muted"
+                             VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Title}"
+                             VerticalAlignment="Center"/>
+                  <Border Grid.Column="2" Classes="badge" VerticalAlignment="Center"
+                          Tag="{Binding Priority}">
+                    <TextBlock Text="{Binding Priority}" FontSize="11" FontWeight="SemiBold"/>
+                  </Border>
+                  <TextBlock Grid.Column="3" Text="{Binding Status}" Classes="muted"
+                             VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="4" Text="{Binding Host}" Classes="muted"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </Grid>
+              </Border>
+            </Button>
           </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
 
       <ListBox ItemsSource="{Binding Tickets}" SelectedItem="{Binding SelectedTicket, Mode=TwoWay}"
                Background="Transparent" BorderThickness="0" IsVisible="{Binding IsGridView}">
-        <ListBox.ItemsPanel>
+        <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <UniformGrid Columns="2"/>
           </ItemsPanelTemplate>
-        </ListBox.ItemsPanel>
+        </ItemsControl.ItemsPanel>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="m:Ticket">
             <Border Classes="card" Margin="4">
@@ -358,20 +381,21 @@
           <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsTutorialLoading}" Height="4"/>
           <TextBlock Text="No tutorials match the current search or tag filter." Classes="muted"
                      IsVisible="{Binding IsTutorialEmpty}"/>
-          <ListBox ItemsSource="{Binding Tutorials}" SelectedItem="{Binding SelectedTutorial, Mode=TwoWay}"
-                   Background="Transparent" BorderThickness="0" MaxHeight="220">
-            <ListBox.ItemTemplate>
+          <ItemsControl ItemsSource="{Binding Tutorials}">
+            <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="8">
-                  <StackPanel Spacing="4">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-                    <TextBlock Text="{Binding Description}" Classes="muted" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding RelationalTags}" FontSize="11" Classes="muted"/>
-                  </StackPanel>
-                </Border>
+                <Button Classes="tutorialRow" Click="OnTutorialRowClick">
+                  <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="8">
+                    <StackPanel Spacing="4">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding Description}" Classes="muted" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding RelationalTags}" FontSize="11" Classes="muted"/>
+                    </StackPanel>
+                  </Border>
+                </Button>
               </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <Border Background="{DynamicResource AppChatBubbleBrush}" CornerRadius="6" Padding="12"
                   IsVisible="{Binding HasSelectedTutorial}">
             <StackPanel Spacing="8">

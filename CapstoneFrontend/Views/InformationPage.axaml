@@ -43,11 +43,14 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="m:OWASPItem">
                   <Border Classes="owasp">
-                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="4">
-                      <TextBlock Text="{Binding Code}" FontWeight="SemiBold"/>
-                      <TextBlock Grid.Column="1" Text=" - "/>
-                      <TextBlock Grid.Column="2" Text="{Binding Name}" TextWrapping="Wrap"/>
-                    </Grid>
+                    <StackPanel Spacing="6">
+                      <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="4">
+                        <TextBlock Text="{Binding Code}" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="1" Text=" - "/>
+                        <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      </Grid>
+                      <TextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
+                    </StackPanel>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

@@ -1,55 +1,32 @@
 using System;
-using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Avalonia.Threading;
+using CapstoneFrontend.Models;
+using CapstoneFrontend.Services;
 using CapstoneFrontend.ViewModels;
 
 namespace CapstoneFrontend.Views
 {
     public partial class HomePage : UserControl
     {
-        private HomePageViewModel? _chatViewModel;
-        private bool _chatScrollQueued;
-        private ScrollViewer _homeScrollViewer = null!;
-
         public HomePage()
         {
             InitializeComponent();
-            _homeScrollViewer = this.FindControl<ScrollViewer>("HomeScrollViewer")!;
-            DataContextChanged += OnDataContextChanged;
         }
 
-        private void OnDataContextChanged(object? sender, EventArgs e)
+        private void OnTicketRowClick(object? sender, RoutedEventArgs e)
         {
-            if (_chatViewModel is not null)
-                _chatViewModel.ChatMessages.CollectionChanged -= OnChatMessagesChanged;
-
-            _chatViewModel = DataContext as HomePageViewModel;
-            if (_chatViewModel is not null)
-            {
-                _chatViewModel.ChatMessages.CollectionChanged += OnChatMessagesChanged;
-                if (_chatViewModel.ChatMessages.Count > 0)
-                    ScrollToChatEnd();
-            }
+            if (sender is Button { DataContext: Ticket ticket } && DataContext is HomePageViewModel viewModel)
+                viewModel.SelectedTicket = ticket;
         }
 
-        private void OnChatMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e) => ScrollToChatEnd();
-
-        private void ScrollToChatEnd()
+        private void OnTutorialRowClick(object? sender, RoutedEventArgs e)
         {
-            if (_chatScrollQueued)
-                return;
-
-            _chatScrollQueued = true;
-            Dispatcher.UIThread.Post(() =>
-            {
-                _chatScrollQueued = false;
-                _homeScrollViewer.ScrollToEnd();
-            }, DispatcherPriority.Background);
+            if (sender is Button { DataContext: ApiClient.TutorialDto tutorial } && DataContext is HomePageViewModel viewModel)
+                viewModel.SelectedTutorial = tutorial;
         }
 
         private async void OnUploadScanClick(object? sender, RoutedEventArgs e)

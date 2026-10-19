@@ -24,6 +24,7 @@ public partial class HomePageViewModel : ViewModelBase
     private string _sortMode = "newest";
     private string _statusFilter = "Active";
     private const int PageSize = 50;
+    private const int MaxImportHistoryEntries = 3;
     private CancellationTokenSource? _searchDebounce;
     private CancellationTokenSource? _tutorialSearchDebounce;
     private CancellationTokenSource? _chatCancellationSource;
@@ -211,9 +212,11 @@ public partial class HomePageViewModel : ViewModelBase
                 return;
 
             var history = JsonSerializer.Deserialize<List<ScanImportHistoryEntry>>(File.ReadAllText(path)) ?? [];
-            foreach (var entry in history.Take(50))
+            foreach (var entry in history.Take(MaxImportHistoryEntries))
                 ImportHistory.Add(entry);
             IsImportHistoryEmpty = ImportHistory.Count == 0;
+            if (history.Count > MaxImportHistoryEntries)
+                SaveImportHistory();
         }
         catch (Exception ex)
         {
@@ -227,7 +230,7 @@ public partial class HomePageViewModel : ViewModelBase
         {
             var path = GetImportHistoryPath();
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, JsonSerializer.Serialize(ImportHistory.ToList()));
+            File.WriteAllText(path, JsonSerializer.Serialize(ImportHistory.Take(MaxImportHistoryEntries).ToList()));
         }
         catch (Exception ex)
         {
@@ -285,7 +288,7 @@ public partial class HomePageViewModel : ViewModelBase
                 result.DuplicateRows,
                 result.SkippedRows);
             ImportHistory.Insert(0, entry);
-            while (ImportHistory.Count > 50)
+            while (ImportHistory.Count > MaxImportHistoryEntries)
                 ImportHistory.RemoveAt(ImportHistory.Count - 1);
             IsImportHistoryEmpty = ImportHistory.Count == 0;
             SaveImportHistory();
