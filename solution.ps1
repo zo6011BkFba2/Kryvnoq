@@ -18,7 +18,7 @@ $allowedExtensions = @(
     '.csproj', '.json', '.xml', '.sql', '.txt',
     '.xaml', '.config', '.html', '.htm',
     '.css', '.js', '.md', '.yml', '.yaml',
-    '.cshtml'
+    '.cshtml', '.axaml'
 )
 
 # Prepare chunked output management
