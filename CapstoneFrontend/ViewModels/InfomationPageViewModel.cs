@@ -1,9 +1,10 @@
-﻿using System;
+﻿using CapstoneFrontend.Models;
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using CapstoneFrontend.Models;
 
 namespace CapstoneFrontend.ViewModels
 {
@@ -23,6 +24,42 @@ namespace CapstoneFrontend.ViewModels
             new("A10:2025", "Mishandling of Exceptional Conditions", "Unexpected errors and unusual conditions are not handled safely, potentially causing insecure behavior, information disclosure, or service disruption."),
         };
 
+        private static readonly string NotesPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "Kryvnoq", "notes.txt");
+
+        private string _notes = LoadNotes();
+
         public List<OWASPItem> OWASPTopTen => _owasp;
+        public List<OWASPItem> OWASPGridOrder =>
+            Enumerable.Range(0, 5)
+                .SelectMany(i => new[] { _owasp[i], _owasp[i + 5] })
+                .ToList();
+
+        public string Notes
+        {
+            get => _notes;
+            set
+            {
+                if (SetProperty(ref _notes, value))
+                    SaveNotes(value);
+            }
+        }
+
+        private static string LoadNotes()
+        {
+            try { return File.Exists(NotesPath) ? File.ReadAllText(NotesPath) : string.Empty; }
+            catch { return string.Empty; }
+        }
+
+        private static void SaveNotes(string text)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(NotesPath)!);
+                File.WriteAllText(NotesPath, text ?? string.Empty);
+            }
+            catch { /* ignore save errors so typing never crashes the app */ }
+        }
     }
 }

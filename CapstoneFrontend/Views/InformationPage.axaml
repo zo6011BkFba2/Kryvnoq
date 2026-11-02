@@ -23,40 +23,62 @@
             <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Padding" Value="14,10"/>
+            <Setter Property="Padding" Value="16,12"/>
         </Style>
      </UserControl.Styles>
 
-    <ScrollViewer>
-      <StackPanel Margin="24,8,24,24">
-        <Border Classes="panel">
-          <StackPanel Spacing="12">
-            <Border Classes="pill">
-              <TextBlock Text="OWASP Top 10:2025 List" FontSize="16" FontWeight="SemiBold"/>
-            </Border>
-            <ItemsControl ItemsSource="{Binding OWASPTopTen}">
-              <ItemsControl.ItemsPanel>
+     <UserControl.Resources>
+    <!-- Shared item template used by both columns -->
+    <DataTemplate x:Key="OwaspTemplate" x:DataType="m:OWASPItem">
+      <Border Classes="owasp" Margin="4">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="4">
+            <TextBlock Text="{Binding Code}" FontSize="17" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="1" Text=" - " FontSize="17"/>
+            <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="17"
+                       FontWeight="SemiBold" TextWrapping="Wrap"/>
+          </Grid>
+          <TextBlock Text="{Binding Description}" FontSize="15" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <ScrollViewer>
+    <StackPanel Margin="24,8,24,24" Spacing="20">
+
+      <!-- OWASP list -->
+      <Border Classes="panel">
+        <StackPanel Spacing="16">
+          <Border Classes="pill">
+            <TextBlock Text="OWASP Top 10:2025 List" FontSize="40" FontWeight="SemiBold"/>
+          </Border>
+
+          <ItemsControl ItemsSource="{Binding OWASPGridOrder}"
+              ItemTemplate="{StaticResource OwaspTemplate}"
+              Margin="-4,0">
+            <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <StackPanel Spacing="8"/>
+                    <UniformGrid Columns="2"/>
                 </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="m:OWASPItem">
-                  <Border Classes="owasp">
-                    <StackPanel Spacing="6">
-                      <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="4">
-                        <TextBlock Text="{Binding Code}" FontWeight="SemiBold"/>
-                        <TextBlock Grid.Column="1" Text=" - "/>
-                        <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                      </Grid>
-                      <TextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
-                    </StackPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
-      </StackPanel>
-    </ScrollViewer>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- Notes -->
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Text="My Notes" FontSize="18" FontWeight="SemiBold"/>
+          <TextBlock Text="Notes are saved automatically on this computer."
+                     FontSize="13" Opacity="0.7"/>
+          <TextBox Text="{Binding Notes, Mode=TwoWay}"
+                   PlaceholderText="Write your own notes here..."
+                   AcceptsReturn="True" TextWrapping="Wrap"
+                   MinHeight="180" FontSize="15"/>
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

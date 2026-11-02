@@ -23,6 +23,11 @@
     <Style Selector="TextBlock.muted">
       <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
     </Style>
+    <Style Selector="Border.divider">
+      <Setter Property="Height" Value="1"/>
+      <Setter Property="Background" Value="{DynamicResource AppSubtleBorderBrush}"/>
+      <Setter Property="Margin" Value="0,8"/>
+    </Style>
 
     <!-- Smaller toolbar buttons -->
     <Style Selector="Button.small">
@@ -65,87 +70,90 @@
       <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
     </Style>
 
-    <!-- Priority colors -->
-    <Style Selector="Border.badge[Tag=High]">
-      <Setter Property="Background" Value="#FDE2E2"/>
-      <Setter Property="BorderBrush" Value="#F5B5B5"/>
-    </Style>
-    <Style Selector="Border.badge[Tag=High] > TextBlock">
-      <Setter Property="Foreground" Value="#B42318"/>
-    </Style>
+      <!-- Chat Panel -->
+      <Style Selector="Border.chatPanel">
+        <Setter Property="Width" Value="380"/>
+        <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1,0,0,0"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="Transitions">
+            <Transitions>
+              <DoubleTransition Property="Width" Duration="0:0:0.2"/>
+            </Transitions>
+        </Setter>
+      </Style>
+      <Style Selector="Border.chatPanel.collapsed">
+        <Setter Property="Width" Value="48"/>
+      </Style>
 
-    <Style Selector="Border.badge[Tag=Medium]">
-      <Setter Property="Background" Value="#FEF3C7"/>
-      <Setter Property="BorderBrush" Value="#F5DE8A"/>
-    </Style>
-    <Style Selector="Border.badge[Tag=Medium] > TextBlock">
-      <Setter Property="Foreground" Value="#92600A"/>
-    </Style>
+      <!-- Text Bubbles -->
+      <Style Selector="Border.bubble">
+          <Setter Property="Background" Value="#D5DAE3"/>
+          <Setter Property="CornerRadius" Value="14"/>
+          <Setter Property="Padding" Value="12,8"/>
+          <Setter Property="Margin" Value="0,4"/>
+          <Setter Property="MaxWidth" Value="280"/>
+          <Setter Property="HorizontalAlignment" Value="Left"/>
+       </Style>
+       <Style Selector="Border.bubble TextBlock">
+          <Setter Property="Foreground" Value="#1E3A6E"/>
+       </Style>
+       <Style Selector="Border.bubble[Tag=user]">
+          <Setter Property="Background" Value="#1E3A6E"/>
+          <Setter Property="HorizontalAlignment" Value="Right"/>
+       </Style>
+       <Style Selector="Border.bubble[Tag=user] TextBlock">
+          <Setter Property="Foreground" Value="White"/>
+       </Style>
 
-    <Style Selector="Border.badge[Tag=Low]">
-      <Setter Property="Background" Value="#DCFCE7"/>
-      <Setter Property="BorderBrush" Value="#A7E3BC"/>
-    </Style>
-    <Style Selector="Border.badge[Tag=Low] > TextBlock">
-      <Setter Property="Foreground" Value="#166534"/>
-    </Style>
-    <Style Selector="Border.badge[Tag=Critical]">
-      <Setter Property="Background" Value="#FDE2E2"/>
-      <Setter Property="BorderBrush" Value="#F5B5B5"/>
-    </Style>
-    <Style Selector="Border.badge[Tag=Critical] > TextBlock">
-      <Setter Property="Foreground" Value="#B42318"/>
-    </Style>
-    <Style Selector="Border.badge[Tag=Severe]">
-      <Setter Property="Background" Value="#FDE2E2"/>
-      <Setter Property="BorderBrush" Value="#F5B5B5"/>
-    </Style>
-    <Style Selector="Border.badge[Tag=Severe] > TextBlock">
-      <Setter Property="Foreground" Value="#B42318"/>
-    </Style>
   </UserControl.Styles>
 
-  <ScrollViewer>
+   <Grid ColumnDefinitions="*,Auto">
+   <ScrollViewer Grid.Column="0">
     <StackPanel Margin="24,8,24,24" Spacing="16">
 
       <!-- Stat cards -->
-      <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="12">
-        <Border Grid.Column="0" Classes="card">
+        <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="12">
+          <Border Grid.Column="0" Classes="card">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Total" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+              <TextBlock Text="{Binding TotalCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Classes="card">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Critical" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#B42318"/>
+              <TextBlock Text="{Binding SevereCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#B42318"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2" Classes="card">
           <StackPanel Spacing="6">
-            <TextBlock Text="Total" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="{Binding TotalCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
+            <TextBlock Text="High" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#C2410C"/>
+            <TextBlock Text="{Binding HighCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#C2410C"/>
           </StackPanel>
-        </Border>
-        <Border Grid.Column="1" Classes="card">
+          </Border>
+          <Border Grid.Column="3" Classes="card">
           <StackPanel Spacing="6">
-            <TextBlock Text="Critical / Severe" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="{Binding SevereCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
+            <TextBlock Text="Medium" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#CA8A04"/>
+            <TextBlock Text="{Binding MediumCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#CA8A04"/>
           </StackPanel>
-        </Border>
-        <Border Grid.Column="2" Classes="card">
-          <StackPanel Spacing="6">
-            <TextBlock Text="High" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="{Binding HighCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
-          </StackPanel>
-        </Border>
-        <Border Grid.Column="3" Classes="card">
-          <StackPanel Spacing="6">
-            <TextBlock Text="Medium" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="{Binding MediumCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
-          </StackPanel>
-        </Border>
-        <Border Grid.Column="4" Classes="card">
-          <StackPanel Spacing="6">
-            <TextBlock Text="Low" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="{Binding LowCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
-          </StackPanel>
-        </Border>
-      </Grid>
+          </Border>
+          <Border Grid.Column="4" Classes="card">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Low" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#166534"/>
+              <TextBlock Text="{Binding LowCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#166534"/>
+            </StackPanel>
+          </Border>
+        </Grid>
 
-      <Border Background="{DynamicResource AppWarningBrush}" BorderBrush="{DynamicResource AppWarningBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10">
+      <Border Background="{DynamicResource AppWarningBrush}" BorderBrush="{DynamicResource AppWarningBorderBrush}"
+        BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,40">
         <TextBlock Text="Educational use only. Perform all remediation exercises in an isolated training sandbox. Kryvnoq does not make changes to target systems."
                    TextWrapping="Wrap"/>
       </Border>
+
+      <Border Classes="divider"/>
 
       <!-- Section heading -->
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
@@ -156,7 +164,7 @@
       <TextBlock Text="{Binding ImportPreviewMessage}" TextWrapping="Wrap" IsVisible="{Binding HasImportPreview}"/>
       <Button Content="Confirm import" Command="{Binding ConfirmImportCommand}"
               IsVisible="{Binding HasImportPreview}" IsEnabled="{Binding CanInteract}" HorizontalAlignment="Left"/>
-      <TextBlock Text="Recent imports" FontWeight="SemiBold"/>
+      <TextBlock Text="Recent imports" FontWeight="SemiBold" Margin="0,16,0,0"/>
       <TextBlock Text="No scans imported yet." Classes="muted" IsVisible="{Binding IsImportHistoryEmpty}"/>
       <ItemsControl ItemsSource="{Binding ImportHistory}">
         <ItemsControl.ItemTemplate>
@@ -183,9 +191,10 @@
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4"/>
       <TextBlock Text="{Binding StatusMessage}" Classes="muted"/>
       <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap"/>
+      <Border Classes="divider"/>
 
       <!-- Search / filter / view toggle -->
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,12,0,0">
         <TextBox Grid.Column="0" PlaceholderText="Search vulnerabilities..." MaxWidth="420"
          HorizontalAlignment="Left" Width="420"
          Text="{Binding SearchText, Mode=TwoWay}"/>
@@ -312,8 +321,9 @@
         </StackPanel>
         <Button Grid.Column="2" Content="Next" Command="{Binding NextPageCommand}"/>
       </Grid>
+      <Border Classes="divider"/>
 
-      <Border Classes="card">
+      <Border Classes="card" Margin="0,20,0,0">
         <StackPanel Spacing="8">
           <TextBlock Text="Selected vulnerability" FontWeight="SemiBold"/>
           <TextBlock Text="Select a row to inspect its mitigation and relate it to tutorials and the tutor."
@@ -330,46 +340,7 @@
         </StackPanel>
       </Border>
 
-      <Border Classes="card" IsVisible="{Binding IsChatVisible}">
-        <StackPanel Spacing="12">
-          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-            <TextBlock Text="AI Tutor" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Content="Toggle chat" Command="{Binding ToggleChatCommand}"/>
-            <Button Grid.Column="2" Content="Clear history" Command="{Binding ClearChatCommand}"/>
-            <Button Grid.Column="3" Content="Tutor defaults" Command="{Binding ResetTutorDefaultsCommand}"/>
-          </Grid>
-          <StackPanel Spacing="10" IsVisible="{Binding IsChatExpanded}">
-            <TextBlock Text="Educational guidance only. Perform remediation only in an isolated training sandbox."
-                       Classes="muted" TextWrapping="Wrap"/>
-            <ItemsControl ItemsSource="{Binding ChatMessages}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="m:ChatMessage">
-                  <Border Background="{DynamicResource AppChatBubbleBrush}" CornerRadius="6" Padding="10" Margin="0,3">
-                    <StackPanel Spacing="4">
-                      <TextBlock Text="{Binding Role}" FontWeight="SemiBold"/>
-                      <TextBlock Text="{Binding Content}" TextWrapping="Wrap"/>
-                    </StackPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Text="No messages yet. Ask about the selected vulnerability." Classes="muted"
-                       IsVisible="{Binding IsChatEmpty}"/>
-            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsChatBusy}" Height="4"/>
-            <TextBlock Text="{Binding ChatStatusMessage}" Classes="muted" TextWrapping="Wrap"/>
-            <TextBlock Text="{Binding ChatErrorMessage}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap"/>
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-              <TextBox Text="{Binding ChatInput, Mode=TwoWay}" PlaceholderText="Ask about a vulnerability..."
-                       AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56"/>
-              <Button Grid.Column="1" Content="Send" Command="{Binding SendChatCommand}" IsEnabled="{Binding CanSendChat}"/>
-              <Button Grid.Column="2" Content="Stop AI" Command="{Binding StopChatCommand}"
-                      IsVisible="{Binding IsChatBusy}"/>
-            </Grid>
-          </StackPanel>
-        </StackPanel>
-      </Border>
-
-      <Border Classes="card">
+      <Border Classes="card" Margin="0,20,0,0">
         <StackPanel Spacing="12">
           <TextBlock Text="Tutorial Hub" FontSize="18" FontWeight="SemiBold"/>
           <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
@@ -409,4 +380,75 @@
 
     </StackPanel>
   </ScrollViewer>
+  
+   <!-- Chat side panel -->
+  <Border Grid.Column="1" Classes="chatPanel"
+          Classes.collapsed="{Binding !IsChatExpanded}"
+          IsVisible="{Binding IsChatVisible}">
+    <Grid>
+
+      <!-- Collapsed: slim tab to reopen -->
+      <Button Classes="small" Content="AI" HorizontalAlignment="Center" VerticalAlignment="Top"
+              Margin="0,12,0,0" Command="{Binding ToggleChatCommand}"
+              IsVisible="{Binding !IsChatExpanded}"/>
+
+      <!-- Expanded: full chat -->
+      <Grid Width="380" HorizontalAlignment="Left" RowDefinitions="Auto,*,Auto"
+            IsVisible="{Binding IsChatExpanded}">
+
+        <!-- Header -->
+        <Border Grid.Row="0" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
+                BorderThickness="0,0,0,1" Padding="16,12">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+            <TextBlock Text="AI Tutor" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="small" Content="Clear" Command="{Binding ClearChatCommand}"/>
+            <Button Grid.Column="2" Classes="small" Content="Defaults" Command="{Binding ResetTutorDefaultsCommand}"/>
+            <Button Grid.Column="3" Classes="small" Content="›" Command="{Binding ToggleChatCommand}"/>
+          </Grid>
+        </Border>
+
+        <!-- Messages -->
+        <ScrollViewer Grid.Row="1" Padding="16,8">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Educational guidance only. Perform remediation only in an isolated training sandbox."
+                       Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+            <TextBlock Text="No messages yet. Ask about the selected vulnerability." Classes="muted"
+                       TextWrapping="Wrap" IsVisible="{Binding IsChatEmpty}"/>
+
+            <ItemsControl ItemsSource="{Binding ChatMessages}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:ChatMessage">
+                  <Border Classes="bubble" Tag="{Binding Role}">
+                    <TextBlock Text="{Binding Content}" TextWrapping="Wrap"/>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsChatBusy}" Height="4"/>
+            <TextBlock Text="{Binding ChatStatusMessage}" Classes="muted" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding ChatErrorMessage}" Foreground="{DynamicResource AppErrorBrush}"
+                       TextWrapping="Wrap"/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Input -->
+        <Border Grid.Row="2" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
+                BorderThickness="0,1,0,0" Padding="12">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBox Text="{Binding ChatInput, Mode=TwoWay}" PlaceholderText="Enter your message"
+                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="120"
+                     CornerRadius="8"/>
+            <Button Grid.Column="1" Content="Send" Command="{Binding SendChatCommand}"
+                    IsEnabled="{Binding CanSendChat}" VerticalAlignment="Bottom"/>
+            <Button Grid.Column="2" Content="Stop" Command="{Binding StopChatCommand}"
+                    IsVisible="{Binding IsChatBusy}" VerticalAlignment="Bottom"/>
+          </Grid>
+        </Border>
+      </Grid>
+
+    </Grid>
+  </Border>
+</Grid>
+    
 </UserControl>

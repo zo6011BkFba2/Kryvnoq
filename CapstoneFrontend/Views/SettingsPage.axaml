@@ -55,14 +55,6 @@
                       SelectedItem="{Binding SelectedTheme}"/>
           </Grid>
 
-          <Grid ColumnDefinitions="*,120">
-            <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="Display density"/>
-              <TextBlock Classes="muted" Text="Row spacing in lists"/>
-            </StackPanel>
-            <ComboBox Grid.Column="1" ItemsSource="{Binding Density}"
-                      SelectedItem="{Binding SelectedDensity}"/>
-          </Grid>
         </StackPanel>
       </Border>
 
