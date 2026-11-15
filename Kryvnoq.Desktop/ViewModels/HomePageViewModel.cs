@@ -30,6 +30,7 @@ public partial class HomePageViewModel : ViewModelBase
     private CancellationTokenSource? _searchDebounce;
     private CancellationTokenSource? _dashboardRefreshCancellation;
     private CancellationTokenSource? _chatCancellationSource;
+    private CancellationTokenSource? _relatedLearningPreviewCancellation;
     private int _independentBusyOperationCount;
     private string? _selectedScanPath;
     private bool _isRefreshingTickets;
@@ -111,6 +112,15 @@ public partial class HomePageViewModel : ViewModelBase
     private string _triageNote = "";
 
     [ObservableProperty]
+    private ApiClient.TutorialDto? _relatedLearningTutorial;
+
+    [ObservableProperty]
+    private bool _isRelatedLearningPreviewLoading;
+
+    [ObservableProperty]
+    private string _relatedLearningPreviewError = "";
+
+    [ObservableProperty]
     private int _page = 1;
 
     [ObservableProperty]
@@ -147,6 +157,9 @@ public partial class HomePageViewModel : ViewModelBase
     public string SelectedRemediation => string.IsNullOrWhiteSpace(SelectedTicket?.Remediation)
         ? "No vendor remediation supplied"
         : SelectedTicket.Remediation;
+    public bool HasRelatedLearningPreview => RelatedLearningTutorial is not null;
+    public string RelatedLearningExerciseTitle => RelatedLearningTutorial?.LinkedExercises.FirstOrDefault()?.Title
+        ?? "No connected exercise yet";
     public string IdSortLabel => GetSortLabel("ID", "id");
     public string VulnerabilitySortLabel => GetSortLabel("Vulnerability", "title");
     public string SeveritySortLabel => GetSortLabel("Severity", "severity");
@@ -229,6 +242,12 @@ public partial class HomePageViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedRemediation));
         OnPropertyChanged(nameof(IsVulnerabilityContextAttached));
         OnPropertyChanged(nameof(TutorContextStatusText));
+        _ = LoadRelatedLearningPreviewAsync(value);
+    }
+    partial void OnRelatedLearningTutorialChanged(ApiClient.TutorialDto? value)
+    {
+        OnPropertyChanged(nameof(HasRelatedLearningPreview));
+        OnPropertyChanged(nameof(RelatedLearningExerciseTitle));
     }
     partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(CanInteract));
     partial void OnIsChatBusyChanged(bool value) => OnPropertyChanged(nameof(CanSendChat));
@@ -455,6 +474,51 @@ public partial class HomePageViewModel : ViewModelBase
 
         IsInspectorOpen = false;
         ViewRelatedTutorialsRequested?.Invoke(ticket);
+    }
+
+    private async Task LoadRelatedLearningPreviewAsync(Ticket? ticket)
+    {
+        var request = new CancellationTokenSource();
+        var previousRequest = Interlocked.Exchange(ref _relatedLearningPreviewCancellation, request);
+        previousRequest?.Cancel();
+        RelatedLearningTutorial = null;
+        RelatedLearningPreviewError = "";
+        if (ticket is null)
+        {
+            IsRelatedLearningPreviewLoading = false;
+            request.Dispose();
+            return;
+        }
+
+        IsRelatedLearningPreviewLoading = true;
+        try
+        {
+            var category = InfomationPageViewModel.InferOwaspCategory(ticket.Title, ticket.Description, ticket.PluginName);
+            var result = await _apiClient.GetTutorialsAsync(
+                tag: category,
+                cve: ticket.Cve ?? "",
+                cancellationToken: request.Token);
+            request.Token.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(Volatile.Read(ref _relatedLearningPreviewCancellation), request))
+                return;
+
+            RelatedLearningTutorial = result.Tutorials.FirstOrDefault();
+            if (RelatedLearningTutorial is null)
+                RelatedLearningPreviewError = result.MatchNotice ?? "No related learning material is available.";
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex) when (ReferenceEquals(Volatile.Read(ref _relatedLearningPreviewCancellation), request))
+        {
+            RelatedLearningPreviewError = $"Could not load related learning: {ex.Message}";
+        }
+        finally
+        {
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _relatedLearningPreviewCancellation, null, request), request))
+                IsRelatedLearningPreviewLoading = false;
+            request.Dispose();
+        }
     }
 
     // Slice history before serialization so long-running sessions cannot create unbounded requests to the local model.

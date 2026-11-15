@@ -1,207 +1,329 @@
 <UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Kryvnoq.Desktop.ViewModels"
-             xmlns:models="using:Kryvnoq.Desktop.Models"
-             xmlns:views="using:Kryvnoq.Desktop.Views"
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="Kryvnoq.Desktop.Views.ExercisesPage"
-             x:DataType="vm:ExercisesPageViewModel">
-
-  <!-- Shared theme brushes and focus-visible styles keep exercise selection accessible across palettes. -->
+			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			 xmlns:vm="using:Kryvnoq.Desktop.ViewModels"
+			 xmlns:models="using:Kryvnoq.Desktop.Models"
+			 x:Class="Kryvnoq.Desktop.Views.ExercisesPage"
+			 x:DataType="vm:ExercisesPageViewModel">
   <UserControl.Styles>
-    <Style Selector="Border.card">
-      <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="18,14"/>
-    </Style>
-    <Style Selector="TextBlock.muted">
-      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
-    </Style>
-    <Style Selector="ListBox.exerciseList ListBoxItem:selected">
-      <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-    </Style>
-    <Style Selector="ListBox.exerciseList ListBoxItem:focus-visible">
-      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
-      <Setter Property="BorderThickness" Value="2"/>
-    </Style>
+	<Style Selector="Border.card">
+	  <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+	  <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+	  <Setter Property="BorderThickness" Value="1"/>
+	  <Setter Property="CornerRadius" Value="8"/>
+	  <Setter Property="Padding" Value="16"/>
+	</Style>
+	<Style Selector="TextBlock.muted">
+	  <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
+	</Style>
+	<Style Selector="Border.badge">
+	  <Setter Property="Background" Value="{DynamicResource AppInsetBrush}"/>
+	  <Setter Property="CornerRadius" Value="5"/>
+	  <Setter Property="Padding" Value="7,3"/>
+	</Style>
+	<Style Selector="ListBox.moduleList ListBoxItem">
+	  <Setter Property="Padding" Value="0"/>
+	  <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+	  <Setter Property="Background" Value="Transparent"/>
+	</Style>
+	<Style Selector="ListBox.moduleList ListBoxItem:selected Border.moduleRow">
+	  <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
+	  <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+	  <Setter Property="BorderThickness" Value="1"/>
+	</Style>
+	<Style Selector="ListBox.moduleList ListBoxItem:focus-visible Border.moduleRow">
+	  <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+	  <Setter Property="BorderThickness" Value="2"/>
+	</Style>
+	<Style Selector="RadioButton.practiceChoice:checked">
+	  <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
+	  <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+	</Style>
+	<Style Selector="RadioButton.practiceChoice:focus-visible">
+	  <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+	  <Setter Property="BorderThickness" Value="2"/>
+	</Style>
   </UserControl.Styles>
 
-  <ScrollViewer>
-    <StackPanel Margin="24,8,24,24" Spacing="16">
-      <!-- Content actions and progress feedback are kept above the exercise workflow. -->
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-        <StackPanel Spacing="4">
-          <TextBlock Text="Exercises" FontSize="24" FontWeight="SemiBold"/>
-          <TextBlock Text="Practice safe, repeatable triage decisions with short scenarios." Classes="muted"
-                     TextWrapping="Wrap"/>
-        </StackPanel>
-        <Button Grid.Column="1" Content="Add new" Command="{Binding BeginAddExerciseCommand}"
-                AutomationProperties.Name="Add a practice exercise"/>
-        <Button Grid.Column="2" Content="Import from file" Click="OnImportExercisesClick"
-                AutomationProperties.Name="Import exercises from a JSON or CSV file"/>
-        <Button Grid.Column="3" Content="Download template" Click="OnDownloadExerciseTemplateClick"
-                AutomationProperties.Name="Download exercise import template"/>
-      </Grid>
+  <Grid RowDefinitions="Auto,*" Margin="20,12,20,20" RowSpacing="14">
+	<Grid ColumnDefinitions="Auto,150,*,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+	  <StackPanel Spacing="2" VerticalAlignment="Center">
+		<TextBlock Text="Learn &amp; Practice" FontSize="22" FontWeight="SemiBold"/>
+		<TextBlock Text="Study a guide, then apply it to a realistic scenario." Classes="muted" FontSize="12"/>
+	  </StackPanel>
+	  <ComboBox Grid.Column="1" ItemsSource="{Binding DifficultyFilters}"
+				SelectedItem="{Binding SelectedDifficulty, Mode=TwoWay}"
+				AutomationProperties.Name="Filter learning modules by exercise difficulty"/>
+	  <TextBox Grid.Column="2" Text="{Binding SearchText, Mode=TwoWay}"
+			   PlaceholderText="Search guides, scenarios, tags, or CVEs"
+			   AutomationProperties.Name="Search all learning guides and practice exercises"/>
+	  <StackPanel Grid.Column="3" Width="170" Spacing="3" VerticalAlignment="Center">
+		<TextBlock Text="{Binding ProgressText}" Classes="muted" FontSize="12"/>
+		<ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}"
+					 AutomationProperties.Name="Exercise completion progress"/>
+	  </StackPanel>
+	  <Button Grid.Column="4" Content="Manage Content ▾" AutomationProperties.Name="Manage training content">
+		<Button.Flyout>
+		  <MenuFlyout Placement="BottomEdgeAlignedRight">
+			<MenuItem Header="Add Tutorial" Command="{Binding BeginAddTutorialCommand}"/>
+			<MenuItem Header="Add Exercise" Command="{Binding BeginAddExerciseCommand}"/>
+			<Separator/>
+			<MenuItem Header="Import Tutorial from File..." Click="OnImportTutorialsClick"/>
+			<MenuItem Header="Import Exercise from File..." Click="OnImportExercisesClick"/>
+			<MenuItem Header="Download Tutorial Template..." Click="OnDownloadTutorialTemplateClick"/>
+			<MenuItem Header="Download Exercise Template..." Click="OnDownloadExerciseTemplateClick"/>
+			<Separator/>
+			<MenuItem Header="Delete Selected" Command="{Binding RequestDeleteSelectedCommand}"
+					  IsEnabled="{Binding HasSelectedModule}"/>
+		  </MenuFlyout>
+		</Button.Flyout>
+	  </Button>
+	</Grid>
 
-      <Border Classes="card">
-        <Grid ColumnDefinitions="*,220" ColumnSpacing="16">
-          <StackPanel Spacing="6" VerticalAlignment="Center">
-            <TextBlock Text="Exercise progress" FontWeight="SemiBold"/>
-            <TextBlock Text="{Binding ProgressText}" Classes="muted"/>
-            <TextBlock Text="{Binding ProgressMessage}" Classes="muted" TextWrapping="Wrap"/>
-            <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource AppErrorBrush}"
-                       TextWrapping="Wrap" AutomationProperties.Name="Exercise management error"/>
-          </StackPanel>
-          <ComboBox Grid.Column="1" ItemsSource="{Binding DifficultyLevels}"
-                    SelectedItem="{Binding SelectedDifficulty, Mode=TwoWay}"
-                    VerticalAlignment="Center"/>
-        </Grid>
-      </Border>
+	<Grid Grid.Row="1" ColumnDefinitions="300,*" ColumnSpacing="14">
+	  <Border Classes="card">
+		<Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+		  <TextBlock Text="Training modules" FontWeight="SemiBold" FontSize="16"/>
+		  <StackPanel Grid.Row="1" Spacing="4">
+			<TextBlock Text="{Binding TutorialManagementStatus}" Classes="muted" FontSize="12"
+					   AutomationProperties.Name="Tutorial content status"/>
+			<TextBlock Text="{Binding TutorialManagementError}" Foreground="{DynamicResource AppErrorBrush}"
+					   TextWrapping="Wrap" FontSize="12" AutomationProperties.Name="Tutorial content error"/>
+			<TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource AppErrorBrush}"
+					   TextWrapping="Wrap" FontSize="12" AutomationProperties.Name="Exercise content error"/>
+		  </StackPanel>
+		  <Grid Grid.Row="2">
+			<TextBlock Text="No modules match these filters." Classes="muted" TextWrapping="Wrap"
+					   IsVisible="{Binding IsExercisesEmpty}" VerticalAlignment="Top" Margin="4,8"/>
+			<ListBox Classes="moduleList" ItemsSource="{Binding TrainingModules}"
+					 SelectedItem="{Binding SelectedModule, Mode=TwoWay}"
+					 Background="Transparent" BorderThickness="0"
+					 AutomationProperties.Name="Learn and practice training modules">
+			  <ListBox.ItemTemplate>
+				<DataTemplate x:DataType="models:TrainingModule">
+				  <Border Classes="moduleRow" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
+						  BorderThickness="0,0,0,1" CornerRadius="5" Padding="9" Margin="0,2">
+					<Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="7" RowSpacing="5">
+					  <TextBlock Grid.RowSpan="2" Text="{Binding CompletionMarker}" Foreground="{DynamicResource AppSeverityLowBrush}"
+								 FontSize="18" FontWeight="Bold" VerticalAlignment="Center" Width="22"
+								 AutomationProperties.Name="Module completion status"/>
+					  <TextBlock Grid.Column="1" Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold"
+								 AutomationProperties.Name="Training module title"/>
+					  <Border Grid.Column="2" Classes="badge" VerticalAlignment="Top">
+						<TextBlock Text="{Binding Difficulty}" FontSize="11"/>
+					  </Border>
+					  <Border Grid.Row="1" Grid.Column="1" Classes="badge" HorizontalAlignment="Left"
+							  IsVisible="{Binding HasMatchBadge}">
+						<TextBlock Text="{Binding MatchBadge}" FontSize="11" FontWeight="SemiBold"/>
+					  </Border>
+					</Grid>
+				  </Border>
+				</DataTemplate>
+			  </ListBox.ItemTemplate>
+			</ListBox>
+		  </Grid>
+		</Grid>
+	  </Border>
 
-      <!-- Inline authoring form keeps validation and save feedback in the learner's current context. -->
-      <Border Classes="card" IsVisible="{Binding IsAddExerciseOpen}">
-        <StackPanel Spacing="10">
-          <TextBlock Text="Create a practice exercise" FontSize="18" FontWeight="SemiBold"/>
-          <TextBlock Text="Use a realistic scenario, three clear options, feedback for every option, and an explanation of the safest answer."
-                     Classes="muted" TextWrapping="Wrap"/>
-          <Grid ColumnDefinitions="*,220" ColumnSpacing="16">
-            <StackPanel Spacing="6">
-              <TextBlock Text="Title" FontWeight="SemiBold"/>
-              <TextBox Text="{Binding NewExerciseTitle, Mode=TwoWay}" MaxLength="250"
-                       AutomationProperties.Name="Exercise title"/>
-            </StackPanel>
-            <StackPanel Grid.Column="1" Spacing="6">
-              <TextBlock Text="Difficulty" FontWeight="SemiBold"/>
-              <ComboBox ItemsSource="{Binding DifficultyLevels}"
-                        SelectedItem="{Binding NewExerciseDifficulty, Mode=TwoWay}"
-                        AutomationProperties.Name="New exercise difficulty"/>
-            </StackPanel>
-          </Grid>
-          <TextBlock Text="Scenario" FontWeight="SemiBold"/>
-          <TextBox Text="{Binding NewExerciseScenario, Mode=TwoWay}" AcceptsReturn="True"
-                   TextWrapping="Wrap" MinHeight="64" AutomationProperties.Name="Exercise scenario"/>
-          <TextBlock Text="Question" FontWeight="SemiBold"/>
-          <TextBox Text="{Binding NewExerciseQuestion, Mode=TwoWay}"
-                   AutomationProperties.Name="Exercise question"/>
+	  <ScrollViewer Grid.Column="1" AutomationProperties.Name="Selected learning module details">
+		<StackPanel Spacing="12">
+		  <Border Classes="card" IsVisible="{Binding TutorialHubViewModel.IsAddTutorialOpen}">
+			<StackPanel Spacing="8">
+			  <TextBlock Text="Add a tutorial" FontSize="18" FontWeight="SemiBold"/>
+			  <TextBlock Text="Write a concise reference guide and tag it with OWASP categories or CVEs."
+						 Classes="muted" TextWrapping="Wrap"/>
+			  <TextBlock Text="Title" FontWeight="SemiBold"/>
+			  <TextBox Text="{Binding TutorialHubViewModel.TutorialTitle, Mode=TwoWay}" MaxLength="250"
+					   AutomationProperties.Name="New tutorial title"/>
+			  <TextBlock Text="Plain-English summary" FontWeight="SemiBold"/>
+			  <TextBox Text="{Binding TutorialHubViewModel.TutorialDescription, Mode=TwoWay}"
+					   AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54"
+					   AutomationProperties.Name="New tutorial summary"/>
+			  <TextBlock Text="Numbered steps" FontWeight="SemiBold"/>
+			  <TextBox Text="{Binding TutorialHubViewModel.TutorialInstructions, Mode=TwoWay}"
+					   AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80"
+					   AutomationProperties.Name="New tutorial numbered steps"/>
+			  <TextBlock Text="Tags (comma-separated)" FontWeight="SemiBold"/>
+			  <TextBox Text="{Binding TutorialHubViewModel.TutorialTags, Mode=TwoWay}"
+					   PlaceholderText="A05, Injection, CVE-2026-1234"
+					   AutomationProperties.Name="New tutorial tags and CVEs"/>
+			  <StackPanel Orientation="Horizontal" Spacing="8">
+				<Button Content="Save tutorial" Command="{Binding TutorialHubViewModel.SaveTutorialCommand}"
+						IsEnabled="{Binding !TutorialHubViewModel.IsTutorialManagementBusy}"/>
+				<Button Content="Cancel" Command="{Binding TutorialHubViewModel.CancelAddTutorialCommand}"/>
+			  </StackPanel>
+			</StackPanel>
+		  </Border>
 
-          <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-            <StackPanel Spacing="6">
-              <TextBlock Text="Option 1" FontWeight="SemiBold"/>
-              <TextBox Text="{Binding NewOptionOne, Mode=TwoWay}" AutomationProperties.Name="Answer option one"/>
-              <TextBlock Text="Why this choice is safe or unsafe" Classes="muted"/>
-              <TextBox Text="{Binding NewOptionOneFeedback, Mode=TwoWay}" AcceptsReturn="True"
-                       TextWrapping="Wrap" MinHeight="54" AutomationProperties.Name="Option one feedback"/>
-            </StackPanel>
-            <StackPanel Grid.Column="1" Spacing="6">
-              <TextBlock Text="Option 2" FontWeight="SemiBold"/>
-              <TextBox Text="{Binding NewOptionTwo, Mode=TwoWay}" AutomationProperties.Name="Answer option two"/>
-              <TextBlock Text="Why this choice is safe or unsafe" Classes="muted"/>
-              <TextBox Text="{Binding NewOptionTwoFeedback, Mode=TwoWay}" AcceptsReturn="True"
-                       TextWrapping="Wrap" MinHeight="54" AutomationProperties.Name="Option two feedback"/>
-            </StackPanel>
-          </Grid>
-          <StackPanel Spacing="6">
-            <TextBlock Text="Option 3 (optional)" FontWeight="SemiBold"/>
-            <TextBox Text="{Binding NewOptionThree, Mode=TwoWay}" AutomationProperties.Name="Answer option three"/>
-            <TextBlock Text="Why this choice is safe or unsafe" Classes="muted"/>
-            <TextBox Text="{Binding NewOptionThreeFeedback, Mode=TwoWay}" AcceptsReturn="True"
-                     TextWrapping="Wrap" MinHeight="54" AutomationProperties.Name="Option three feedback"/>
-          </StackPanel>
-          <TextBlock Text="Correct answer (must exactly match one option)" FontWeight="SemiBold"/>
-          <TextBox Text="{Binding NewCorrectAnswer, Mode=TwoWay}" AutomationProperties.Name="Correct answer"/>
-          <TextBlock Text="Hint" FontWeight="SemiBold"/>
-          <TextBox Text="{Binding NewExerciseHint, Mode=TwoWay}" AcceptsReturn="True"
-                   TextWrapping="Wrap" MinHeight="48" AutomationProperties.Name="Exercise hint"/>
-          <TextBlock Text="Explanation after a correct answer" FontWeight="SemiBold"/>
-          <TextBox Text="{Binding NewExerciseExplanation, Mode=TwoWay}" AcceptsReturn="True"
-                   TextWrapping="Wrap" MinHeight="64" AutomationProperties.Name="Correct answer explanation"/>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="Save exercise" Command="{Binding SaveExerciseCommand}"
-                    IsEnabled="{Binding !IsManagementBusy}"/>
-            <Button Content="Cancel" Command="{Binding CancelAddExerciseCommand}"/>
-          </StackPanel>
-        </StackPanel>
-      </Border>
+		  <Border Classes="card" IsVisible="{Binding IsAddExerciseOpen}">
+			<StackPanel Spacing="8">
+			  <TextBlock Text="Add a practice exercise" FontSize="18" FontWeight="SemiBold"/>
+			  <Grid ColumnDefinitions="*,180" ColumnSpacing="10">
+				<TextBox Text="{Binding NewExerciseTitle, Mode=TwoWay}" MaxLength="250"
+						 PlaceholderText="Exercise title" AutomationProperties.Name="Exercise title"/>
+				<ComboBox Grid.Column="1" ItemsSource="{Binding DifficultyLevels}"
+						  SelectedItem="{Binding NewExerciseDifficulty, Mode=TwoWay}"
+						  AutomationProperties.Name="New exercise difficulty"/>
+			  </Grid>
+			  <TextBox Text="{Binding NewExerciseScenario, Mode=TwoWay}" AcceptsReturn="True"
+					   TextWrapping="Wrap" MinHeight="54" PlaceholderText="Scenario"
+					   AutomationProperties.Name="Exercise scenario"/>
+			  <TextBox Text="{Binding NewExerciseQuestion, Mode=TwoWay}" PlaceholderText="Question"
+					   AutomationProperties.Name="Exercise question"/>
+			  <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+				<StackPanel Spacing="5">
+				  <TextBox Text="{Binding NewOptionOne, Mode=TwoWay}" PlaceholderText="Option one"
+						   AutomationProperties.Name="Answer option one"/>
+				  <TextBox Text="{Binding NewOptionOneFeedback, Mode=TwoWay}" PlaceholderText="Why this choice is safe or unsafe"
+						   AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48"
+						   AutomationProperties.Name="Option one explanation"/>
+				  <TextBox Text="{Binding NewOptionTwo, Mode=TwoWay}" PlaceholderText="Option two"
+						   AutomationProperties.Name="Answer option two"/>
+				  <TextBox Text="{Binding NewOptionTwoFeedback, Mode=TwoWay}" PlaceholderText="Why this choice is safe or unsafe"
+						   AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48"
+						   AutomationProperties.Name="Option two explanation"/>
+				</StackPanel>
+				<StackPanel Grid.Column="1" Spacing="5">
+				  <TextBox Text="{Binding NewOptionThree, Mode=TwoWay}" PlaceholderText="Option three (optional)"
+						   AutomationProperties.Name="Answer option three"/>
+				  <TextBox Text="{Binding NewOptionThreeFeedback, Mode=TwoWay}" PlaceholderText="Why this choice is safe or unsafe"
+						   AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48"
+						   AutomationProperties.Name="Option three explanation"/>
+				  <TextBox Text="{Binding NewCorrectAnswer, Mode=TwoWay}" PlaceholderText="Correct answer (exact option text)"
+						   AutomationProperties.Name="Correct answer"/>
+				  <TextBox Text="{Binding NewExerciseHint, Mode=TwoWay}" PlaceholderText="Hint (optional)"
+						   AutomationProperties.Name="Exercise hint"/>
+				</StackPanel>
+			  </Grid>
+			  <TextBox Text="{Binding NewExerciseExplanation, Mode=TwoWay}" PlaceholderText="Why is the correct choice safest?"
+					   AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54"
+					   AutomationProperties.Name="Correct answer explanation"/>
+			  <StackPanel Orientation="Horizontal" Spacing="8">
+				<Button Content="Save exercise" Command="{Binding SaveExerciseCommand}"
+						IsEnabled="{Binding !IsManagementBusy}"/>
+				<Button Content="Cancel" Command="{Binding CancelAddExerciseCommand}"/>
+			  </StackPanel>
+			</StackPanel>
+		  </Border>
 
-      <!-- Practice layout pairs a persistent exercise list with one focused scenario and answer area. -->
-      <Grid ColumnDefinitions="300,*" ColumnSpacing="16">
-        <Border Classes="card">
-          <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-              <TextBlock Text="Available exercises" FontWeight="SemiBold" VerticalAlignment="Center"/>
-              <Button Grid.Column="1" Content="Delete selected..." Command="{Binding RequestDeleteExerciseCommand}"
-                      IsEnabled="{Binding CanDeleteExercise}" AutomationProperties.Name="Delete selected exercise"/>
-            </Grid>
-            <Border Background="{DynamicResource AppWarningBrush}" BorderBrush="{DynamicResource AppWarningBorderBrush}"
-                    BorderThickness="1" CornerRadius="6" Padding="10"
-                    IsVisible="{Binding IsDeleteConfirmationPending}">
-              <StackPanel Spacing="8">
-                <TextBlock Text="Delete this exercise and its saved completion state? This cannot be undone."
-                           TextWrapping="Wrap"/>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Button Content="Delete exercise" Command="{Binding ConfirmDeleteExerciseCommand}"
-                          IsEnabled="{Binding !IsManagementBusy}"/>
-                  <Button Content="Keep exercise" Command="{Binding CancelDeleteExerciseCommand}"/>
-                </StackPanel>
-              </StackPanel>
-            </Border>
-            <TextBlock Text="No exercises are available at this difficulty." Classes="muted"
-                       IsVisible="{Binding IsExercisesEmpty}" TextWrapping="Wrap"/>
-            <ListBox Classes="exerciseList" ItemsSource="{Binding Exercises}"
-                     SelectedItem="{Binding SelectedExercise, Mode=TwoWay}"
-                     Background="Transparent" BorderThickness="0" MaxHeight="420"
-                     AutomationProperties.Name="Available practice exercises">
-              <ListBox.ItemTemplate>
-                <DataTemplate>
-                  <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}"
-                          BorderThickness="0,0,0,1" Padding="8">
-                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap"/>
-                  </Border>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-          </StackPanel>
-        </Border>
+		  <Border Classes="card" IsVisible="{Binding TutorialHubViewModel.IsDeleteConfirmationPending}">
+			<StackPanel Spacing="8">
+			  <TextBlock Text="Delete this tutorial? Linked exercises will be kept as standalone practice."
+						 TextWrapping="Wrap"/>
+			  <StackPanel Orientation="Horizontal" Spacing="8">
+				<Button Content="Delete tutorial" Command="{Binding TutorialHubViewModel.ConfirmDeleteTutorialCommand}"
+						IsEnabled="{Binding !IsTutorialManagementBusy}"/>
+				<Button Content="Keep tutorial" Command="{Binding TutorialHubViewModel.CancelDeleteTutorialCommand}"/>
+			  </StackPanel>
+			</StackPanel>
+		  </Border>
+		  <Border Classes="card" IsVisible="{Binding IsDeleteConfirmationPending}">
+			<StackPanel Spacing="8">
+			  <TextBlock Text="Delete this exercise and its saved completion state? This cannot be undone."
+						 TextWrapping="Wrap"/>
+			  <StackPanel Orientation="Horizontal" Spacing="8">
+				<Button Content="Delete exercise" Command="{Binding ConfirmDeleteExerciseCommand}"
+						IsEnabled="{Binding !IsManagementBusy}"/>
+				<Button Content="Keep exercise" Command="{Binding CancelDeleteExerciseCommand}"/>
+			  </StackPanel>
+			</StackPanel>
+		  </Border>
 
-        <Border Grid.Column="1" Classes="card" IsVisible="{Binding HasSelectedExercise}">
-          <StackPanel Spacing="12">
-            <TextBlock Text="{Binding SelectedExercise.Title}" FontSize="18" FontWeight="SemiBold"
-                       TextWrapping="Wrap"/>
-            <TextBlock Text="{Binding SelectedExercise.Scenario}" TextWrapping="Wrap"/>
-            <TextBlock Text="{Binding SelectedExercise.Question}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-            <ListBox ItemsSource="{Binding AttemptOptions}"
-                     SelectedItem="{Binding SelectedAnswer, Mode=TwoWay}"
-                     Background="Transparent" MaxHeight="180"
-                     AutomationProperties.Name="Exercise answer options">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="models:ExerciseOption">
-                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-            <StackPanel Spacing="4" IsVisible="{Binding ShowHints}">
-              <TextBlock Text="Hint" FontWeight="SemiBold"/>
-              <TextBlock Text="{Binding HintText}" Classes="muted" TextWrapping="Wrap"/>
-            </StackPanel>
-            <TextBlock Text="{Binding CompletionText}" Classes="muted"/>
-            <TextBlock Text="{Binding AnswerFeedback}" TextWrapping="Wrap"/>
-            <Button Content="Check answer" Command="{Binding CheckAnswerCommand}"
-                    IsEnabled="{Binding CanCheckAnswer}" HorizontalAlignment="Left"/>
-            <Button Content="Try again with a new option order" Command="{Binding RetryAnswerCommand}"
-                    IsVisible="{Binding CanRetryAnswer}" HorizontalAlignment="Left"/>
-          </StackPanel>
-        </Border>
-      </Grid>
+		  <Border Classes="card" IsVisible="{Binding HasSelectedModule}">
+			<StackPanel Spacing="10">
+			  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+				<TextBlock Text="1. Learn — Reference Guide" FontSize="18" FontWeight="SemiBold"
+						   AutomationProperties.Name="Learn reference guide"/>
+				<Button Grid.Column="1" Content="Delete selected guide..."
+						Command="{Binding TutorialHubViewModel.RequestDeleteTutorialCommand}"
+						IsVisible="{Binding HasSelectedTutorial}"/>
+			  </Grid>
+			  <TextBlock Text="{Binding SelectedModule.TutorialTitle}" FontSize="17" FontWeight="SemiBold"
+						 TextWrapping="Wrap" IsVisible="{Binding SelectedModule.HasTutorial}"/>
+			  <Border Classes="badge" HorizontalAlignment="Left" IsVisible="{Binding SelectedModule.HasMatchBadge}">
+				<StackPanel Spacing="3">
+				  <TextBlock Text="{Binding SelectedModule.MatchBadge}" FontWeight="SemiBold"
+							 AutomationProperties.Name="Tutorial match type"/>
+				  <TextBlock Text="{Binding SelectedModule.MatchReason}" Classes="muted" TextWrapping="Wrap"/>
+				</StackPanel>
+			  </Border>
+			  <TextBlock Text="{Binding SelectedModule.TutorialSummary}" TextWrapping="Wrap"
+						 IsVisible="{Binding SelectedModule.HasTutorial}"/>
+			  <TextBlock Text="Standalone practice scenario — no linked guide" Classes="muted"
+						 IsVisible="{Binding !SelectedModule.HasTutorial}"/>
+			  <Expander Header="Reference steps" IsExpanded="True"
+						IsVisible="{Binding SelectedModule.HasTutorial}"
+						AutomationProperties.Name="Expand or collapse numbered reference guide steps">
+				<Border Background="{DynamicResource AppInsetBrush}" CornerRadius="6" Padding="12" Margin="0,8,0,0">
+				  <TextBlock Text="{Binding SelectedModule.TutorialInstructions}" TextWrapping="Wrap"
+							 AutomationProperties.Name="Numbered learning instructions"/>
+				</Border>
+			  </Expander>
+			</StackPanel>
+		  </Border>
 
-      <!-- Tutorial matching and content management follow the practice workflow on this tab. -->
-      <views:TutorialHubView DataContext="{Binding TutorialHubViewModel}"/>
-    </StackPanel>
-  </ScrollViewer>
+		  <Border Classes="card" IsVisible="{Binding HasSelectedModuleExercises}">
+			<StackPanel Spacing="10">
+			  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+				<TextBlock Text="2. Practice — Apply What You Learned" FontSize="18" FontWeight="SemiBold"
+						   AutomationProperties.Name="Practice exercise"/>
+				<Border Grid.Column="1" Classes="badge">
+				  <TextBlock Text="{Binding CompletionText}" AutomationProperties.Name="Exercise completion state"/>
+				</Border>
+			  </Grid>
+			  <ItemsControl ItemsSource="{Binding PracticeExerciseChoices}"
+							IsVisible="{Binding SelectedModule.HasMultipleExercises}"
+							AutomationProperties.Name="Exercises linked to this guide">
+				<ItemsControl.ItemsPanel>
+				  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate>
+				</ItemsControl.ItemsPanel>
+				<ItemsControl.ItemTemplate>
+				  <DataTemplate>
+					<RadioButton Classes="practiceChoice" GroupName="ModuleExercises"
+								 Content="{Binding Title}" IsChecked="{Binding IsSelected, Mode=OneWay}"
+								 Command="{Binding SelectCommand}" CommandParameter="{Binding Id}"
+								 AutomationProperties.Name="Select linked practice exercise"/>
+				  </DataTemplate>
+				</ItemsControl.ItemTemplate>
+			  </ItemsControl>
+			  <TextBlock Text="{Binding SelectedExercise.Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+			  <TextBlock Text="{Binding SelectedExercise.Difficulty}" Classes="muted" FontSize="12"/>
+			  <TextBlock Text="{Binding SelectedExercise.Scenario}" TextWrapping="Wrap"/>
+			  <TextBlock Text="{Binding SelectedExercise.Question}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+			  <ListBox ItemsSource="{Binding AttemptOptions}"
+					   SelectedItem="{Binding SelectedAnswer, Mode=TwoWay}"
+					   Background="Transparent" MaxHeight="240"
+					   AutomationProperties.Name="Shuffled practice answer options">
+				<ListBox.ItemTemplate>
+				  <DataTemplate x:DataType="models:ExerciseOption">
+					<Border Padding="7"><TextBlock Text="{Binding Text}" TextWrapping="Wrap"/></Border>
+				  </DataTemplate>
+				</ListBox.ItemTemplate>
+			  </ListBox>
+			  <Expander Header="Hint" IsExpanded="False" IsVisible="{Binding ShowHints}"
+						AutomationProperties.Name="Expand or collapse the exercise hint">
+				<TextBlock Text="{Binding HintText}" Classes="muted" TextWrapping="Wrap" Margin="8"/>
+			  </Expander>
+			  <TextBlock Text="{Binding AnswerFeedback}" TextWrapping="Wrap"
+						 AutomationProperties.Name="Answer feedback"/>
+			  <TextBlock Text="{Binding ProgressMessage}" Classes="muted" TextWrapping="Wrap"/>
+			  <StackPanel Orientation="Horizontal" Spacing="8">
+				<Button Content="Check answer" Command="{Binding CheckAnswerCommand}"
+						IsEnabled="{Binding CanCheckAnswer}"/>
+				<Button Content="Try Again" Command="{Binding RetryAnswerCommand}"
+						IsVisible="{Binding CanRetryAnswer}"/>
+				<Button Content="Delete selected exercise..." Command="{Binding RequestDeleteExerciseCommand}"
+						IsVisible="{Binding SelectedModule.HasExercises}"/>
+			  </StackPanel>
+			</StackPanel>
+		  </Border>
 
+		  <TextBlock Text="{Binding TutorialHubViewModel.TutorialMatchNotice}" Classes="muted"
+					 IsVisible="{Binding HasTutorialMatchNotice}" TextWrapping="Wrap"
+					 AutomationProperties.Name="Tutorial match fallback notice"/>
+		  <TextBlock Text="Select a module to begin learning and practice." Classes="muted"
+					 IsVisible="{Binding !HasSelectedModule}" VerticalAlignment="Center"/>
+		</StackPanel>
+	  </ScrollViewer>
+	</Grid>
+  </Grid>
 </UserControl>

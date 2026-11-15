@@ -341,6 +341,14 @@ public sealed class ApiClient
         public string? RelationalTags { get; set; }
         public string MatchType { get; set; } = "General OWASP Reference";
         public string MatchReason { get; set; } = "Included as general OWASP learning material.";
+        public List<LinkedExerciseDto> LinkedExercises { get; set; } = [];
+    }
+
+    public sealed class LinkedExerciseDto
+    {
+        public string Id { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Difficulty { get; set; } = "";
     }
 
     // Keep the search-level notice separate from per-item reasons to explain empty or general fallback results.

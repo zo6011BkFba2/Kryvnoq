@@ -8,6 +8,7 @@ using Kryvnoq.Desktop.Services;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -211,6 +212,12 @@ namespace Kryvnoq.Desktop.ViewModels
 
         private void ApplyTheme()
         {
+            if (!Dispatcher.UIThread.CheckAccess())
+            {
+                Dispatcher.UIThread.Post(ApplyTheme);
+                return;
+            }
+
             var theme = SelectedTheme switch
             {
                 "Light" => ThemeVariant.Light,

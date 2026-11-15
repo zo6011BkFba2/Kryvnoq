@@ -43,6 +43,7 @@ namespace Kryvnoq.Desktop.ViewModels
 
         // The API owns relevance tiers; this collection displays those explanations rather than guessing matches in the client.
         public ObservableCollection<ApiClient.TutorialDto> Tutorials { get; } = [];
+        public event EventHandler? TutorialsUpdated;
         // Static reference definitions are separate from persisted, user-managed tutorial content.
         public List<OWASPItem> OWASPTopTen => _owasp;
         // Interleave the source array so the two-column grid reads down each column in category order.
@@ -167,6 +168,7 @@ namespace Kryvnoq.Desktop.ViewModels
                 _relatedTutorialNotice = null;
                 OnPropertyChanged(nameof(HasTutorials));
                 OnPropertyChanged(nameof(HasTutorialMatchNotice));
+                TutorialsUpdated?.Invoke(this, EventArgs.Empty);
                 TutorialStatusMessage = $"Loaded {Tutorials.Count} tutorials.";
             }
             catch (OperationCanceledException) when (request.IsCancellationRequested)
@@ -179,6 +181,7 @@ namespace Kryvnoq.Desktop.ViewModels
                 TutorialMatchNotice = "";
                 OnPropertyChanged(nameof(HasTutorials));
                 OnPropertyChanged(nameof(HasTutorialMatchNotice));
+                TutorialsUpdated?.Invoke(this, EventArgs.Empty);
                 TutorialErrorMessage = $"Could not load tutorials: {ex.Message}";
                 TutorialStatusMessage = "";
             }
@@ -314,7 +317,7 @@ namespace Kryvnoq.Desktop.ViewModels
             _ = LoadTutorialsAsync();
         }
 
-        private static string InferOwaspCategory(params string?[] values)
+        public static string InferOwaspCategory(params string?[] values)
         {
             var text = string.Join(' ', values.Where(value => !string.IsNullOrWhiteSpace(value))).ToLowerInvariant();
             var categories = new (string Tag, string[] Keywords)[]

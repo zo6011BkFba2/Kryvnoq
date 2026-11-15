@@ -11,6 +11,8 @@ public sealed record ExerciseDefinition(
     IReadOnlyList<ExerciseOption> Options,
     string CorrectAnswer,
     string Hint,
-    string Explanation);
+    string Explanation,
+    int? TutorialId = null,
+    string? RelatedTutorialTitle = null);
 
 public sealed record ExerciseOption(string Text, string Feedback);

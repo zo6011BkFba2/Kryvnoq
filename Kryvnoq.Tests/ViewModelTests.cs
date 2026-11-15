@@ -1,3 +1,4 @@
+using Avalonia;
 using Kryvnoq.Desktop.Models;
 using Kryvnoq.Desktop.Services;
 using Kryvnoq.Desktop.ViewModels;
@@ -90,6 +91,48 @@ public sealed class ViewModelTests
         Assert.NotEqual(firstCorrectIndex, nextCorrectIndex);
         Assert.Null(viewModel.SelectedAnswer);
         Assert.Contains(viewModel.SelectedExercise!.Options, option => option.Text == "Remove spaces only");
+
+        viewModel.BeginAddExerciseCommand.Execute(null);
+        Assert.Equal("Beginner", viewModel.NewExerciseDifficulty);
+    }
+
+    [Fact]
+    public async Task RelatedFindingHandoffOpensMatchedGuideAndExerciseWithAllDifficultiesVisible()
+    {
+        using var userData = new TemporaryUserData();
+        const string dashboardJson = """
+            {"vulnerabilities":[],"counts":{"severe":0,"high":0,"medium":0,"low":0,"info":0,"unknown":0,"total":0},"page":1,"pageSize":50,"filteredCount":0}
+            """;
+        const string tutorialsJson = """
+            {"tutorials":[{"id":42,"title":"A05: Injection guide","description":"Keep input separate from query syntax.","stepByStepInstructions":"1. Identify query inputs.\n2. Use parameters.","relationalTags":"A05,Injection,CVE-2026-1234","matchType":"Direct CVE Match","matchReason":"Tagged with CVE-2026-1234.","linkedExercises":[{"id":"A05","title":"A05: Parameterized queries","difficulty":"Advanced"}]}],"matchNotice":null}
+            """;
+        const string exercisesJson = """
+            [{"id":"A05","title":"A05: Parameterized queries","difficulty":"Advanced","scenario":"An endpoint searches records.","question":"How should it handle input?","options":[{"text":"Use parameters","feedback":"Separates data from syntax."},{"text":"Concatenate input","feedback":"Allows input to alter syntax."}],"correctAnswer":"Use parameters","hint":"Treat input as data.","explanation":"Parameters separate data and query instructions.","tutorialId":42,"relatedTutorialTitle":"A05: Injection guide"}]
+            """;
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/api/dashboard/summary" => FakeApiHandler.JsonResponse(dashboardJson),
+                "/api/tutorials" => FakeApiHandler.JsonResponse(tutorialsJson),
+                "/api/exercises" => FakeApiHandler.JsonResponse(exercisesJson),
+                _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+            }));
+        var main = new MainViewModel(CreateApiClient(handler), userData.Root);
+        await WaitUntilAsync(() => !main.InformationVm.IsTutorialLoading && !main.ExercisesVm.IsLoading &&
+                                  main.ExercisesVm.TrainingModules.Count > 0);
+
+        main.HomeVm.SelectedTicket = new Ticket(
+            "1", "SQL injection", "100", "SQL injection", "CVE-2026-1234",
+            "High", "Active", "training-host", "Input is included in a query.", null, null, null, new Thickness(0));
+        main.HomeVm.ViewRelatedTutorialsCommand.Execute(null);
+        await WaitUntilAsync(() => main.CurrentPage == "Exercises" &&
+                                  main.ExercisesVm.SelectedModule?.Key == "tutorial:42" &&
+                                  main.ExercisesVm.SelectedExercise?.Id == "A05");
+
+        Assert.Equal("All", main.ExercisesVm.SelectedDifficulty);
+        Assert.Equal("tutorial:42", main.ExercisesVm.SelectedModule!.Key);
+        Assert.Equal("A05", main.ExercisesVm.SelectedExercise!.Id);
+        Assert.Equal("A05: Injection guide", main.ExercisesVm.SelectedModule.TutorialTitle);
     }
 
     private static ApiClient CreateApiClient(HttpMessageHandler handler) => new(new HttpClient(handler)

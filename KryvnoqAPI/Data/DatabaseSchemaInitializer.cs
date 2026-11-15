@@ -71,9 +71,32 @@ public static class DatabaseSchemaInitializer
                         "OptionsJson" TEXT NOT NULL,
                         "CorrectAnswer" TEXT NOT NULL,
                         "Hint" TEXT NULL,
-                        "Explanation" TEXT NOT NULL
+                        "Explanation" TEXT NOT NULL,
+                        "TutorialId" INTEGER NULL REFERENCES "Tutorials" ("ID") ON DELETE SET NULL
                     );
                     """;
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            var exerciseColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "PRAGMA table_info('Exercises');";
+                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken))
+                    exerciseColumns.Add(reader.GetString(1));
+            }
+
+            if (!exerciseColumns.Contains("TutorialId"))
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = "ALTER TABLE \"Exercises\" ADD COLUMN \"TutorialId\" INTEGER NULL REFERENCES \"Tutorials\" (\"ID\") ON DELETE SET NULL;";
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "CREATE INDEX IF NOT EXISTS \"IX_Exercises_TutorialId\" ON \"Exercises\" (\"TutorialId\");";
                 await command.ExecuteNonQueryAsync(cancellationToken);
             }
         }

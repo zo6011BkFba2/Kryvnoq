@@ -57,6 +57,10 @@ namespace KryvnoqAPI.Data
                 entity.Property(e => e.OptionsJson).IsRequired();
                 entity.Property(e => e.CorrectAnswer).IsRequired();
                 entity.Property(e => e.Explanation).IsRequired();
+                entity.HasOne(e => e.Tutorial)
+                    .WithMany()
+                    .HasForeignKey(e => e.TutorialId)
+                    .OnDelete(DeleteBehavior.SetNull);
             });
         }
     }

@@ -35,7 +35,7 @@ public sealed class ExercisesController : ControllerBase
         if (!string.IsNullOrWhiteSpace(difficulty) && !Difficulties.Contains(difficulty.Trim()))
             return BadRequest(new { error = "Difficulty must be Beginner, Intermediate, or Advanced." });
 
-        var query = _db.Exercises.AsNoTracking();
+        IQueryable<Exercise> query = _db.Exercises.AsNoTracking().Include(exercise => exercise.Tutorial);
         if (!string.IsNullOrWhiteSpace(difficulty))
             query = query.Where(exercise => exercise.Difficulty == difficulty.Trim());
 
@@ -172,7 +172,9 @@ public sealed class ExercisesController : ControllerBase
         JsonSerializer.Deserialize<List<ExerciseOption>>(exercise.OptionsJson, JsonOptions) ?? [],
         exercise.CorrectAnswer,
         exercise.Hint ?? "",
-        exercise.Explanation);
+        exercise.Explanation,
+        exercise.TutorialId,
+        exercise.Tutorial?.Title);
 
     private static Exercise ToEntity(ExerciseContentRequest request) => new()
     {
@@ -282,7 +284,9 @@ public sealed class ExercisesController : ControllerBase
         IReadOnlyList<ExerciseOption> Options,
         string CorrectAnswer,
         string Hint,
-        string Explanation);
+        string Explanation,
+        int? TutorialId,
+        string? RelatedTutorialTitle);
 
     // Used by both create and import endpoints to prevent divergent validation between the two authoring paths.
     public sealed class ExerciseContentRequest

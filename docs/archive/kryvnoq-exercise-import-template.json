@@ -1,0 +1,16 @@
+[
+  {
+    "id": "CUSTOM-01",
+    "title": "A05: Example exercise",
+    "difficulty": "Beginner",
+    "scenario": "A short, realistic SOC training scenario.",
+    "question": "What should the analyst verify first?",
+    "options": [
+      { "text": "A safe response", "feedback": "This choice reduces the stated risk." },
+      { "text": "An unsafe response", "feedback": "This choice leaves the stated risk unresolved." }
+    ],
+    "correctAnswer": "A safe response",
+    "hint": "Review the evidence and the expected control.",
+    "explanation": "Explain why the safest option is correct."
+  }
+]

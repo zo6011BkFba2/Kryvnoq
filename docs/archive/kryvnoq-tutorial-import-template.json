@@ -1,0 +1,8 @@
+[
+  {
+    "title": "A05: Example tutorial",
+    "description": "A short learning objective.",
+    "stepByStepInstructions": "1. Review the scenario.\n2. Record a safe remediation step.",
+    "relationalTags": "A05,Injection"
+  }
+]

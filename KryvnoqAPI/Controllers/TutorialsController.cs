@@ -128,6 +128,29 @@ public sealed class TutorialsController : ControllerBase
         [FromQuery] string? severity = null)
     {
         var tutorials = await _db.Tutorials.AsNoTracking().OrderBy(t => t.Title).ToListAsync();
+        var linkedExercises = await _db.Exercises.AsNoTracking()
+            .Where(exercise => exercise.TutorialId != null)
+            .OrderBy(exercise => exercise.Title)
+            .Select(exercise => new
+            {
+                exercise.TutorialId,
+                LinkedExercise = new LinkedExercise(exercise.Id, exercise.Title, exercise.Difficulty)
+            })
+            .ToListAsync();
+        var exercisesByTutorial = linkedExercises
+            .GroupBy(item => item.TutorialId!.Value)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<LinkedExercise>)group.Select(item => item.LinkedExercise).ToList());
+
+        TutorialMatch CreateMatch(Tutorial tutorial, string matchType, string matchReason) => new(
+            tutorial.ID,
+            tutorial.Title,
+            tutorial.Description,
+            tutorial.StepByStepInstructions,
+            tutorial.RelationalTags,
+            matchType,
+            matchReason,
+            exercisesByTutorial.GetValueOrDefault(tutorial.ID, []));
+
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -169,12 +192,8 @@ public sealed class TutorialsController : ControllerBase
             var matches = directMatches
                 .Concat(categoryMatches)
                 .DistinctBy(tutorial => tutorial.ID)
-                .Select(tutorial => new TutorialMatch(
-                    tutorial.ID,
-                    tutorial.Title,
-                    tutorial.Description,
-                    tutorial.StepByStepInstructions,
-                    tutorial.RelationalTags,
+                .Select(tutorial => CreateMatch(
+                    tutorial,
                     directMatches.Any(match => match.ID == tutorial.ID) ? "Direct CVE Match" : "Category Match",
                     directMatches.Any(match => match.ID == tutorial.ID)
                         ? $"The tutorial is tagged with {string.Join(", ", cveTerms.Where(term => GetTags(tutorial).Contains(term, StringComparer.OrdinalIgnoreCase)))}."
@@ -185,12 +204,8 @@ public sealed class TutorialsController : ControllerBase
 
         if (categoryMatches.Count > 0)
         {
-            var matches = categoryMatches.Select(tutorial => new TutorialMatch(
-                tutorial.ID,
-                tutorial.Title,
-                tutorial.Description,
-                tutorial.StepByStepInstructions,
-                tutorial.RelationalTags,
+            var matches = categoryMatches.Select(tutorial => CreateMatch(
+                tutorial,
                 "Category Match",
                 $"The tutorial is tagged with {string.Join(", ", categoryTerms.Where(term => GetTags(tutorial).Contains(term, StringComparer.OrdinalIgnoreCase)))}."))
                 .ToList();
@@ -209,12 +224,8 @@ public sealed class TutorialsController : ControllerBase
         }
 
         // Label general references explicitly so a missing direct or category match is never silent.
-        var generalMatches = tutorials.Select(tutorial => new TutorialMatch(
-            tutorial.ID,
-            tutorial.Title,
-            tutorial.Description,
-            tutorial.StepByStepInstructions,
-            tutorial.RelationalTags,
+        var generalMatches = tutorials.Select(tutorial => CreateMatch(
+            tutorial,
             "General OWASP Reference",
             "Included as general OWASP learning material; it is not a direct CVE or category match."))
             .ToList();
@@ -321,5 +332,8 @@ public sealed class TutorialsController : ControllerBase
         string? StepByStepInstructions,
         string? RelationalTags,
         string MatchType,
-        string MatchReason);
+        string MatchReason,
+        IReadOnlyList<LinkedExercise> LinkedExercises);
+
+    public sealed record LinkedExercise(string Id, string Title, string Difficulty);
 }

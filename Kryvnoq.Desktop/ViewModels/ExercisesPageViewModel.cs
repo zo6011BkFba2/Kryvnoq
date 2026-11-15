@@ -24,27 +24,46 @@ public partial class ExercisesPageViewModel : ViewModelBase
     private readonly HashSet<string> _completedExerciseIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _previousCorrectOptionIndexes = new(StringComparer.OrdinalIgnoreCase);
     private List<ExerciseDefinition> _allExercises = [];
+    private bool _isRelatedLearningMode;
+    private bool _selectFirstRelatedModule;
     private CancellationTokenSource? _exerciseLoadCancellation;
 
     // Reuse Settings choices so a new exercise and the active list cannot drift to different difficulty vocabularies.
     public List<string> DifficultyLevels => _settings.Difficulty;
+    public List<string> DifficultyFilters { get; } = ["All", "Beginner", "Intermediate", "Advanced"];
     // This is the visible subset; _allExercises retains the API response for quick local difficulty changes.
     public ObservableCollection<ExerciseDefinition> Exercises { get; } = [];
+    public ObservableCollection<TrainingModule> TrainingModules { get; } = [];
+    public ObservableCollection<PracticeExerciseChoice> PracticeExerciseChoices { get; } = [];
     // Correctness is checked by answer text, so reordering never couples learning logic to a display index.
     public ObservableCollection<ExerciseOption> AttemptOptions { get; } = [];
-    public bool IsExercisesEmpty => Exercises.Count == 0;
-    public string ProgressText => $"Completed {_completedExerciseIds.Count} of {_allExercises.Count} exercises.";
+    public bool IsExercisesEmpty => TrainingModules.Count == 0;
+    public string ProgressText => $"{_completedExerciseIds.Count} of {_allExercises.Count} exercises completed";
+    public double ProgressPercent => _allExercises.Count == 0 ? 0 : (double)_completedExerciseIds.Count / _allExercises.Count * 100;
     public bool ShowHints => _settings.ShowHints;
     public string HintText => SelectedExercise?.Hint ?? string.Empty;
     public bool HasSelectedExercise => SelectedExercise is not null;
     public bool IsSelectedExerciseCompleted => SelectedExercise is not null && _completedExerciseIds.Contains(SelectedExercise.Id);
     public bool CanCheckAnswer => SelectedExercise is not null && !IsSelectedExerciseCompleted && SelectedAnswer is not null;
-    public bool CanRetryAnswer => _isAnswerIncorrect && !IsSelectedExerciseCompleted;
+    public bool CanRetryAnswer => IsAnswerIncorrect && !IsSelectedExerciseCompleted;
     public string CompletionText => IsSelectedExerciseCompleted ? "Completed" : "Not completed";
     public bool CanDeleteExercise => SelectedExercise is not null;
+    public bool HasSelectedModule => SelectedModule is not null;
+    public bool HasSelectedTutorial => SelectedModule?.HasTutorial == true;
+    public bool HasSelectedModuleExercises => SelectedModule?.HasExercises == true;
+    public bool HasTutorialMatchNotice => TutorialHubViewModel.HasTutorialMatchNotice;
+    public string TutorialManagementStatus => TutorialHubViewModel.TutorialStatusMessage;
+    public string TutorialManagementError => TutorialHubViewModel.TutorialErrorMessage;
+    public bool IsTutorialManagementBusy => TutorialHubViewModel.IsTutorialManagementBusy;
 
     [ObservableProperty]
-    private string _selectedDifficulty = "Beginner";
+    private string _selectedDifficulty = "All";
+
+    [ObservableProperty]
+    private string _searchText = "";
+
+    [ObservableProperty]
+    private TrainingModule? _selectedModule;
 
     [ObservableProperty]
     private ExerciseDefinition? _selectedExercise;
@@ -97,19 +116,15 @@ public partial class ExercisesPageViewModel : ViewModelBase
         _localDataDirectory = localDataDirectory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kryvnoq");
         TutorialHubViewModel = tutorialHubViewModel ?? new InfomationPageViewModel(apiClient);
-        _selectedDifficulty = settings.SelectedDifficulty;
         LoadProgress();
+        TutorialHubViewModel.TutorialsUpdated += OnTutorialsUpdated;
+        TutorialHubViewModel.PropertyChanged += OnTutorialHubPropertyChanged;
         settings.PropertyChanged += OnSettingsChanged;
         settings.ExerciseProgressResetRequested += (_, _) => ResetCompletedExercises();
         _ = LoadExercisesAsync();
     }
 
-    partial void OnSelectedDifficultyChanged(string value)
-    {
-        if (_settings.SelectedDifficulty != value)
-            _settings.SelectedDifficulty = value;
-        RefreshExercises();
-    }
+    partial void OnSelectedDifficultyChanged(string value) => RefreshExercises();
 
     partial void OnSelectedExerciseChanged(ExerciseDefinition? value)
     {
@@ -124,6 +139,23 @@ public partial class ExercisesPageViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanCheckAnswer));
         OnPropertyChanged(nameof(CanRetryAnswer));
         OnPropertyChanged(nameof(CanDeleteExercise));
+        RefreshPracticeExerciseChoices();
+    }
+
+    partial void OnSelectedModuleChanged(TrainingModule? value)
+    {
+        SelectedExercise = value?.Exercises.FirstOrDefault();
+        OnPropertyChanged(nameof(HasSelectedModule));
+        OnPropertyChanged(nameof(HasSelectedTutorial));
+        OnPropertyChanged(nameof(HasSelectedModuleExercises));
+        RefreshPracticeExerciseChoices();
+    }
+
+    partial void OnSearchTextChanged(string value)
+    {
+        if (TutorialHubViewModel.TutorialSearchText != value)
+            TutorialHubViewModel.TutorialSearchText = value;
+        RefreshExercises();
     }
 
     partial void OnSelectedAnswerChanged(ExerciseOption? value) => OnPropertyChanged(nameof(CanCheckAnswer));
@@ -144,9 +176,11 @@ public partial class ExercisesPageViewModel : ViewModelBase
             AnswerFeedback = $"Correct. {exercise.Explanation}";
             SaveProgress();
             OnPropertyChanged(nameof(ProgressText));
+            OnPropertyChanged(nameof(ProgressPercent));
             OnPropertyChanged(nameof(IsSelectedExerciseCompleted));
             OnPropertyChanged(nameof(CompletionText));
             OnPropertyChanged(nameof(CanCheckAnswer));
+            RefreshExercises();
         }
         else
         {
@@ -182,6 +216,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
         ShuffleOptions(SelectedExercise);
         SaveProgress();
         OnPropertyChanged(nameof(ProgressText));
+        OnPropertyChanged(nameof(ProgressPercent));
         OnPropertyChanged(nameof(IsSelectedExerciseCompleted));
         OnPropertyChanged(nameof(CompletionText));
         OnPropertyChanged(nameof(CanCheckAnswer));
@@ -189,12 +224,56 @@ public partial class ExercisesPageViewModel : ViewModelBase
         ProgressMessage = "Exercise progress reset.";
     }
 
+    public void OpenRelatedLearning(Ticket ticket)
+    {
+        _isRelatedLearningMode = true;
+        _selectFirstRelatedModule = true;
+        SearchText = "";
+        SelectedDifficulty = "All";
+        TutorialHubViewModel.ShowRelatedTutorials(ticket);
+        RefreshExercises();
+    }
+
+    [RelayCommand]
+    private void SelectPracticeExercise(string exerciseId)
+    {
+        if (SelectedModule?.Exercises.FirstOrDefault(exercise => exercise.Id == exerciseId) is { } exercise)
+            SelectedExercise = exercise;
+    }
+
+    [RelayCommand]
+    private void RequestDeleteSelected()
+    {
+        if (SelectedModule?.HasTutorial == true)
+            TutorialHubViewModel.RequestDeleteTutorialCommand.Execute(null);
+        else
+            RequestDeleteExercise();
+    }
+
+    [RelayCommand]
+    public async Task ImportTutorialsAsync(string filePath)
+    {
+        await TutorialHubViewModel.ImportTutorialsAsync(filePath);
+    }
+
+    [RelayCommand]
+    private void BeginAddTutorial() => TutorialHubViewModel.BeginAddTutorialCommand.Execute(null);
+
+    [RelayCommand]
+    private void SelectModuleByTutorialId(int tutorialId)
+    {
+        if (TrainingModules.FirstOrDefault(module => module.Key == $"tutorial:{tutorialId}") is { } module)
+            SelectedModule = module;
+    }
+
     // Initialize every field when opening the form so values from a previous draft are never accidentally reused.
     [RelayCommand]
     private void BeginAddExercise()
     {
         NewExerciseTitle = "";
-        NewExerciseDifficulty = SelectedDifficulty;
+        NewExerciseDifficulty = DifficultyLevels.Contains(SelectedDifficulty, StringComparer.OrdinalIgnoreCase)
+            ? SelectedDifficulty
+            : "Beginner";
         NewExerciseScenario = "";
         NewExerciseQuestion = "";
         NewOptionOne = "";
@@ -348,6 +427,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
             _completedExerciseIds.IntersectWith(_allExercises.Select(exercise => exercise.Id));
             RefreshExercises();
             OnPropertyChanged(nameof(ProgressText));
+            OnPropertyChanged(nameof(ProgressPercent));
             ProgressMessage = $"Loaded {_allExercises.Count} exercises.";
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
@@ -405,30 +485,137 @@ public partial class ExercisesPageViewModel : ViewModelBase
     {
         var previousId = SelectedExercise?.Id;
         var filteredExercises = _allExercises
-            .Where(exercise => string.Equals(exercise.Difficulty, SelectedDifficulty, StringComparison.OrdinalIgnoreCase))
+            .Where(MatchesSelectedDifficulty)
             .ToList();
 
         Exercises.Clear();
         foreach (var exercise in filteredExercises)
             Exercises.Add(exercise);
+
+        var previousModuleKey = SelectedModule?.Key;
+        var modules = BuildTrainingModules(filteredExercises);
+        TrainingModules.Clear();
+        foreach (var module in modules)
+            TrainingModules.Add(module);
+
+        var target = _selectFirstRelatedModule
+            ? TrainingModules.FirstOrDefault(module => module.HasTutorial)
+            : previousModuleKey is null ? null : TrainingModules.FirstOrDefault(module => module.Key == previousModuleKey);
+        _selectFirstRelatedModule = false;
+        SelectedModule = target ?? TrainingModules.FirstOrDefault();
+        if (previousId is not null && SelectedModule?.Exercises.FirstOrDefault(exercise => exercise.Id == previousId) is { } previousExercise)
+            SelectedExercise = previousExercise;
+
         OnPropertyChanged(nameof(IsExercisesEmpty));
         OnPropertyChanged(nameof(ProgressText));
-
-        SelectedExercise = previousId is null
-            ? Exercises.FirstOrDefault()
-            : Exercises.FirstOrDefault(exercise => exercise.Id == previousId) ?? Exercises.FirstOrDefault();
+        OnPropertyChanged(nameof(ProgressPercent));
+        RefreshPracticeExerciseChoices();
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SettingsPageViewModel.SelectedDifficulty) &&
-            SelectedDifficulty != _settings.SelectedDifficulty)
-        {
-            SelectedDifficulty = _settings.SelectedDifficulty;
-        }
-
         if (e.PropertyName == nameof(SettingsPageViewModel.ShowHints))
             OnPropertyChanged(nameof(ShowHints));
+    }
+
+    private bool MatchesSelectedDifficulty(ExerciseDefinition exercise) =>
+        SelectedDifficulty == "All" || string.Equals(exercise.Difficulty, SelectedDifficulty, StringComparison.OrdinalIgnoreCase);
+
+    private List<TrainingModule> BuildTrainingModules(IReadOnlyList<ExerciseDefinition> visibleExercises)
+    {
+        var modules = new List<TrainingModule>();
+        var tutorials = TutorialHubViewModel.Tutorials.ToList();
+        var matchedTutorialIds = tutorials.Select(tutorial => tutorial.Id).ToHashSet();
+
+        foreach (var tutorial in tutorials)
+        {
+            var linkedExercises = visibleExercises
+                .Where(exercise => exercise.TutorialId == tutorial.Id)
+                .OrderBy(exercise => exercise.Title, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var hasAnyLinkedExercise = _allExercises.Any(exercise => exercise.TutorialId == tutorial.Id);
+            if (hasAnyLinkedExercise && linkedExercises.Count == 0)
+                continue;
+
+            if (!MatchesSearch(tutorial.Title, tutorial.Description, tutorial.StepByStepInstructions, tutorial.RelationalTags,
+                    string.Join(' ', linkedExercises.SelectMany(GetExerciseSearchFields))))
+                continue;
+
+            var difficulty = linkedExercises.Count == 0
+                ? "Guide"
+                : linkedExercises.Select(exercise => exercise.Difficulty).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1
+                    ? linkedExercises[0].Difficulty
+                    : "Mixed";
+            modules.Add(new TrainingModule(
+                $"tutorial:{tutorial.Id}",
+                tutorial.Title ?? "Untitled tutorial",
+                difficulty,
+                tutorial.Title,
+                tutorial.Description,
+                tutorial.StepByStepInstructions,
+                _isRelatedLearningMode ? tutorial.MatchType : null,
+                _isRelatedLearningMode ? tutorial.MatchReason : null,
+                linkedExercises,
+                linkedExercises.Count > 0 && linkedExercises.All(exercise => _completedExerciseIds.Contains(exercise.Id))));
+        }
+
+        foreach (var exercise in visibleExercises.Where(exercise => exercise.TutorialId is null || !matchedTutorialIds.Contains(exercise.TutorialId.Value)))
+        {
+            if (!MatchesSearch(GetExerciseSearchFields(exercise)))
+                continue;
+
+            modules.Add(new TrainingModule(
+                $"exercise:{exercise.Id}", exercise.Title, exercise.Difficulty,
+                null, null, null, null, null, [exercise], _completedExerciseIds.Contains(exercise.Id)));
+        }
+
+        return modules;
+    }
+
+    private bool MatchesSearch(params string?[] values)
+    {
+        if (string.IsNullOrWhiteSpace(SearchText))
+            return true;
+
+        return values.Any(value => value?.Contains(SearchText, StringComparison.OrdinalIgnoreCase) == true);
+    }
+
+    private static string?[] GetExerciseSearchFields(ExerciseDefinition exercise) =>
+    [exercise.Title, exercise.Difficulty, exercise.Scenario, exercise.Question, exercise.Hint,
+        exercise.Explanation, exercise.CorrectAnswer, exercise.RelatedTutorialTitle,
+        string.Join(' ', exercise.Options.Select(option => $"{option.Text} {option.Feedback}"))];
+
+    private void RefreshPracticeExerciseChoices()
+    {
+        PracticeExerciseChoices.Clear();
+        if (SelectedModule is null)
+            return;
+
+        foreach (var exercise in SelectedModule.Exercises)
+        {
+            PracticeExerciseChoices.Add(new PracticeExerciseChoice(
+                exercise.Id,
+                exercise.Title,
+                exercise.Id == SelectedExercise?.Id,
+                SelectPracticeExerciseCommand));
+        }
+    }
+
+    private void OnTutorialsUpdated(object? sender, EventArgs e) => RefreshExercises();
+
+    private void OnTutorialHubPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(InfomationPageViewModel.TutorialStatusMessage) or
+            nameof(InfomationPageViewModel.TutorialErrorMessage) or
+            nameof(InfomationPageViewModel.IsTutorialManagementBusy) or
+            nameof(InfomationPageViewModel.TutorialMatchNotice) or
+            nameof(InfomationPageViewModel.HasTutorialMatchNotice))
+        {
+            OnPropertyChanged(nameof(TutorialManagementStatus));
+            OnPropertyChanged(nameof(TutorialManagementError));
+            OnPropertyChanged(nameof(IsTutorialManagementBusy));
+            OnPropertyChanged(nameof(HasTutorialMatchNotice));
+        }
     }
 
     private void LoadProgress()

@@ -1,6 +1,7 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Kryvnoq.Desktop.Services;
+using System.IO;
 
 namespace Kryvnoq.Desktop.ViewModels;
 
@@ -18,17 +19,19 @@ public partial class MainViewModel : ViewModelBase
     }
 
     // Sharing one client keeps the base URL and transport behavior identical on every tab.
-    public MainViewModel(ApiClient apiClient)
+    public MainViewModel(ApiClient apiClient, string? localDataDirectory = null)
     {
-        SettingsVm = new SettingsPageViewModel(apiClient);
-        InformationVm = new InfomationPageViewModel(apiClient);
-        HomeVm = new HomePageViewModel(apiClient, SettingsVm, InformationVm);
-        ExercisesVm = new ExercisesPageViewModel(apiClient, SettingsVm, InformationVm);
+        localDataDirectory ??= Path.Combine(
+            System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "Kryvnoq");
+        SettingsVm = new SettingsPageViewModel(apiClient, localDataDirectory);
+        InformationVm = new InfomationPageViewModel(apiClient, Path.Combine(localDataDirectory, "notes.txt"));
+        HomeVm = new HomePageViewModel(apiClient, SettingsVm, InformationVm, localDataDirectory);
+        ExercisesVm = new ExercisesPageViewModel(apiClient, SettingsVm, InformationVm, localDataDirectory);
         SettingsVm.HomePage = HomeVm;
         // Keep the cross-tab shortcut here so Home remains independent of the Information page implementation.
         HomeVm.ViewRelatedTutorialsRequested += ticket =>
         {
-            InformationVm.ShowRelatedTutorials(ticket);
+            ExercisesVm.OpenRelatedLearning(ticket);
             CurrentPage = "Exercises";
         };
     }

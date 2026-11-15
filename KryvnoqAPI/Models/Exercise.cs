@@ -32,4 +32,7 @@ public sealed class Exercise
 
     [Required]
     public string Explanation { get; set; } = "";
+
+    public int? TutorialId { get; set; }
+    public Tutorial? Tutorial { get; set; }
 }
