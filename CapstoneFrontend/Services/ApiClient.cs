@@ -46,24 +46,28 @@ public sealed class ApiClient
                   $"&search={Uri.EscapeDataString(search)}&severity={Uri.EscapeDataString(severity)}" +
                   $"&status={Uri.EscapeDataString(status)}&sort={Uri.EscapeDataString(sort)}";
         using var response = await _httpClient.GetAsync(uri, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         return await JsonSerializer.DeserializeAsync<DashboardSummary>(stream, JsonOptions, cancellationToken)
             ?? throw new InvalidOperationException("The API returned an empty dashboard response.");
     }
 
-    public async Task UpdateVulnerabilityStatusAsync(int id, string status, CancellationToken cancellationToken = default)
+    public async Task UpdateVulnerabilityStatusAsync(
+        int id,
+        string status,
+        string? triageNote,
+        CancellationToken cancellationToken = default)
     {
         using var response = await _httpClient.PutAsJsonAsync(
             $"api/vulnerabilities/{id}/status",
-            new { Status = status },
+            new { Status = status, TriageNote = triageNote },
             JsonOptions,
             cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
-    public async Task<List<TutorialDto>> GetTutorialsAsync(
+    public async Task<TutorialSearchResult> GetTutorialsAsync(
         string search = "",
         string tag = "",
         string cve = "",
@@ -73,10 +77,11 @@ public sealed class ApiClient
         var uri = $"api/tutorials?search={Uri.EscapeDataString(search)}&tag={Uri.EscapeDataString(tag)}" +
                   $"&cve={Uri.EscapeDataString(cve)}&severity={Uri.EscapeDataString(severity)}";
         using var response = await _httpClient.GetAsync(uri, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        return await JsonSerializer.DeserializeAsync<List<TutorialDto>>(stream, JsonOptions, cancellationToken) ?? [];
+        return await JsonSerializer.DeserializeAsync<TutorialSearchResult>(stream, JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("The API returned an empty tutorial response.");
     }
 
     public async IAsyncEnumerable<string> StreamChatAsync(
@@ -95,7 +100,7 @@ public sealed class ApiClient
             }, options: JsonOptions)
         };
         using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var reader = new StreamReader(stream);
@@ -127,15 +132,15 @@ public sealed class ApiClient
         UploadScanFileAsync("api/uploads/scan", filePath, cancellationToken);
 
     public Task<byte[]> ExportVulnerabilitiesAsync(CancellationToken cancellationToken = default) =>
-        _httpClient.GetByteArrayAsync("api/data/export", cancellationToken);
+        DownloadFileAsync("api/data/export", cancellationToken);
 
     public Task<byte[]> DownloadDatabaseBackupAsync(CancellationToken cancellationToken = default) =>
-        _httpClient.GetByteArrayAsync("api/data/backup", cancellationToken);
+        DownloadFileAsync("api/data/backup", cancellationToken);
 
     public async Task<int> ClearVulnerabilitiesAsync(CancellationToken cancellationToken = default)
     {
         using var response = await _httpClient.DeleteAsync("api/data/vulnerabilities", cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         var result = await response.Content.ReadFromJsonAsync<ClearDataResult>(JsonOptions, cancellationToken);
         return result?.Deleted ?? throw new InvalidOperationException("The API returned an empty clear-data response.");
     }
@@ -152,11 +157,69 @@ public sealed class ApiClient
         content.Add(fileContent, "file", Path.GetFileName(filePath));
 
         using var response = await _httpClient.PostAsync(endpoint, content, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         return await JsonSerializer.DeserializeAsync<ScanImportSummary>(stream, JsonOptions, cancellationToken)
             ?? throw new InvalidOperationException("The API returned an empty scan result.");
+    }
+
+    private async Task<byte[]> DownloadFileAsync(string endpoint, CancellationToken cancellationToken)
+    {
+        using var response = await _httpClient.GetAsync(endpoint, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+    }
+
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.IsSuccessStatusCode)
+            return;
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        var message = "";
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                var error = ReadErrorValue(document.RootElement, "error");
+                var detail = ReadErrorValue(document.RootElement, "detail");
+                message = string.IsNullOrWhiteSpace(detail) || string.Equals(error, detail, StringComparison.Ordinal)
+                    ? error
+                    : string.IsNullOrWhiteSpace(error) ? detail : $"{error}: {detail}";
+            }
+        }
+        catch (JsonException)
+        {
+            // Some infrastructure errors return plain text rather than the API's JSON error shape.
+        }
+
+        if (string.IsNullOrWhiteSpace(message))
+            message = body.Trim();
+        if (message.Length > 4096)
+            message = message[..4096];
+        if (string.IsNullOrWhiteSpace(message))
+            message = response.ReasonPhrase ?? "The API request failed.";
+
+        throw new HttpRequestException(
+            $"API request failed ({(int)response.StatusCode}): {message}",
+            inner: null,
+            statusCode: response.StatusCode);
+    }
+
+    private static string? ReadErrorValue(JsonElement root, string propertyName)
+    {
+        if (!root.TryGetProperty(propertyName, out var value))
+            return null;
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Null => null,
+            JsonValueKind.Undefined => null,
+            _ => value.ToString()
+        };
     }
 
     public sealed class DashboardSummary
@@ -171,11 +234,16 @@ public sealed class ApiClient
     public sealed class VulnerabilityDto
     {
         public int Id { get; set; }
+        public string? PluginId { get; set; }
+        public string? PluginName { get; set; }
         public string? Cve { get; set; }
         public string? Host { get; set; }
         public string? Severity { get; set; }
         public string? Status { get; set; }
-        public string? Mitigation { get; set; }
+        public string? Description { get; set; }
+        public string? Evidence { get; set; }
+        public string? Remediation { get; set; }
+        public string? TriageNote { get; set; }
     }
 
     public sealed class TutorialDto
@@ -185,6 +253,14 @@ public sealed class ApiClient
         public string? Description { get; set; }
         public string? StepByStepInstructions { get; set; }
         public string? RelationalTags { get; set; }
+        public string MatchType { get; set; } = "General OWASP Reference";
+        public string MatchReason { get; set; } = "Included as general OWASP learning material.";
+    }
+
+    public sealed class TutorialSearchResult
+    {
+        public List<TutorialDto> Tutorials { get; set; } = [];
+        public string? MatchNotice { get; set; }
     }
 
     public sealed class SeverityCounts

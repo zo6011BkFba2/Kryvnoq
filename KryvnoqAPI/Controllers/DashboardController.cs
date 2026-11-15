@@ -35,8 +35,9 @@ namespace KryvnoqAPI.Controllers
         {
             page = Math.Max(page, 1);
             pageSize = Math.Clamp(pageSize, 1, 100);
-            if (!new[] { "Active", "Resolved", "All" }.Contains(status, StringComparer.OrdinalIgnoreCase))
-                return BadRequest(new { error = "Status must be Active, Resolved, or All." });
+            if (!new[] { "Active", "Remediated", "False Positive", "Accepted Risk", "Resolved", "All" }
+                    .Contains(status, StringComparer.OrdinalIgnoreCase))
+                return BadRequest(new { error = "Unsupported disposition filter." });
 
             var activeVulnerabilities = _db.Vulnerabilities.AsNoTracking()
                 .Where(v => v.Status == null || v.Status == "Open" || v.Status == "Active");
@@ -76,17 +77,27 @@ namespace KryvnoqAPI.Controllers
             }
 
             var query = _db.Vulnerabilities.AsNoTracking();
-            if (string.Equals(status, "Active", StringComparison.OrdinalIgnoreCase))
-                query = query.Where(v => v.Status == null || v.Status == "Open" || v.Status == "Active");
-            else if (string.Equals(status, "Resolved", StringComparison.OrdinalIgnoreCase))
-                query = query.Where(v => v.Status == "Resolved");
+            query = status.ToLowerInvariant() switch
+            {
+                "active" => query.Where(v => v.Status == null || v.Status == "Open" || v.Status == "Active"),
+                "remediated" => query.Where(v => v.Status == "Remediated"),
+                "false positive" => query.Where(v => v.Status == "False Positive"),
+                "accepted risk" => query.Where(v => v.Status == "Accepted Risk"),
+                "resolved" => query.Where(v => v.Status == "Resolved"),
+                _ => query
+            };
 
             if (!string.IsNullOrWhiteSpace(search))
             {
                 var term = search.Trim();
                 query = query.Where(v => (v.CVE ?? "").Contains(term) ||
+                                         (v.PluginId ?? "").Contains(term) ||
+                                         (v.PluginName ?? "").Contains(term) ||
                                          (v.Host ?? "").Contains(term) ||
-                                         (v.Mitigation ?? "").Contains(term));
+                                         (v.Description ?? "").Contains(term) ||
+                                         (v.Evidence ?? "").Contains(term) ||
+                                         (v.Remediation ?? "").Contains(term) ||
+                                         (v.TriageNote ?? "").Contains(term));
             }
 
             if (!string.IsNullOrWhiteSpace(severity) && !string.Equals(severity, "All", StringComparison.OrdinalIgnoreCase))
@@ -103,8 +114,8 @@ namespace KryvnoqAPI.Controllers
             {
                 "id-asc" => query.OrderBy(v => v.ID),
                 "id-desc" => query.OrderByDescending(v => v.ID),
-                "title-asc" => query.OrderBy(v => v.CVE),
-                "title-desc" => query.OrderByDescending(v => v.CVE),
+                "title-asc" => query.OrderBy(v => v.PluginName ?? v.CVE),
+                "title-desc" => query.OrderByDescending(v => v.PluginName ?? v.CVE),
                 "severity-asc" => query.OrderBy(v => v.Severity),
                 "severity-desc" => query.OrderByDescending(v => v.Severity),
                 "status-asc" => query.OrderBy(v => v.Status),
@@ -122,30 +133,13 @@ namespace KryvnoqAPI.Controllers
                 .Take(pageSize)
                 .ToListAsync();
 
-            var tutorials = await _db.Tutorials.AsNoTracking().OrderBy(t => t.Title).ToListAsync();
-            var groups = new Dictionary<string, List<Tutorial>>(StringComparer.OrdinalIgnoreCase);
-            foreach (var t in tutorials)
-            {
-                var tag = "Uncategorized";
-                if (!string.IsNullOrWhiteSpace(t.RelationalTags))
-                {
-                    var first = t.RelationalTags.Split(',').Select(s => s.Trim()).FirstOrDefault(s => !string.IsNullOrEmpty(s));
-                    if (!string.IsNullOrEmpty(first)) tag = first!;
-                }
-
-                if (!groups.ContainsKey(tag)) groups[tag] = new List<Tutorial>();
-                groups[tag].Add(t);
-            }
-
             return Ok(new
             {
                 Vulnerabilities = vulnerabilities,
                 Counts = new { Severe = severe, High = high, Medium = medium, Low = low, Info = info, Unknown = unknown, Total = severe + high + medium + low + info + unknown },
                 Page = page,
                 PageSize = pageSize,
-                FilteredCount = filteredCount,
-                Tutorials = tutorials,
-                TutorialGroups = groups
+                FilteredCount = filteredCount
             });
         }
 

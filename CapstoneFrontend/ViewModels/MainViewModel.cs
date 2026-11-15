@@ -10,7 +10,6 @@ public partial class MainViewModel : ViewModelBase
     public InfomationPageViewModel InformationVm { get; } = new();
     public ExercisesPageViewModel ExercisesVm { get; }
     public SettingsPageViewModel SettingsVm { get; }
-    public UserDetailsPageViewModel UserDetailsVm { get; } = new();
 
     public MainViewModel() : this(ApiClient.CreateDefault())
     {
@@ -24,7 +23,7 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsHome), nameof(IsInformation), nameof(IsExercises), nameof(IsSettings), nameof(IsUserDetails))]
+    [NotifyPropertyChangedFor(nameof(IsHome), nameof(IsInformation), nameof(IsExercises), nameof(IsSettings))]
     private string currentPage = "Home";
 
     [RelayCommand]
@@ -34,6 +33,4 @@ public partial class MainViewModel : ViewModelBase
     public bool IsInformation => CurrentPage == "Information";
     public bool IsExercises => CurrentPage == "Exercises";
     public bool IsSettings => CurrentPage == "Settings";
-    public bool IsUserDetails => CurrentPage == "UserDetails";
-
 }

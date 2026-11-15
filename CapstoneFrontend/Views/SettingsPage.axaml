@@ -5,8 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="CapstoneFrontend.Views.SettingsPage"
-             x:DataType="vm:SettingsPageViewModel"
-             FontSize="25">
+             x:DataType="vm:SettingsPageViewModel">
 
   <Design.DataContext>
     <vm:SettingsPageViewModel/>
@@ -18,10 +17,10 @@
       <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="80,35"/>
+      <Setter Property="Padding" Value="18,14"/>
     </Style>
     <Style Selector="TextBlock.section">
-      <Setter Property="FontSize" Value="30"/>
+      <Setter Property="FontSize" Value="18"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="TextBlock.muted">
@@ -30,7 +29,7 @@
     </Style>
     <Style Selector="ComboBox">
       <Setter Property="Width" Value="220"/>
-      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
     </Style>
     <Style Selector="ToggleSwitch">
       <Setter Property="HorizontalAlignment" Value="Center"/>
@@ -40,19 +39,28 @@
   </UserControl.Styles>
 
   <ScrollViewer>
-<StackPanel Margin="24,8,24,24" Spacing="16" MaxWidth="5000" HorizontalAlignment="Center">
+<StackPanel Margin="24,8,24,24" Spacing="16" MaxWidth="900" HorizontalAlignment="Center">
       <!-- Appearance -->
       <Border Classes="card">
         <StackPanel Spacing="15">
           <TextBlock Classes="section" Text="Appearance"/>
 
-          <Grid ColumnDefinitions="*,120">
+          <Grid ColumnDefinitions="*,220">
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="Theme"/>
               <TextBlock Classes="muted" Text="Light, dark, or follow your system"/>
             </StackPanel>
             <ComboBox Grid.Column="1" ItemsSource="{Binding Theme}"
                       SelectedItem="{Binding SelectedTheme}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,220">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="List density"/>
+              <TextBlock Classes="muted" Text="Choose compact or comfortable finding rows"/>
+            </StackPanel>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Density}"
+                      SelectedItem="{Binding SelectedDensity}"/>
           </Grid>
 
         </StackPanel>
@@ -63,7 +71,7 @@
         <StackPanel Spacing="14">
           <TextBlock Classes="section" Text="Ticket list"/>
 
-          <Grid ColumnDefinitions="*,120">
+          <Grid ColumnDefinitions="*,220">
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="Default sort"/>
               <TextBlock Classes="muted" Text="Applied when the Home page loads"/>
@@ -72,7 +80,7 @@
                       SelectedItem="{Binding DefaultSort}"/>
           </Grid>
 
-          <Grid ColumnDefinitions="*,120">
+          <Grid ColumnDefinitions="*,220">
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="Default priority filter"/>
               <TextBlock Classes="muted" Text="Which priorities to show first"/>
@@ -81,7 +89,7 @@
                       SelectedItem="{Binding DefaultPriorityFilter}"/>
           </Grid>
 
-          <Grid ColumnDefinitions="*,120">
+          <Grid ColumnDefinitions="*,220">
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="Default status filter"/>
               <TextBlock Classes="muted" Text="Which vulnerability states appear on Home"/>
@@ -120,7 +128,7 @@
         <StackPanel Spacing="14">
           <TextBlock Classes="section" Text="Exercises"/>
 
-          <Grid ColumnDefinitions="*,220" ColumnSpacing="40">
+          <Grid ColumnDefinitions="*,220" ColumnSpacing="16">
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="Difficulty"/>
               <TextBlock Classes="muted" Text="Default level for new exercises"/>
@@ -182,7 +190,8 @@
         </StackPanel>
       </Border>
 
-      <TextBlock Text="{Binding StatusMessage}" Classes="muted" TextWrapping="Wrap"/>
+      <TextBlock Text="{Binding StatusMessage}" Classes="muted" TextWrapping="Wrap"
+                 AutomationProperties.Name="Settings status"/>
 
     </StackPanel>
   </ScrollViewer>

@@ -18,7 +18,8 @@ public partial class Program
 
         // Register application services
         builder.Services.AddScoped<KryvnoqAPI.Services.INessusParser, KryvnoqAPI.Services.NessusParserService>();
-        builder.Services.AddHttpClient<KryvnoqAPI.Services.IOllamaTutorService, KryvnoqAPI.Services.OllamaTutorService>();
+        builder.Services.AddHttpClient<KryvnoqAPI.Services.IOllamaTutorService, KryvnoqAPI.Services.OllamaTutorService>(
+            client => client.Timeout = TimeSpan.FromMinutes(5));
 
         var app = builder.Build();
 
@@ -26,6 +27,7 @@ public partial class Program
         {
             var db = scope.ServiceProvider.GetRequiredService<KryvnoqAPI.Data.AppDbContext>();
             await db.Database.EnsureCreatedAsync();
+            await KryvnoqAPI.Data.DatabaseSchemaInitializer.EnsureCurrentAsync(db);
             await KryvnoqAPI.Services.TutorialCatalogSeeder.SeedAsync(db);
         }
 

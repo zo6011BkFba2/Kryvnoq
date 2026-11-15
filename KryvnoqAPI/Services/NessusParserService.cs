@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -32,20 +33,37 @@ namespace KryvnoqAPI.Services
             return ext == ".nessus" || ext == ".xml" || ext == ".csv";
         }
 
-        public Task<ScanImportResult> PreviewAsync(Stream fileStream, string fileName) => ParseAsync(fileStream, fileName, persist: false);
+        public Task<ScanImportResult> PreviewAsync(
+            Stream fileStream,
+            string fileName,
+            CancellationToken cancellationToken = default) =>
+            ParseAsync(fileStream, fileName, persist: false, cancellationToken);
 
-        public Task<ScanImportResult> ParseAndSaveAsync(Stream fileStream, string fileName) => ParseAsync(fileStream, fileName, persist: true);
+        public async Task<ScanImportResult> ParseAndSaveAsync(
+            Stream fileStream,
+            string fileName,
+            CancellationToken cancellationToken = default)
+        {
+            await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var result = await ParseAsync(fileStream, fileName, persist: true, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return result;
+        }
 
-        private async Task<ScanImportResult> ParseAsync(Stream fileStream, string fileName, bool persist)
+        private async Task<ScanImportResult> ParseAsync(
+            Stream fileStream,
+            string fileName,
+            bool persist,
+            CancellationToken cancellationToken)
         {
             if (!IsSupportedFile(fileName)) throw new ArgumentException("Unsupported file type", nameof(fileName));
 
             return Path.GetExtension(fileName).Equals(".csv", StringComparison.OrdinalIgnoreCase)
-                ? await ParseCsvAsync(fileStream, persist)
-                : await ParseXmlAsync(fileStream, persist);
+                ? await ParseCsvAsync(fileStream, persist, cancellationToken)
+                : await ParseXmlAsync(fileStream, persist, cancellationToken);
         }
 
-        private async Task<ScanImportResult> ParseCsvAsync(Stream fileStream, bool persist)
+        private async Task<ScanImportResult> ParseCsvAsync(Stream fileStream, bool persist, CancellationToken cancellationToken)
         {
             using var parser = new TextFieldParser(fileStream, Encoding.UTF8, true)
             {
@@ -73,9 +91,10 @@ namespace KryvnoqAPI.Services
             var skippedRows = 0;
             var importedRows = 0;
             var duplicateRows = 0;
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             while (!parser.EndOfData)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var fields = parser.ReadFields();
                 if (fields is null)
                 {
@@ -85,13 +104,15 @@ namespace KryvnoqAPI.Services
 
                 var host = GetField(fields, headerMap, "host", "hostname", "ipaddress");
                 var cve = GetField(fields, headerMap, "cve", "cves");
-                var mitigation = GetField(fields, headerMap, "solution", "remediation", "mitigation")
-                    ?? GetField(fields, headerMap, "pluginoutput")
-                    ?? GetField(fields, headerMap, "synopsis")
-                    ?? GetField(fields, headerMap, "description");
+                var pluginId = GetField(fields, headerMap, "pluginid");
+                var pluginName = GetField(fields, headerMap, "pluginname", "name");
+                var description = GetField(fields, headerMap, "description") ?? GetField(fields, headerMap, "synopsis");
+                var evidence = GetField(fields, headerMap, "pluginoutput");
+                var remediationValue = GetField(fields, headerMap, "solution", "remediation");
+                var remediation = IsUnavailableValue(remediationValue) ? null : remediationValue;
 
                 if (string.IsNullOrWhiteSpace(host) ||
-                    (string.IsNullOrWhiteSpace(cve) && string.IsNullOrWhiteSpace(mitigation)))
+                    (string.IsNullOrWhiteSpace(pluginId) && string.IsNullOrWhiteSpace(cve)))
                 {
                     skippedRows++;
                     continue;
@@ -102,14 +123,19 @@ namespace KryvnoqAPI.Services
                 {
                     Host = host,
                     CVE = string.IsNullOrWhiteSpace(cve) ? null : cve,
+                    PluginId = pluginId,
+                    PluginName = pluginName,
                     Severity = NormalizeSeverity(GetField(fields, headerMap, "risk", "severity", "riskfactor")),
                     Status = "Active",
-                    Mitigation = string.IsNullOrWhiteSpace(mitigation) ? null : mitigation
+                    Description = description,
+                    Evidence = evidence,
+                    Remediation = remediation,
+                    DeduplicationKey = Vulnerability.CreateDeduplicationKey(host, pluginId, cve)
                 });
 
                 if (batch.Count >= 200)
                 {
-                    var batchResult = await SaveBatchAsync(batch, persist, seen);
+                    var batchResult = await SaveBatchAsync(batch, persist, seen, cancellationToken);
                     importedRows += batchResult.ImportedRows;
                     duplicateRows += batchResult.DuplicateRows;
                     batch.Clear();
@@ -118,7 +144,7 @@ namespace KryvnoqAPI.Services
 
             if (batch.Count > 0)
             {
-                var batchResult = await SaveBatchAsync(batch, persist, seen);
+                var batchResult = await SaveBatchAsync(batch, persist, seen, cancellationToken);
                 importedRows += batchResult.ImportedRows;
                 duplicateRows += batchResult.DuplicateRows;
             }
@@ -126,12 +152,12 @@ namespace KryvnoqAPI.Services
             return new ScanImportResult(parsedRows, importedRows, duplicateRows, skippedRows);
         }
 
-        private async Task<ScanImportResult> ParseXmlAsync(Stream fileStream, bool persist)
+        private async Task<ScanImportResult> ParseXmlAsync(Stream fileStream, bool persist, CancellationToken cancellationToken)
         {
 
             var vulnerabilities = new List<Vulnerability>();
             const int batchSize = 200;
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             var parsedRows = 0;
             var skippedRows = 0;
             var importedRows = 0;
@@ -150,6 +176,7 @@ namespace KryvnoqAPI.Services
 
                 while (reader.ReadToFollowing("ReportHost"))
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     using var sub = reader.ReadSubtree();
                     if (!sub.Read())
                     {
@@ -165,9 +192,8 @@ namespace KryvnoqAPI.Services
                     }
                     catch (System.Xml.XmlException xex)
                     {
-                        _logger.LogWarning(xex, "Failed to load ReportHost subtree, skipping.");
-                        skippedRows++;
-                        continue;
+                        _logger.LogError(xex, "Failed to load ReportHost subtree; aborting import.");
+                        throw;
                     }
 
                     var hostName = hostElem.Attribute("name")?.Value ?? string.Empty;
@@ -182,6 +208,7 @@ namespace KryvnoqAPI.Services
                     var reportItems = hostElem.Elements().Where(e => string.Equals(e.Name.LocalName, "ReportItem", StringComparison.OrdinalIgnoreCase));
                     foreach (var item in reportItems)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         try
                         {
                             string? cve = null;
@@ -196,13 +223,6 @@ namespace KryvnoqAPI.Services
 
                             var pluginId = (string?)item.Attribute("pluginID") ?? (string?)item.Attribute("pluginId");
                             var pluginName = (string?)item.Attribute("pluginName") ?? (string?)item.Attribute("pluginname");
-                            var title = string.IsNullOrWhiteSpace(pluginName)
-                                ? $"Nessus plugin {pluginId ?? "unknown"}"
-                                : pluginName.Trim();
-                            var identity = string.IsNullOrWhiteSpace(cve)
-                                ? $"{title} (plugin {pluginId ?? "unknown"})"
-                                : cve;
-
                             string severity = "Unknown";
                             var sevAttr = item.Attribute("severity")?.Value;
                             if (!string.IsNullOrEmpty(sevAttr) && int.TryParse(sevAttr, out var sevInt))
@@ -226,41 +246,37 @@ namespace KryvnoqAPI.Services
 
                             var status = "Active";
 
-                            string? mitigation = null;
+                            string? remediation = null;
                             var solutionElem = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "solution", StringComparison.OrdinalIgnoreCase));
                             if (solutionElem != null && !IsUnavailableValue(solutionElem.Value))
-                                mitigation = solutionElem.Value.Trim();
-                            if (string.IsNullOrWhiteSpace(mitigation))
-                            {
-                                var syn = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "synopsis", StringComparison.OrdinalIgnoreCase));
-                                if (syn != null && !IsUnavailableValue(syn.Value))
-                                    mitigation = syn.Value.Trim();
-                            }
+                                remediation = solutionElem.Value.Trim();
 
-                            if (string.IsNullOrWhiteSpace(mitigation))
-                            {
-                                var pluginOutput = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "plugin_output", StringComparison.OrdinalIgnoreCase));
-                                if (pluginOutput != null && !IsUnavailableValue(pluginOutput.Value))
-                                    mitigation = pluginOutput.Value.Trim();
-                            }
-
-                            if (string.IsNullOrWhiteSpace(mitigation))
-                            {
-                                var description = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "description", StringComparison.OrdinalIgnoreCase));
-                                if (description != null && !IsUnavailableValue(description.Value))
-                                    mitigation = description.Value.Trim();
-                            }
+                            var descriptionElem = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "description", StringComparison.OrdinalIgnoreCase))
+                                ?? item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "synopsis", StringComparison.OrdinalIgnoreCase));
+                            var description = descriptionElem is not null && !IsUnavailableValue(descriptionElem.Value)
+                                ? descriptionElem.Value.Trim()
+                                : null;
+                            var outputElem = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "plugin_output", StringComparison.OrdinalIgnoreCase));
+                            var evidence = outputElem is not null && !IsUnavailableValue(outputElem.Value)
+                                ? outputElem.Value.Trim()
+                                : null;
 
                             var vuln = new Vulnerability
                             {
-                                CVE = identity,
+                                CVE = cve,
+                                PluginId = pluginId?.Trim(),
+                                PluginName = pluginName?.Trim(),
                                 Host = string.IsNullOrWhiteSpace(host) ? null : host,
                                 Severity = severity,
                                 Status = status,
-                                Mitigation = mitigation
+                                Description = description,
+                                Evidence = evidence,
+                                Remediation = remediation,
+                                DeduplicationKey = Vulnerability.CreateDeduplicationKey(host, pluginId, cve)
                             };
 
-                            if (string.IsNullOrWhiteSpace(vuln.Host))
+                            if (string.IsNullOrWhiteSpace(vuln.Host) ||
+                                (string.IsNullOrWhiteSpace(vuln.PluginId) && string.IsNullOrWhiteSpace(vuln.CVE)))
                             {
                                 skippedRows++;
                                 continue;
@@ -271,7 +287,7 @@ namespace KryvnoqAPI.Services
 
                             if (vulnerabilities.Count >= batchSize)
                             {
-                                var batchResult = await SaveBatchAsync(vulnerabilities, persist, seen);
+                                var batchResult = await SaveBatchAsync(vulnerabilities, persist, seen, cancellationToken);
                                 importedRows += batchResult.ImportedRows;
                                 duplicateRows += batchResult.DuplicateRows;
                                 vulnerabilities.Clear();
@@ -279,20 +295,24 @@ namespace KryvnoqAPI.Services
                         }
                         catch (Exception ex)
                         {
-                            _logger.LogWarning(ex, "Skipping a ReportItem due to parse error");
-                            skippedRows++;
+                            _logger.LogError(ex, "Failed to parse a ReportItem; aborting import.");
+                            throw;
                         }
                     }
                 }
 
                 if (vulnerabilities.Count > 0)
                 {
-                    var batchResult = await SaveBatchAsync(vulnerabilities, persist, seen);
+                    var batchResult = await SaveBatchAsync(vulnerabilities, persist, seen, cancellationToken);
                     importedRows += batchResult.ImportedRows;
                     duplicateRows += batchResult.DuplicateRows;
                 }
 
                 return new ScanImportResult(parsedRows, importedRows, duplicateRows, skippedRows);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -304,33 +324,41 @@ namespace KryvnoqAPI.Services
         private async Task<(int ImportedRows, int DuplicateRows)> SaveBatchAsync(
             IReadOnlyCollection<Vulnerability> vulnerabilities,
             bool persist,
-            HashSet<string> seen)
+            HashSet<string> seen,
+            CancellationToken cancellationToken)
         {
-            var hosts = vulnerabilities.Select(v => v.Host ?? string.Empty).Distinct().ToList();
+            var hosts = vulnerabilities
+                .Select(v => (v.Host ?? string.Empty).Trim().ToUpperInvariant())
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
             var existing = await _db.Vulnerabilities.AsNoTracking()
-                .Where(v => hosts.Contains(v.Host ?? string.Empty))
-                .ToListAsync();
+                .Where(v => hosts.Contains((v.Host ?? string.Empty).Trim().ToUpper()))
+                .ToListAsync(cancellationToken);
             var existingKeys = new HashSet<string>(
-                existing.Select(v => $"{v.Host}||{v.CVE}||{v.Mitigation}"),
-                StringComparer.OrdinalIgnoreCase);
+                existing.Select(v => Vulnerability.CreateDeduplicationKey(v.Host, v.PluginId, v.CVE)),
+                StringComparer.Ordinal);
             var toAdd = new List<Vulnerability>();
             var duplicateRows = 0;
             foreach (var vulnerability in vulnerabilities)
             {
-                var key = $"{vulnerability.Host}||{vulnerability.CVE}||{vulnerability.Mitigation}";
+                var key = Vulnerability.CreateDeduplicationKey(
+                    vulnerability.Host,
+                    vulnerability.PluginId,
+                    vulnerability.CVE);
                 if (existingKeys.Contains(key) || !seen.Add(key))
                 {
                     duplicateRows++;
                     continue;
                 }
 
+                vulnerability.DeduplicationKey = key;
                 toAdd.Add(vulnerability);
             }
 
             if (persist && toAdd.Count > 0)
             {
-                await _db.Vulnerabilities.AddRangeAsync(toAdd);
-                await _db.SaveChangesAsync();
+                await _db.Vulnerabilities.AddRangeAsync(toAdd, cancellationToken);
+                await _db.SaveChangesAsync(cancellationToken);
             }
 
             return (toAdd.Count, duplicateRows);

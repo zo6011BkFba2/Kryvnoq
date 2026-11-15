@@ -27,9 +27,18 @@ namespace CapstoneFrontend.ViewModels
             ["AppTextBrush"] = ("#1B1B1B", "#F3F3F3"),
             ["AppMutedTextBrush"] = ("#707070", "#B3B3B3"),
             ["AppErrorBrush"] = ("#B42318", "#FF8A80"),
+            ["AppSeverityCriticalBrush"] = ("#A61B1B", "#FF8A80"),
+            ["AppSeverityHighBrush"] = ("#9A3412", "#FFAB91"),
+            ["AppSeverityMediumBrush"] = ("#785400", "#FFD166"),
+            ["AppSeverityLowBrush"] = ("#166534", "#81C784"),
+            ["AppFocusBrush"] = ("#005FCC", "#78A9FF"),
+            ["AppSelectionBrush"] = ("#E6F0FF", "#283B56"),
             ["AppWarningBrush"] = ("#FFF4CE", "#3C341A"),
             ["AppWarningBorderBrush"] = ("#D6A800", "#8C751E"),
-            ["AppChatBubbleBrush"] = ("#F7F7F7", "#303030"),
+            ["AppChatBubbleBrush"] = ("#F1F4F8", "#303A48"),
+            ["AppChatBubbleTextBrush"] = ("#26364A", "#E7EDF5"),
+            ["AppChatUserBubbleBrush"] = ("#244B7A", "#315F96"),
+            ["AppChatUserTextBrush"] = ("#FFFFFF", "#FFFFFF"),
             ["AppAvatarBrush"] = ("#D9D9D9", "#454545")
         };
 
@@ -37,7 +46,7 @@ namespace CapstoneFrontend.ViewModels
         public List<string> Theme { get; } = new() { "System", "Light", "Dark" };
         public List<string> Filter { get; } = new() { "Newest first", "Title A to Z", "Title Z to A", "Host A to Z", "Host Z to A" };
         public List<string> Priority { get; } = new() { "All", "Severe", "High", "Medium", "Low", "Info", "Unknown" };
-        public List<string> Status { get; } = new() { "Active", "Resolved", "All" };
+        public List<string> Status { get; } = new() { "Active", "Remediated", "False Positive", "Accepted Risk", "Resolved", "All" };
         public List<string> Density { get; } = new() { "Comfortable", "Compact" };
         public List<string> Difficulty { get; } = new() { "Beginner", "Intermediate", "Advanced" };
 

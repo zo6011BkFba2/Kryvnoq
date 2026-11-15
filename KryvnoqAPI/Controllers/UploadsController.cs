@@ -28,13 +28,15 @@ namespace KryvnoqAPI.Controllers
         /// </summary>
         [HttpPost("scan")]
         [RequestSizeLimit(50 * 1024 * 1024)] // 50 MB limit
-        public Task<IActionResult> UploadScan([FromForm] IFormFile? file) => ProcessUploadAsync(file, preview: false);
+        public Task<IActionResult> UploadScan([FromForm] IFormFile? file, CancellationToken cancellationToken) =>
+            ProcessUploadAsync(file, preview: false, cancellationToken);
 
         [HttpPost("preview")]
         [RequestSizeLimit(50 * 1024 * 1024)]
-        public Task<IActionResult> PreviewScan([FromForm] IFormFile? file) => ProcessUploadAsync(file, preview: true);
+        public Task<IActionResult> PreviewScan([FromForm] IFormFile? file, CancellationToken cancellationToken) =>
+            ProcessUploadAsync(file, preview: true, cancellationToken);
 
-        private async Task<IActionResult> ProcessUploadAsync(IFormFile? file, bool preview)
+        private async Task<IActionResult> ProcessUploadAsync(IFormFile? file, bool preview, CancellationToken cancellationToken)
         {
             if (file == null)
             {
@@ -57,14 +59,18 @@ namespace KryvnoqAPI.Controllers
 
                 await using (var fs = System.IO.File.Create(tempPath))
                 {
-                    await file.CopyToAsync(fs);
+                    await file.CopyToAsync(fs, cancellationToken);
                 }
 
                 await using var readStream = System.IO.File.OpenRead(tempPath);
                 var result = preview
-                    ? await _parser.PreviewAsync(readStream, file.FileName)
-                    : await _parser.ParseAndSaveAsync(readStream, file.FileName);
+                    ? await _parser.PreviewAsync(readStream, file.FileName, cancellationToken)
+                    : await _parser.ParseAndSaveAsync(readStream, file.FileName, cancellationToken);
                 return Ok(result);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex) when (ex is InvalidDataException or System.Xml.XmlException or
                                        Microsoft.VisualBasic.FileIO.MalformedLineException or ArgumentException)

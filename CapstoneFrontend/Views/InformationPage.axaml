@@ -75,7 +75,10 @@
           <TextBox Text="{Binding Notes, Mode=TwoWay}"
                    PlaceholderText="Write your own notes here..."
                    AcceptsReturn="True" TextWrapping="Wrap"
-                   MinHeight="180" FontSize="15"/>
+                   MinHeight="180" FontSize="15"
+                   AutomationProperties.Name="Personal security notes"/>
+          <TextBlock Text="{Binding NotesSaveStatus}" Classes="muted" FontSize="12"
+                     AutomationProperties.Name="Notes autosave status"/>
         </StackPanel>
       </Border>
 

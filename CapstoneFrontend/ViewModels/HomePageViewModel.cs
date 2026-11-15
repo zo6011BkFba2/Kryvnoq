@@ -27,7 +27,10 @@ public partial class HomePageViewModel : ViewModelBase
     private const int MaxImportHistoryEntries = 3;
     private CancellationTokenSource? _searchDebounce;
     private CancellationTokenSource? _tutorialSearchDebounce;
+    private CancellationTokenSource? _dashboardRefreshCancellation;
+    private CancellationTokenSource? _tutorialLoadCancellation;
     private CancellationTokenSource? _chatCancellationSource;
+    private int _independentBusyOperationCount;
     private List<ApiClient.TutorialDto> _allTutorials = [];
     private bool _tutorialsAscending = true;
     private string? _selectedScanPath;
@@ -36,6 +39,7 @@ public partial class HomePageViewModel : ViewModelBase
     public ObservableCollection<ApiClient.TutorialDto> Tutorials { get; } = [];
     public ObservableCollection<ChatMessage> ChatMessages { get; } = [];
     public ObservableCollection<ScanImportHistoryEntry> ImportHistory { get; } = [];
+    public List<string> Dispositions { get; } = ["Active", "Remediated", "False Positive", "Accepted Risk", "Resolved"];
 
     [ObservableProperty]
     private string _searchText = "";
@@ -95,6 +99,12 @@ public partial class HomePageViewModel : ViewModelBase
     private Ticket? _selectedTicket;
 
     [ObservableProperty]
+    private string _selectedDisposition = "Active";
+
+    [ObservableProperty]
+    private string _triageNote = "";
+
+    [ObservableProperty]
     private int _page = 1;
 
     [ObservableProperty]
@@ -108,6 +118,23 @@ public partial class HomePageViewModel : ViewModelBase
     public bool CanSendChat => !IsChatBusy && !string.IsNullOrWhiteSpace(ChatInput);
     public bool NoSelectedTicket => !HasSelectedTicket;
     public bool HasSelectedTutorial => SelectedTutorial is not null;
+    public bool HasTutorialMatchNotice => !string.IsNullOrWhiteSpace(TutorialMatchNotice);
+    public bool IsVulnerabilityContextAttached =>
+        _settings.ChatUsesSelectedVulnerability &&
+        SelectedTicket is { } ticket &&
+        int.TryParse(ticket.Id, out _);
+    public string TutorContextStatusText => IsVulnerabilityContextAttached
+        ? "Finding context attached"
+        : "No finding context";
+    public string SelectedDescription => string.IsNullOrWhiteSpace(SelectedTicket?.Description)
+        ? "No description supplied."
+        : SelectedTicket.Description;
+    public string SelectedEvidence => string.IsNullOrWhiteSpace(SelectedTicket?.Evidence)
+        ? "No scan evidence supplied."
+        : SelectedTicket.Evidence;
+    public string SelectedRemediation => string.IsNullOrWhiteSpace(SelectedTicket?.Remediation)
+        ? "No vendor remediation supplied"
+        : SelectedTicket.Remediation;
     public string IdSortLabel => GetSortLabel("ID", "id");
     public string VulnerabilitySortLabel => GetSortLabel("Vulnerability", "title");
     public string SeveritySortLabel => GetSortLabel("Severity", "severity");
@@ -125,6 +152,9 @@ public partial class HomePageViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _tutorialErrorMessage = "";
+
+    [ObservableProperty]
+    private string _tutorialMatchNotice = "";
 
     [ObservableProperty]
     private string _chatInput = "";
@@ -162,11 +192,36 @@ public partial class HomePageViewModel : ViewModelBase
     partial void OnSelectedTicketChanged(Ticket? value)
     {
         HasSelectedTicket = value is not null;
+        SelectedDisposition = value?.Status switch
+        {
+            null or "Open" => "Active",
+            "Active" => "Active",
+            "Remediated" => "Remediated",
+            "False Positive" => "False Positive",
+            "Accepted Risk" => "Accepted Risk",
+            "Resolved" => "Resolved",
+            _ => "Active"
+        };
+        TriageNote = value?.TriageNote ?? "";
+        OnPropertyChanged(nameof(SelectedDescription));
+        OnPropertyChanged(nameof(SelectedEvidence));
+        OnPropertyChanged(nameof(SelectedRemediation));
+        OnPropertyChanged(nameof(IsVulnerabilityContextAttached));
+        OnPropertyChanged(nameof(TutorContextStatusText));
+        _tutorialSearchDebounce?.Cancel();
         _ = LoadTutorialsAsync();
     }
     partial void OnSelectedTutorialChanged(ApiClient.TutorialDto? value) => OnPropertyChanged(nameof(HasSelectedTutorial));
-    partial void OnTutorialSearchTextChanged(string value) => _ = TutorialSearchDebouncedAsync();
-    partial void OnTutorialTagFilterChanged(string value) => _ = TutorialSearchDebouncedAsync();
+    partial void OnTutorialSearchTextChanged(string value)
+    {
+        _tutorialLoadCancellation?.Cancel();
+        _ = TutorialSearchDebouncedAsync();
+    }
+    partial void OnTutorialTagFilterChanged(string value)
+    {
+        _tutorialLoadCancellation?.Cancel();
+        _ = TutorialSearchDebouncedAsync();
+    }
     partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(CanInteract));
     partial void OnIsChatBusyChanged(bool value) => OnPropertyChanged(nameof(CanSendChat));
     partial void OnChatInputChanged(string value) => OnPropertyChanged(nameof(CanSendChat));
@@ -181,26 +236,46 @@ public partial class HomePageViewModel : ViewModelBase
     [RelayCommand]
     private async Task RefreshAsync()
     {
-        if (IsBusy)
-            return;
+        var request = new CancellationTokenSource();
+        var previousRequest = Interlocked.Exchange(ref _dashboardRefreshCancellation, request);
+        previousRequest?.Cancel();
 
         IsBusy = true;
         ErrorMessage = "";
         StatusMessage = "Loading dashboard...";
         try
         {
-            await LoadDashboardAsync();
-            StatusMessage = $"Loaded {TotalCount} vulnerabilities.";
+            await LoadDashboardAsync(request.Token);
+            request.Token.ThrowIfCancellationRequested();
+            if (ReferenceEquals(Volatile.Read(ref _dashboardRefreshCancellation), request))
+                StatusMessage = $"Loaded {TotalCount} vulnerabilities.";
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex) when (ReferenceEquals(Volatile.Read(ref _dashboardRefreshCancellation), request))
         {
             ErrorMessage = $"Could not load dashboard data: {ex.Message}";
             StatusMessage = "";
         }
         finally
         {
-            IsBusy = false;
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _dashboardRefreshCancellation, null, request), request))
+                IsBusy = _independentBusyOperationCount > 0;
+            request.Dispose();
         }
+    }
+
+    private void BeginIndependentBusyOperation()
+    {
+        _independentBusyOperationCount++;
+        IsBusy = true;
+    }
+
+    private void EndIndependentBusyOperation()
+    {
+        _independentBusyOperationCount--;
+        IsBusy = _independentBusyOperationCount > 0 || Volatile.Read(ref _dashboardRefreshCancellation) is not null;
     }
 
     private void LoadImportHistory()
@@ -246,7 +321,7 @@ public partial class HomePageViewModel : ViewModelBase
 
         _selectedScanPath = filePath;
         HasImportPreview = false;
-        IsBusy = true;
+        BeginIndependentBusyOperation();
         ErrorMessage = "";
         StatusMessage = "Analyzing scan...";
         try
@@ -265,7 +340,7 @@ public partial class HomePageViewModel : ViewModelBase
         }
         finally
         {
-            IsBusy = false;
+            EndIndependentBusyOperation();
         }
     }
 
@@ -275,7 +350,7 @@ public partial class HomePageViewModel : ViewModelBase
         if (IsBusy || !HasImportPreview || string.IsNullOrWhiteSpace(_selectedScanPath))
             return;
 
-        IsBusy = true;
+        BeginIndependentBusyOperation();
         ErrorMessage = "";
         StatusMessage = "Importing scan...";
         try
@@ -297,7 +372,7 @@ public partial class HomePageViewModel : ViewModelBase
             HasImportPreview = false;
             ImportPreviewMessage = "";
             Page = 1;
-            await LoadDashboardAsync();
+            await RefreshAsync();
             StatusMessage = $"Imported {result.ImportedRows} vulnerabilities; " +
                             $"{result.DuplicateRows} duplicates skipped.";
         }
@@ -308,7 +383,7 @@ public partial class HomePageViewModel : ViewModelBase
         }
         finally
         {
-            IsBusy = false;
+            EndIndependentBusyOperation();
         }
     }
 
@@ -350,7 +425,7 @@ public partial class HomePageViewModel : ViewModelBase
         {
             Role = message.Role,
             Content = message.Content
-        }).ToList();
+        }).TakeLast(20).ToList();
         ChatMessages.Add(new ChatMessage("user", prompt));
         IsChatEmpty = false;
         ChatMessages.Add(new ChatMessage("assistant", ""));
@@ -502,18 +577,18 @@ public partial class HomePageViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task SetSelectedStatusAsync(string status)
+    private async Task SaveTriageAsync()
     {
         if (SelectedTicket is null || !int.TryParse(SelectedTicket.Id, out var id))
             return;
 
-        IsBusy = true;
+        BeginIndependentBusyOperation();
         ErrorMessage = "";
         try
         {
-            await _apiClient.UpdateVulnerabilityStatusAsync(id, status);
-            await LoadDashboardAsync();
-            StatusMessage = $"Vulnerability marked {status.ToLowerInvariant()}.";
+            await _apiClient.UpdateVulnerabilityStatusAsync(id, SelectedDisposition, TriageNote);
+            await RefreshAsync();
+            StatusMessage = "Triage disposition and note saved.";
         }
         catch (Exception ex)
         {
@@ -521,7 +596,7 @@ public partial class HomePageViewModel : ViewModelBase
         }
         finally
         {
-            IsBusy = false;
+            EndIndependentBusyOperation();
         }
     }
 
@@ -561,7 +636,7 @@ public partial class HomePageViewModel : ViewModelBase
         }
     }
 
-    private async Task LoadDashboardAsync()
+    private async Task LoadDashboardAsync(CancellationToken cancellationToken)
     {
         var summary = await _apiClient.GetDashboardSummaryAsync(
             Page,
@@ -569,7 +644,9 @@ public partial class HomePageViewModel : ViewModelBase
             SearchText,
             _priorityFilter,
             _statusFilter,
-            _sortMode);
+            _sortMode,
+            cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         TotalCount = summary.Counts.Total;
         SevereCount = summary.Counts.Severe;
         HighCount = summary.Counts.High;
@@ -580,11 +657,17 @@ public partial class HomePageViewModel : ViewModelBase
 
         _allTickets = summary.Vulnerabilities.Select(v => new Ticket(
             v.Id.ToString(),
-            v.Cve ?? v.Mitigation ?? "Unidentified vulnerability",
+            v.PluginName ?? v.Cve ?? (string.IsNullOrWhiteSpace(v.PluginId) ? "Unidentified finding" : $"Plugin {v.PluginId}"),
+            v.PluginId,
+            v.PluginName,
+            v.Cve,
             v.Severity ?? "Unknown",
-            v.Status ?? "Open",
+            v.Status ?? "Active",
             v.Host ?? "Unknown host",
-            v.Mitigation,
+            v.Description,
+            v.Evidence,
+            v.Remediation,
+            v.TriageNote,
             GetTicketRowPadding())).ToList();
 
         Tickets.Clear();
@@ -592,11 +675,12 @@ public partial class HomePageViewModel : ViewModelBase
             Tickets.Add(ticket);
         IsEmpty = Tickets.Count == 0;
 
-        if (SelectedTicket is not null)
-            SelectedTicket = Tickets.FirstOrDefault(ticket => ticket.Id == SelectedTicket.Id);
+        var selectedTicketId = SelectedTicket?.Id;
+        if (selectedTicketId is not null)
+            SelectedTicket = Tickets.FirstOrDefault(ticket => ticket.Id == selectedTicketId);
 
-        if (SelectedTicket is null)
-            await LoadTutorialsAsync();
+        if (selectedTicketId is null)
+            await LoadTutorialsAsync(cancellationToken);
     }
 
     private async Task TutorialSearchDebouncedAsync()
@@ -614,31 +698,47 @@ public partial class HomePageViewModel : ViewModelBase
         }
     }
 
-    private async Task LoadTutorialsAsync()
+    private async Task LoadTutorialsAsync(CancellationToken cancellationToken = default)
     {
+        var request = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var previousRequest = Interlocked.Exchange(ref _tutorialLoadCancellation, request);
+        previousRequest?.Cancel();
         IsTutorialLoading = true;
         try
         {
-            var selectedCve = SelectedTicket?.Title.StartsWith("CVE-", StringComparison.OrdinalIgnoreCase) == true
-                ? SelectedTicket.Title
-                : "";
-            _allTutorials = await _apiClient.GetTutorialsAsync(
+            var selectedCve = SelectedTicket?.Cve ?? "";
+            var result = await _apiClient.GetTutorialsAsync(
                 TutorialSearchText,
                 TutorialTagFilter,
                 selectedCve,
-                SelectedTicket?.Priority ?? "");
+                SelectedTicket?.Priority ?? "",
+                request.Token);
+            request.Token.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(Volatile.Read(ref _tutorialLoadCancellation), request))
+                return;
+
+            _allTutorials = result.Tutorials;
+            TutorialMatchNotice = result.MatchNotice ?? "";
+            OnPropertyChanged(nameof(HasTutorialMatchNotice));
             TutorialErrorMessage = "";
             UpdateTutorialsCollection();
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex) when (ReferenceEquals(Volatile.Read(ref _tutorialLoadCancellation), request))
         {
             TutorialErrorMessage = $"Could not load tutorials: {ex.Message}";
             _allTutorials = [];
+            TutorialMatchNotice = "";
+            OnPropertyChanged(nameof(HasTutorialMatchNotice));
             UpdateTutorialsCollection();
         }
         finally
         {
-            IsTutorialLoading = false;
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _tutorialLoadCancellation, null, request), request))
+                IsTutorialLoading = false;
+            request.Dispose();
         }
     }
 
@@ -736,6 +836,10 @@ public partial class HomePageViewModel : ViewModelBase
                 break;
             case nameof(SettingsPageViewModel.ChatAssistantEnabled):
                 IsChatVisible = _settings.ChatAssistantEnabled;
+                break;
+            case nameof(SettingsPageViewModel.ChatUsesSelectedVulnerability):
+                OnPropertyChanged(nameof(IsVulnerabilityContextAttached));
+                OnPropertyChanged(nameof(TutorContextStatusText));
                 break;
         }
     }

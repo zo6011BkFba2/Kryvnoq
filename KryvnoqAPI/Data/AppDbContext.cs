@@ -20,9 +20,17 @@ namespace KryvnoqAPI.Data
             {
                 entity.HasKey(e => e.ID);
                 entity.Property(e => e.CVE).HasMaxLength(100);
+                entity.Property(e => e.PluginId).HasMaxLength(100);
+                entity.Property(e => e.PluginName).HasMaxLength(500);
                 entity.Property(e => e.Host).HasMaxLength(200);
                 entity.Property(e => e.Severity).HasMaxLength(50);
                 entity.Property(e => e.Status).HasMaxLength(50);
+                entity.Property(e => e.Description);
+                entity.Property(e => e.Evidence);
+                entity.Property(e => e.Remediation);
+                entity.Property(e => e.TriageNote).HasMaxLength(4000);
+                entity.Property(e => e.DeduplicationKey).HasMaxLength(64).IsRequired();
+                entity.HasIndex(e => e.DeduplicationKey).IsUnique();
             });
 
             modelBuilder.Entity<Tutorial>(entity =>

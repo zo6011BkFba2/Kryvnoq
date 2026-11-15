@@ -47,27 +47,31 @@
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
-    <Style Selector="Button.tableRow">
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="BorderThickness" Value="0"/>
+    <Style Selector="ListBox.selectionList ListBoxItem">
       <Setter Property="Padding" Value="0"/>
-      <Setter Property="MinHeight" Value="0"/>
-      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Background" Value="Transparent"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     </Style>
-    <Style Selector="Button.tableRow:pointerover">
+    <Style Selector="ListBox.selectionList ListBoxItem:selected">
+      <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="ListBox.selectionList ListBoxItem:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="ListBox.selectionList ListBoxItem:pointerover Border.selectionRow">
       <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
     </Style>
-    <Style Selector="Button.tutorialRow">
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="0"/>
-      <Setter Property="MinHeight" Value="0"/>
-      <Setter Property="HorizontalAlignment" Value="Stretch"/>
-      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Style Selector="ListBox.selectionList ListBoxItem:selected Border.selectionRow">
+      <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
     </Style>
-    <Style Selector="Button.tutorialRow:pointerover">
-      <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
+    <Style Selector="ListBox.selectionList ListBoxItem:focus-visible Border.selectionRow">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+      <Setter Property="BorderThickness" Value="2"/>
     </Style>
 
       <!-- Chat Panel -->
@@ -89,7 +93,7 @@
 
       <!-- Text Bubbles -->
       <Style Selector="Border.bubble">
-          <Setter Property="Background" Value="#D5DAE3"/>
+          <Setter Property="Background" Value="{DynamicResource AppChatBubbleBrush}"/>
           <Setter Property="CornerRadius" Value="14"/>
           <Setter Property="Padding" Value="12,8"/>
           <Setter Property="Margin" Value="0,4"/>
@@ -97,14 +101,14 @@
           <Setter Property="HorizontalAlignment" Value="Left"/>
        </Style>
        <Style Selector="Border.bubble TextBlock">
-          <Setter Property="Foreground" Value="#1E3A6E"/>
+          <Setter Property="Foreground" Value="{DynamicResource AppChatBubbleTextBrush}"/>
        </Style>
        <Style Selector="Border.bubble[Tag=user]">
-          <Setter Property="Background" Value="#1E3A6E"/>
+          <Setter Property="Background" Value="{DynamicResource AppChatUserBubbleBrush}"/>
           <Setter Property="HorizontalAlignment" Value="Right"/>
        </Style>
        <Style Selector="Border.bubble[Tag=user] TextBlock">
-          <Setter Property="Foreground" Value="White"/>
+          <Setter Property="Foreground" Value="{DynamicResource AppChatUserTextBrush}"/>
        </Style>
 
   </UserControl.Styles>
@@ -123,26 +127,26 @@
           </Border>
           <Border Grid.Column="1" Classes="card">
             <StackPanel Spacing="6">
-              <TextBlock Text="Critical" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#B42318"/>
-              <TextBlock Text="{Binding SevereCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#B42318"/>
+              <TextBlock Text="Critical" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityCriticalBrush}"/>
+              <TextBlock Text="{Binding SevereCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityCriticalBrush}"/>
             </StackPanel>
           </Border>
           <Border Grid.Column="2" Classes="card">
           <StackPanel Spacing="6">
-            <TextBlock Text="High" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#C2410C"/>
-            <TextBlock Text="{Binding HighCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#C2410C"/>
+            <TextBlock Text="High" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityHighBrush}"/>
+            <TextBlock Text="{Binding HighCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityHighBrush}"/>
           </StackPanel>
           </Border>
           <Border Grid.Column="3" Classes="card">
           <StackPanel Spacing="6">
-            <TextBlock Text="Medium" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#CA8A04"/>
-            <TextBlock Text="{Binding MediumCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#CA8A04"/>
+            <TextBlock Text="Medium" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityMediumBrush}"/>
+            <TextBlock Text="{Binding MediumCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityMediumBrush}"/>
           </StackPanel>
           </Border>
           <Border Grid.Column="4" Classes="card">
             <StackPanel Spacing="6">
-              <TextBlock Text="Low" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#166534"/>
-              <TextBlock Text="{Binding LowCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#166534"/>
+              <TextBlock Text="Low" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityLowBrush}"/>
+              <TextBlock Text="{Binding LowCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityLowBrush}"/>
             </StackPanel>
           </Border>
         </Grid>
@@ -161,7 +165,8 @@
         <Button Grid.Column="1" Classes="small" Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanInteract}"/>
         <Button Grid.Column="2" Classes="small" Content="Import and Preview scan..." Click="OnUploadScanClick" IsEnabled="{Binding CanInteract}"/>
       </Grid>
-      <TextBlock Text="{Binding ImportPreviewMessage}" TextWrapping="Wrap" IsVisible="{Binding HasImportPreview}"/>
+      <TextBlock Text="{Binding ImportPreviewMessage}" TextWrapping="Wrap" IsVisible="{Binding HasImportPreview}"
+                 AutomationProperties.Name="Scan import preview status"/>
       <Button Content="Confirm import" Command="{Binding ConfirmImportCommand}"
               IsVisible="{Binding HasImportPreview}" IsEnabled="{Binding CanInteract}" HorizontalAlignment="Left"/>
       <TextBlock Text="Recent imports" FontWeight="SemiBold" Margin="0,16,0,0"/>
@@ -188,19 +193,22 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4"/>
-      <TextBlock Text="{Binding StatusMessage}" Classes="muted"/>
-      <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap"/>
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4"
+                   AutomationProperties.Name="Dashboard loading"/>
+      <TextBlock Text="{Binding StatusMessage}" Classes="muted" AutomationProperties.Name="Dashboard status"/>
+      <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap"
+                 AutomationProperties.Name="Dashboard error"/>
       <Border Classes="divider"/>
 
       <!-- Search / filter / view toggle -->
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,12,0,0">
-        <TextBox Grid.Column="0" PlaceholderText="Search vulnerabilities..." MaxWidth="420"
-         HorizontalAlignment="Left" Width="420"
-         Text="{Binding SearchText, Mode=TwoWay}"/>
+        <TextBox Grid.Column="0" PlaceholderText="Search vulnerabilities..."
+                 Text="{Binding SearchText, Mode=TwoWay}"
+                 AutomationProperties.Name="Search vulnerabilities"/>
         
         <!-- Filter dropdown -->
-        <Button Grid.Column="1" Classes="small" Content="Filter" VerticalAlignment="Center">
+        <Button Grid.Column="1" Classes="small" Content="Filter" VerticalAlignment="Center"
+                AutomationProperties.Name="Filter vulnerabilities">
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedLeft">
 
@@ -216,6 +224,9 @@
 
               <MenuItem Header="Status">
                 <MenuItem Header="Active" Command="{Binding SetStatusFilterCommand}" CommandParameter="Active"/>
+                <MenuItem Header="Remediated" Command="{Binding SetStatusFilterCommand}" CommandParameter="Remediated"/>
+                <MenuItem Header="False Positive" Command="{Binding SetStatusFilterCommand}" CommandParameter="False Positive"/>
+                <MenuItem Header="Accepted Risk" Command="{Binding SetStatusFilterCommand}" CommandParameter="Accepted Risk"/>
                 <MenuItem Header="Resolved" Command="{Binding SetStatusFilterCommand}" CommandParameter="Resolved"/>
                 <MenuItem Header="All" Command="{Binding SetStatusFilterCommand}" CommandParameter="All"/>
               </MenuItem>
@@ -238,13 +249,15 @@
         </Button>
 
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-          <Button Classes="small" Content="List" Command="{Binding SetViewModeCommand}" CommandParameter="List"/>
-          <Button Classes="small" Content="Grid" Command="{Binding SetViewModeCommand}" CommandParameter="Grid"/>
+          <Button Classes="small" Content="List" Command="{Binding SetViewModeCommand}" CommandParameter="List"
+                  AutomationProperties.Name="Switch to list view"/>
+          <Button Classes="small" Content="Grid" Command="{Binding SetViewModeCommand}" CommandParameter="Grid"
+                  AutomationProperties.Name="Switch to grid view"/>
         </StackPanel>
       </Grid>
 
       <!-- Table header -->
-      <Grid ColumnDefinitions="70,*,110,110,180" Margin="0,8,0,0" IsVisible="{Binding IsListView}">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,*" ColumnSpacing="12" Margin="0,8,0,0" IsVisible="{Binding IsListView}">
         <Button Grid.Column="0" Classes="tableHeader" Content="{Binding IdSortLabel}"
                 Command="{Binding SortByColumnCommand}" CommandParameter="Id" IsEnabled="{Binding CanInteract}"/>
         <Button Grid.Column="1" Classes="tableHeader" Content="{Binding VulnerabilitySortLabel}"
@@ -258,12 +271,14 @@
       </Grid>
 
       <!-- Table rows -->
-      <ItemsControl ItemsSource="{Binding Tickets}" IsVisible="{Binding IsListView}">
-        <ItemsControl.ItemTemplate>
+      <ListBox Classes="selectionList" ItemsSource="{Binding Tickets}"
+               SelectedItem="{Binding SelectedTicket, Mode=TwoWay}"
+               Background="Transparent" BorderThickness="0" IsVisible="{Binding IsListView}">
+        <ListBox.ItemTemplate>
           <DataTemplate x:DataType="m:Ticket">
-            <Button Classes="tableRow" Click="OnTicketRowClick">
-              <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="0,12">
-                <Grid ColumnDefinitions="70,*,110,110,180">
+              <Border Classes="selectionRow" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
+                      BorderThickness="0,1,0,0" Padding="0,12">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto,*" ColumnSpacing="12">
                   <TextBlock Grid.Column="0" Text="{Binding Id}" Classes="muted"
                              VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="1" Text="{Binding Title}"
@@ -278,12 +293,11 @@
                              VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </Grid>
               </Border>
-            </Button>
           </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+        </ListBox.ItemTemplate>
+      </ListBox>
 
-      <ListBox ItemsSource="{Binding Tickets}" SelectedItem="{Binding SelectedTicket, Mode=TwoWay}"
+      <ListBox Classes="selectionList" ItemsSource="{Binding Tickets}" SelectedItem="{Binding SelectedTicket, Mode=TwoWay}"
                Background="Transparent" BorderThickness="0" IsVisible="{Binding IsGridView}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -292,7 +306,7 @@
         </ItemsControl.ItemsPanel>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="m:Ticket">
-            <Border Classes="card" Margin="4">
+            <Border Classes="card selectionRow" Margin="4">
               <StackPanel Spacing="6">
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                 <TextBlock Text="{Binding Host}" Classes="muted" TextWrapping="Wrap"/>
@@ -326,17 +340,41 @@
       <Border Classes="card" Margin="0,20,0,0">
         <StackPanel Spacing="8">
           <TextBlock Text="Selected vulnerability" FontWeight="SemiBold"/>
-          <TextBlock Text="Select a row to inspect its mitigation and relate it to tutorials and the tutor."
+          <TextBlock Text="Select a finding to inspect its description, scan evidence, remediation, and triage disposition."
                      Classes="muted" IsVisible="{Binding NoSelectedTicket}"/>
           <TextBlock Text="{Binding SelectedTicket.Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding SelectedTicket.Host}" Classes="muted"/>
-          <TextBlock Text="{Binding SelectedTicket.Mitigation}" TextWrapping="Wrap"/>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="Mark resolved" Command="{Binding SetSelectedStatusCommand}" CommandParameter="Resolved"
-                    IsEnabled="{Binding HasSelectedTicket}"/>
-            <Button Content="Reopen" Command="{Binding SetSelectedStatusCommand}" CommandParameter="Active"
-                    IsEnabled="{Binding HasSelectedTicket}"/>
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="Plugin ID:" Classes="muted"/>
+            <TextBlock Text="{Binding SelectedTicket.PluginId}" Classes="muted"/>
           </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="CVE:" Classes="muted"/>
+            <TextBlock Text="{Binding SelectedTicket.Cve}" Classes="muted"/>
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Description" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding SelectedDescription}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Scan evidence" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding SelectedEvidence}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Vendor remediation" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding SelectedRemediation}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <TextBlock Text="Disposition" FontWeight="SemiBold"/>
+          <ComboBox ItemsSource="{Binding Dispositions}"
+                    SelectedItem="{Binding SelectedDisposition, Mode=TwoWay}"
+                    HorizontalAlignment="Left" MinWidth="220" IsEnabled="{Binding HasSelectedTicket}"/>
+          <TextBlock Text="Triage note" FontWeight="SemiBold"/>
+          <TextBox Text="{Binding TriageNote, Mode=TwoWay}"
+                   PlaceholderText="Record why this disposition was chosen..."
+                   AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
+                   IsEnabled="{Binding HasSelectedTicket}"/>
+          <Button Content="Save triage update" Command="{Binding SaveTriageCommand}"
+                  IsEnabled="{Binding HasSelectedTicket}" HorizontalAlignment="Left"/>
         </StackPanel>
       </Border>
 
@@ -344,34 +382,52 @@
         <StackPanel Spacing="12">
           <TextBlock Text="Tutorial Hub" FontSize="18" FontWeight="SemiBold"/>
           <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
-            <TextBox PlaceholderText="Search tutorials..." Text="{Binding TutorialSearchText, Mode=TwoWay}"/>
-            <TextBox Grid.Column="1" PlaceholderText="Filter by tag..." Text="{Binding TutorialTagFilter, Mode=TwoWay}"/>
+          <TextBox PlaceholderText="Search tutorials..." Text="{Binding TutorialSearchText, Mode=TwoWay}"
+                   AutomationProperties.Name="Search tutorials"/>
+          <TextBox Grid.Column="1" PlaceholderText="Filter by tag..." Text="{Binding TutorialTagFilter, Mode=TwoWay}"
+                   AutomationProperties.Name="Filter tutorials by tag"/>
             <Button Grid.Column="2" Content="Sort title" Command="{Binding ToggleTutorialSortCommand}"/>
           </Grid>
-          <TextBlock Text="{Binding TutorialErrorMessage}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap"/>
-          <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsTutorialLoading}" Height="4"/>
+          <TextBlock Text="{Binding TutorialErrorMessage}" Foreground="{DynamicResource AppErrorBrush}"
+                     TextWrapping="Wrap" AutomationProperties.Name="Tutorial loading error"/>
+          <Border Background="{DynamicResource AppWarningBrush}"
+                  BorderBrush="{DynamicResource AppWarningBorderBrush}"
+                  BorderThickness="1" CornerRadius="6" Padding="10"
+                  IsVisible="{Binding HasTutorialMatchNotice}"
+                  AutomationProperties.Name="Tutorial relevance status">
+            <TextBlock Text="{Binding TutorialMatchNotice}" TextWrapping="Wrap"/>
+          </Border>
+          <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsTutorialLoading}" Height="4"
+                       AutomationProperties.Name="Loading tutorials"/>
           <TextBlock Text="No tutorials match the current search or tag filter." Classes="muted"
                      IsVisible="{Binding IsTutorialEmpty}"/>
-          <ItemsControl ItemsSource="{Binding Tutorials}">
-            <ItemsControl.ItemTemplate>
+          <ListBox Classes="selectionList" ItemsSource="{Binding Tutorials}"
+                   SelectedItem="{Binding SelectedTutorial, Mode=TwoWay}"
+                   Background="Transparent" BorderThickness="0">
+            <ListBox.ItemTemplate>
               <DataTemplate>
-                <Button Classes="tutorialRow" Click="OnTutorialRowClick">
-                  <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="8">
+                  <Border Classes="selectionRow" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
+                          BorderThickness="0,1,0,0" Padding="8">
                     <StackPanel Spacing="4">
                       <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
                       <TextBlock Text="{Binding Description}" Classes="muted" TextWrapping="Wrap"/>
                       <TextBlock Text="{Binding RelationalTags}" FontSize="11" Classes="muted"/>
+                      <Border Background="{DynamicResource AppInsetBrush}" CornerRadius="4"
+                              Padding="6,2" HorizontalAlignment="Left">
+                        <TextBlock Text="{Binding MatchType}" FontSize="11" FontWeight="SemiBold"/>
+                      </Border>
+                      <TextBlock Text="{Binding MatchReason}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
                     </StackPanel>
                   </Border>
-                </Button>
               </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+            </ListBox.ItemTemplate>
+          </ListBox>
           <Border Background="{DynamicResource AppChatBubbleBrush}" CornerRadius="6" Padding="12"
                   IsVisible="{Binding HasSelectedTutorial}">
             <StackPanel Spacing="8">
               <TextBlock Text="{Binding SelectedTutorial.Title}" FontWeight="SemiBold"/>
               <TextBlock Text="{Binding SelectedTutorial.Description}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding SelectedTutorial.MatchReason}" Classes="muted" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding SelectedTutorial.StepByStepInstructions}" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
@@ -390,7 +446,8 @@
       <!-- Collapsed: slim tab to reopen -->
       <Button Classes="small" Content="AI" HorizontalAlignment="Center" VerticalAlignment="Top"
               Margin="0,12,0,0" Command="{Binding ToggleChatCommand}"
-              IsVisible="{Binding !IsChatExpanded}"/>
+              IsVisible="{Binding !IsChatExpanded}"
+              AutomationProperties.Name="Open AI tutor"/>
 
       <!-- Expanded: full chat -->
       <Grid Width="380" HorizontalAlignment="Left" RowDefinitions="Auto,*,Auto"
@@ -399,11 +456,15 @@
         <!-- Header -->
         <Border Grid.Row="0" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
                 BorderThickness="0,0,0,1" Padding="16,12">
-          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+           <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
             <TextBlock Text="AI Tutor" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Classes="small" Content="Clear" Command="{Binding ClearChatCommand}"/>
-            <Button Grid.Column="2" Classes="small" Content="Defaults" Command="{Binding ResetTutorDefaultsCommand}"/>
-            <Button Grid.Column="3" Classes="small" Content="›" Command="{Binding ToggleChatCommand}"/>
+             <TextBlock Grid.Column="1" Text="{Binding TutorContextStatusText}" Classes="muted"
+                        VerticalAlignment="Center" Margin="0,0,8,0"
+                        AutomationProperties.Name="Selected vulnerability prompt context"/>
+             <Button Grid.Column="2" Classes="small" Content="Clear" Command="{Binding ClearChatCommand}"/>
+             <Button Grid.Column="3" Classes="small" Content="Defaults" Command="{Binding ResetTutorDefaultsCommand}"/>
+             <Button Grid.Column="4" Classes="small" Content="›" Command="{Binding ToggleChatCommand}"
+                     AutomationProperties.Name="Collapse AI tutor panel"/>
           </Grid>
         </Border>
 
@@ -426,9 +487,10 @@
             </ItemsControl>
 
             <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsChatBusy}" Height="4"/>
-            <TextBlock Text="{Binding ChatStatusMessage}" Classes="muted" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding ChatStatusMessage}" Classes="muted" TextWrapping="Wrap"
+                       AutomationProperties.Name="AI tutor status"/>
             <TextBlock Text="{Binding ChatErrorMessage}" Foreground="{DynamicResource AppErrorBrush}"
-                       TextWrapping="Wrap"/>
+                       TextWrapping="Wrap" AutomationProperties.Name="AI tutor error"/>
           </StackPanel>
         </ScrollViewer>
 
@@ -438,11 +500,12 @@
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
             <TextBox Text="{Binding ChatInput, Mode=TwoWay}" PlaceholderText="Enter your message"
                      AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="120"
-                     CornerRadius="8"/>
+                     CornerRadius="8" AutomationProperties.Name="AI tutor message"/>
             <Button Grid.Column="1" Content="Send" Command="{Binding SendChatCommand}"
                     IsEnabled="{Binding CanSendChat}" VerticalAlignment="Bottom"/>
             <Button Grid.Column="2" Content="Stop" Command="{Binding StopChatCommand}"
-                    IsVisible="{Binding IsChatBusy}" VerticalAlignment="Bottom"/>
+                    IsVisible="{Binding IsChatBusy}" VerticalAlignment="Bottom"
+                    AutomationProperties.Name="Stop AI tutor response"/>
           </Grid>
         </Border>
       </Grid>

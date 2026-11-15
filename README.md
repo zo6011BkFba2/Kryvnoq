@@ -1,67 +1,55 @@
-Kryvnoq
-========
+# Kryvnoq
 
-Quick start and Ollama setup
-----------------------------
+Kryvnoq is a local vulnerability-triage and security-learning application. It has two independently launched components:
 
-This Razor Pages project includes a small in-dashboard AI copilot that forwards prompts to a local Ollama instance. Follow these steps to install Ollama and prepare the Gemma 4 model used by the app.
+- `CapstoneFrontend`: an Avalonia desktop application for importing Nessus scans, reviewing and triaging findings, reading related tutorials, practicing secure coding exercises, and chatting with an AI tutor.
+- `KryvnoqAPI`: an ASP.NET Core Web API backed by EF Core and SQLite. It parses/imports scans, serves vulnerabilities and tutorials, and proxies tutor requests to a local Ollama service.
 
-1. Install Ollama
+## Requirements
 
-- Windows: download and run the installer from https://ollama.com (or follow the official documentation for platform-specific installation).
-- Verify the installation from a terminal (PowerShell):
+- .NET 10 SDK for `KryvnoqAPI` and .NET 8 support for `CapstoneFrontend` (install the relevant SDKs/targeting packs).
+- Ollama is optional for scan triage and exercises; it is required for AI tutor responses.
+- Windows, macOS, and Linux are supported by the Avalonia desktop frontend, subject to Avalonia's platform requirements.
 
-  ```powershell
-  ollama version
-  ```
+## Run locally
 
-2. Prepare the model (example)
-
-The repository does not include the model weights. Use Ollama to create or run a model. The project expects a model name configured in appsettings.json (default: `gemma4-optimized:latest`) and the Ollama HTTP API at http://localhost:11434.
-
-Example commands (adjust to your model source):
+Start the API in a terminal from the repository root:
 
 ```powershell
-# Create a local model from a Modelfile (example). See Ollama docs for the correct Modelfile format:
-ollama create gemma4-optimized -f ./Modelfile
-
-# Run the model locally (this exposes the local Ollama API used by the app)
-ollama run gemma4-optimized
-
-# Alternatively, if your version of Ollama supports pulling named models:
-ollama pull gemma4-optimized:latest
-ollama run gemma4-optimized:latest
+dotnet run --project .\KryvnoqAPI\KryvnoqAPI.csproj --launch-profile http
 ```
 
-After the model is running you should be able to call the local API (example):
+The HTTP launch profile listens at `http://localhost:5102`, which is also the frontend's default API address. Keep the API running, then start the desktop app in a second terminal:
 
 ```powershell
-Invoke-RestMethod -Uri http://localhost:11434/api/generate -Method Post -Body (@{model='gemma4-optimized:latest'; prompt='hello'} | ConvertTo-Json) -ContentType 'application/json'
+dotnet run --project .\CapstoneFrontend\CapstoneFrontend.csproj
 ```
 
-3. Configure the application
+To use a different API address, set `KRYVNOQ_API_URL` before launching the frontend. Include the trailing slash for predictable relative API paths:
 
-Set the Ollama base URL and model name in appsettings.json before running the web app. Example appsettings.json entries:
-
-```json
-{
-  "Ollama": {
-	"BaseUrl": "http://localhost:11434",
-	"Model": "gemma4-optimized:latest"
-  }
-}
+```powershell
+$env:KRYVNOQ_API_URL = 'http://localhost:5102/'
+dotnet run --project .\CapstoneFrontend\CapstoneFrontend.csproj
 ```
 
-4. Run the web app
+The API uses SQLite (`Data Source=app.db` by default), creates the database and seeds the tutorial catalog at startup. Its startup schema initializer upgrades existing prototype databases. Back up the database before upgrading; if a disposable local database is incompatible, stop the API and remove that specific `app.db` file to let it be recreated. Existing legacy `Mitigation` values are not copied to `Remediation`, because earlier versions could store evidence or descriptions there.
 
-Open the solution in Visual Studio 2026 and run. The Dashboard page contains the in-app Copilot which will forward prompts to the local Ollama API.
+## Configure Ollama (optional)
 
-Notes and troubleshooting
-------------------------
-- If the model generation takes long, increase the named HttpClient timeout in Program.cs (this project sets a 5 minute timeout by default).
-- The Dashboard UI includes a Stop & Reset button which aborts the browser request and the server forwards cancellation to the Ollama call; ensure Ollama is running on the configured BaseUrl.
-- Consult the Ollama documentation for model installation details and for any platform-specific steps: https://ollama.com/docs
+Install and start [Ollama](https://ollama.com). The API defaults to `http://localhost:11434` and model `gemma4-optimized:latest`, as set in `KryvnoqAPI\appsettings.json`. The repository `Modelfile` is based on `gemma4:e2b`; obtain that base model and create the configured model tag:
 
-License / Attribution
----------------------
-This project uses local Ollama models. Follow the model license terms and Ollama terms when obtaining or running models.
+```powershell
+ollama pull gemma4:e2b
+ollama create gemma4-optimized:latest -f .\Modelfile
+```
+
+Ollama can be configured through `Ollama:BaseUrl` and `Ollama:Model` settings, or the `OLLAMA_BASE_URL` and `OLLAMA_MODEL` environment variables. The API accepts only loopback Ollama URLs. The typed Ollama client uses a five-minute request timeout; generation can take time depending on the model and hardware. See the [Ollama documentation](https://ollama.com/docs) for installation and model details.
+
+## Development
+
+Open `Kryvnoq.slnx` or `CapstoneFrontend.sln` in Visual Studio, or build the projects from the repository root:
+
+```powershell
+dotnet build .\KryvnoqAPI\KryvnoqAPI.csproj
+dotnet build .\CapstoneFrontend\CapstoneFrontend.csproj
+```

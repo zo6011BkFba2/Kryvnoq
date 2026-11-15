@@ -1,4 +1,5 @@
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using KryvnoqAPI.Models;
 
@@ -14,7 +15,7 @@ namespace KryvnoqAPI.Services
         /// <summary>
         /// Preview or persist a Nessus XML or CSV import.
         /// </summary>
-        Task<ScanImportResult> PreviewAsync(Stream fileStream, string fileName);
-        Task<ScanImportResult> ParseAndSaveAsync(Stream fileStream, string fileName);
+        Task<ScanImportResult> PreviewAsync(Stream fileStream, string fileName, CancellationToken cancellationToken = default);
+        Task<ScanImportResult> ParseAndSaveAsync(Stream fileStream, string fileName, CancellationToken cancellationToken = default);
     }
 }

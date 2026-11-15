@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CapstoneFrontend.ViewModels"
+             xmlns:models="using:CapstoneFrontend.Models"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
@@ -63,9 +64,15 @@
                        TextWrapping="Wrap"/>
             <TextBlock Text="{Binding SelectedExercise.Scenario}" TextWrapping="Wrap"/>
             <TextBlock Text="{Binding SelectedExercise.Question}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-            <ListBox ItemsSource="{Binding SelectedExercise.Options}"
+            <ListBox ItemsSource="{Binding AttemptOptions}"
                      SelectedItem="{Binding SelectedAnswer, Mode=TwoWay}"
-                     Background="Transparent" MaxHeight="180"/>
+                     Background="Transparent" MaxHeight="180">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="models:ExerciseOption">
+                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
             <StackPanel Spacing="4" IsVisible="{Binding ShowHints}">
               <TextBlock Text="Hint" FontWeight="SemiBold"/>
               <TextBlock Text="{Binding HintText}" Classes="muted" TextWrapping="Wrap"/>
@@ -74,6 +81,8 @@
             <TextBlock Text="{Binding AnswerFeedback}" TextWrapping="Wrap"/>
             <Button Content="Check answer" Command="{Binding CheckAnswerCommand}"
                     IsEnabled="{Binding CanCheckAnswer}" HorizontalAlignment="Left"/>
+            <Button Content="Try again with a new option order" Command="{Binding RetryAnswerCommand}"
+                    IsVisible="{Binding CanRetryAnswer}" HorizontalAlignment="Left"/>
           </StackPanel>
         </Border>
       </Grid>

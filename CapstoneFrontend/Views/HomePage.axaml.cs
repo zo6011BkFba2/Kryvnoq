@@ -4,8 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using CapstoneFrontend.Models;
-using CapstoneFrontend.Services;
 using CapstoneFrontend.ViewModels;
 
 namespace CapstoneFrontend.Views
@@ -15,18 +13,13 @@ namespace CapstoneFrontend.Views
         public HomePage()
         {
             InitializeComponent();
+            SizeChanged += OnHomePageSizeChanged;
         }
 
-        private void OnTicketRowClick(object? sender, RoutedEventArgs e)
+        private void OnHomePageSizeChanged(object? sender, SizeChangedEventArgs e)
         {
-            if (sender is Button { DataContext: Ticket ticket } && DataContext is HomePageViewModel viewModel)
-                viewModel.SelectedTicket = ticket;
-        }
-
-        private void OnTutorialRowClick(object? sender, RoutedEventArgs e)
-        {
-            if (sender is Button { DataContext: ApiClient.TutorialDto tutorial } && DataContext is HomePageViewModel viewModel)
-                viewModel.SelectedTutorial = tutorial;
+            if (e.NewSize.Width <= 1100 && DataContext is HomePageViewModel viewModel)
+                viewModel.IsChatExpanded = false;
         }
 
         private async void OnUploadScanClick(object? sender, RoutedEventArgs e)

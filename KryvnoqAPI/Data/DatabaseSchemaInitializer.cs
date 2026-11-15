@@ -1,0 +1,65 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace KryvnoqAPI.Data;
+
+public static class DatabaseSchemaInitializer
+{
+    private static readonly (string Name, string Definition)[] AddedColumns =
+    [
+        ("PluginId", "TEXT NULL"),
+        ("PluginName", "TEXT NULL"),
+        ("Description", "TEXT NULL"),
+        ("Evidence", "TEXT NULL"),
+        ("Remediation", "TEXT NULL"),
+        ("TriageNote", "TEXT NULL"),
+        ("DeduplicationKey", "TEXT NOT NULL DEFAULT ''")
+    ];
+
+    public static async Task EnsureCurrentAsync(AppDbContext database, CancellationToken cancellationToken = default)
+    {
+        var connection = database.Database.GetDbConnection();
+        var openedHere = connection.State != ConnectionState.Open;
+        if (openedHere)
+            await database.Database.OpenConnectionAsync(cancellationToken);
+
+        try
+        {
+            var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "PRAGMA table_info('Vulnerabilities');";
+                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken))
+                    columns.Add(reader.GetString(1));
+            }
+
+            foreach (var (name, definition) in AddedColumns)
+            {
+                if (columns.Contains(name))
+                    continue;
+
+                await using var command = connection.CreateCommand();
+                command.CommandText = $"ALTER TABLE \"Vulnerabilities\" ADD COLUMN \"{name}\" {definition};";
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "UPDATE \"Vulnerabilities\" SET \"DeduplicationKey\" = 'legacy:' || \"ID\" WHERE \"DeduplicationKey\" = '';";
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Vulnerabilities_DeduplicationKey\" ON \"Vulnerabilities\" (\"DeduplicationKey\");";
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            }
+        }
+        finally
+        {
+            if (openedHere)
+                await database.Database.CloseConnectionAsync();
+        }
+    }
+}

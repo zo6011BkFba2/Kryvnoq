@@ -24,10 +24,4 @@
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Views\UserDetailsPage.axaml.cs">
-      <DependentUpon>UserDetailsPage.axaml</DependentUpon>
-    </Compile>
-  </ItemGroup>
 </Project>

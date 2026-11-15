@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace CapstoneFrontend.ViewModels
@@ -28,7 +29,10 @@ namespace CapstoneFrontend.ViewModels
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "Kryvnoq", "notes.txt");
 
+        private readonly SemaphoreSlim _notesSaveSemaphore = new(1, 1);
+        private CancellationTokenSource? _notesSaveCancellation;
         private string _notes = LoadNotes();
+        private string _notesSaveStatus = "";
 
         public List<OWASPItem> OWASPTopTen => _owasp;
         public List<OWASPItem> OWASPGridOrder =>
@@ -42,8 +46,14 @@ namespace CapstoneFrontend.ViewModels
             set
             {
                 if (SetProperty(ref _notes, value))
-                    SaveNotes(value);
+                    ScheduleNotesSave(value);
             }
+        }
+
+        public string NotesSaveStatus
+        {
+            get => _notesSaveStatus;
+            private set => SetProperty(ref _notesSaveStatus, value);
         }
 
         private static string LoadNotes()
@@ -52,14 +62,49 @@ namespace CapstoneFrontend.ViewModels
             catch { return string.Empty; }
         }
 
-        private static void SaveNotes(string text)
+        private void ScheduleNotesSave(string text)
+        {
+            var request = new CancellationTokenSource();
+            var previousRequest = Interlocked.Exchange(ref _notesSaveCancellation, request);
+            previousRequest?.Cancel();
+            NotesSaveStatus = "Saving...";
+            _ = SaveNotesDebouncedAsync(text, request);
+        }
+
+        private async Task SaveNotesDebouncedAsync(string text, CancellationTokenSource request)
         {
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(NotesPath)!);
-                File.WriteAllText(NotesPath, text ?? string.Empty);
+                await Task.Delay(500, request.Token);
+                await _notesSaveSemaphore.WaitAsync(request.Token);
+                try
+                {
+                    if (!ReferenceEquals(Volatile.Read(ref _notesSaveCancellation), request))
+                        return;
+
+                    Directory.CreateDirectory(Path.GetDirectoryName(NotesPath)!);
+                    await File.WriteAllTextAsync(NotesPath, text);
+                }
+                finally
+                {
+                    _notesSaveSemaphore.Release();
+                }
+
+                if (ReferenceEquals(Volatile.Read(ref _notesSaveCancellation), request))
+                    NotesSaveStatus = "Saved";
             }
-            catch { /* ignore save errors so typing never crashes the app */ }
+            catch (OperationCanceledException) when (request.IsCancellationRequested)
+            {
+            }
+            catch (Exception ex) when (ReferenceEquals(Volatile.Read(ref _notesSaveCancellation), request))
+            {
+                NotesSaveStatus = $"Could not save notes: {ex.Message}";
+            }
+            finally
+            {
+                Interlocked.CompareExchange(ref _notesSaveCancellation, null, request);
+                request.Dispose();
+            }
         }
     }
 }

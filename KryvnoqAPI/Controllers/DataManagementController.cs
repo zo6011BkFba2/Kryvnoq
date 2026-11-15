@@ -25,15 +25,20 @@ public sealed class DataManagementController : ControllerBase
         var vulnerabilities = await _db.Vulnerabilities.AsNoTracking()
             .OrderBy(v => v.ID)
             .ToListAsync(cancellationToken);
-        var csv = new StringBuilder("ID,CVE,Host,Severity,Status,Mitigation\r\n");
+        var csv = new StringBuilder("ID,PluginId,PluginName,CVE,Host,Severity,Status,Description,Evidence,Remediation,TriageNote\r\n");
         foreach (var vulnerability in vulnerabilities)
         {
             csv.Append(vulnerability.ID).Append(',')
+                .Append(Csv(vulnerability.PluginId)).Append(',')
+                .Append(Csv(vulnerability.PluginName)).Append(',')
                 .Append(Csv(vulnerability.CVE)).Append(',')
                 .Append(Csv(vulnerability.Host)).Append(',')
                 .Append(Csv(vulnerability.Severity)).Append(',')
                 .Append(Csv(vulnerability.Status)).Append(',')
-                .Append(Csv(vulnerability.Mitigation)).Append("\r\n");
+                .Append(Csv(vulnerability.Description)).Append(',')
+                .Append(Csv(vulnerability.Evidence)).Append(',')
+                .Append(Csv(vulnerability.Remediation)).Append(',')
+                .Append(Csv(vulnerability.TriageNote)).Append("\r\n");
         }
 
         return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv; charset=utf-8", "kryvnoq-vulnerabilities.csv");

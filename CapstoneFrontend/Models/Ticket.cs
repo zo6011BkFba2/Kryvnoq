@@ -1,12 +1,19 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
-using Avalonia;
+﻿using Avalonia;
 
 namespace CapstoneFrontend.Models
 {
-    public record Ticket(string Id, string Title, string Priority, string Status, string Host, string? Mitigation, Thickness RowPadding);
+    public record Ticket(
+        string Id,
+        string Title,
+        string? PluginId,
+        string? PluginName,
+        string? Cve,
+        string Priority,
+        string Status,
+        string Host,
+        string? Description,
+        string? Evidence,
+        string? Remediation,
+        string? TriageNote,
+        Thickness RowPadding);
 }

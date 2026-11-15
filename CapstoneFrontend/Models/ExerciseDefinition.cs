@@ -8,7 +8,9 @@ public sealed record ExerciseDefinition(
     string Difficulty,
     string Scenario,
     string Question,
-    IReadOnlyList<string> Options,
-    int CorrectOptionIndex,
+    IReadOnlyList<ExerciseOption> Options,
+    string CorrectAnswer,
     string Hint,
     string Explanation);
+
+public sealed record ExerciseOption(string Text, string Feedback);

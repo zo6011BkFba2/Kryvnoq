@@ -16,9 +16,18 @@
             <SolidColorBrush x:Key="AppTextBrush" Color="#1B1B1B"/>
             <SolidColorBrush x:Key="AppMutedTextBrush" Color="#707070"/>
             <SolidColorBrush x:Key="AppErrorBrush" Color="#B42318"/>
+            <SolidColorBrush x:Key="AppSeverityCriticalBrush" Color="#A61B1B"/>
+            <SolidColorBrush x:Key="AppSeverityHighBrush" Color="#9A3412"/>
+            <SolidColorBrush x:Key="AppSeverityMediumBrush" Color="#785400"/>
+            <SolidColorBrush x:Key="AppSeverityLowBrush" Color="#166534"/>
+            <SolidColorBrush x:Key="AppFocusBrush" Color="#005FCC"/>
+            <SolidColorBrush x:Key="AppSelectionBrush" Color="#E6F0FF"/>
             <SolidColorBrush x:Key="AppWarningBrush" Color="#FFF4CE"/>
             <SolidColorBrush x:Key="AppWarningBorderBrush" Color="#D6A800"/>
-            <SolidColorBrush x:Key="AppChatBubbleBrush" Color="#F7F7F7"/>
+            <SolidColorBrush x:Key="AppChatBubbleBrush" Color="#F1F4F8"/>
+            <SolidColorBrush x:Key="AppChatBubbleTextBrush" Color="#26364A"/>
+            <SolidColorBrush x:Key="AppChatUserBubbleBrush" Color="#244B7A"/>
+            <SolidColorBrush x:Key="AppChatUserTextBrush" Color="#FFFFFF"/>
             <SolidColorBrush x:Key="AppAvatarBrush" Color="#D9D9D9"/>
 
         </ResourceDictionary>

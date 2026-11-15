@@ -72,7 +72,23 @@ namespace KryvnoqAPI.Controllers
             try
             {
                 _db.Tutorials.Add(new Tutorial { Title = "Getting Started", Description = "Welcome to Kryvnoq" });
-                _db.Vulnerabilities.Add(new Vulnerability { CVE = "CVE-0000-0001", Host = "example.local", Severity = "High", Status = "Open", Mitigation = "Apply patch" });
+                var vulnerability = new Vulnerability
+                {
+                    CVE = "CVE-0000-0001",
+                    PluginId = "0",
+                    PluginName = "Example finding",
+                    Host = "example.local",
+                    Severity = "High",
+                    Status = "Active",
+                    Remediation = "Apply patch"
+                };
+                vulnerability.DeduplicationKey = Vulnerability.CreateDeduplicationKey(
+                    vulnerability.Host,
+                    vulnerability.PluginId,
+                    vulnerability.CVE);
+                var existing = _db.Vulnerabilities.Any(v => v.DeduplicationKey == vulnerability.DeduplicationKey);
+                if (!existing)
+                    _db.Vulnerabilities.Add(vulnerability);
                 await _db.SaveChangesAsync();
                 return Ok(new { message = "Seeded sample data." });
             }
