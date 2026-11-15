@@ -366,3 +366,5 @@ FodyWeavers.xsd
 /KryvnoqAPI/app.db-wal
 /solution_001.txt
 /solution_002.txt
+/tools/output/
+/output
