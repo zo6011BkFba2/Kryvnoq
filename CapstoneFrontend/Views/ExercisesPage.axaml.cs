@@ -86,5 +86,6 @@ namespace CapstoneFrontend.Views
                 viewModel.ErrorMessage = $"Could not save the exercise template: {ex.Message}";
             }
         }
+
     }
 }

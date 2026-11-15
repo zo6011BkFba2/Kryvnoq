@@ -30,7 +30,7 @@ namespace CapstoneFrontend.Views
             if (DataContext is not HomePageViewModel viewModel)
                 return;
 
-            viewModel.IsInspectorOpen = !viewModel.IsInspectorOpen;
+            viewModel.ToggleInspectorCommand.Execute(null);
             if (viewModel.IsInspectorOpen)
                 this.FindControl<Border>("InspectorDrawer")?.Focus();
             else
@@ -39,10 +39,18 @@ namespace CapstoneFrontend.Views
 
         private void OnHomeKeyDown(object? sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Escape || DataContext is not HomePageViewModel { IsInspectorOpen: true } viewModel)
+            if (e.Key != Key.Escape || DataContext is not HomePageViewModel viewModel)
                 return;
 
-            viewModel.IsInspectorOpen = false;
+            if (viewModel.IsInspectorOpen)
+                viewModel.IsInspectorOpen = false;
+            else if (viewModel.IsChatExpanded)
+                viewModel.IsChatExpanded = false;
+            else if (viewModel.IsGlobalNotesOpen)
+                viewModel.IsGlobalNotesOpen = false;
+            else
+                return;
+
             this.FindControl<Button>("InspectorToggleButton")?.Focus();
             e.Handled = true;
         }

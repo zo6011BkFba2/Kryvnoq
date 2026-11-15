@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CapstoneFrontend.ViewModels"
+             xmlns:m="using:CapstoneFrontend.Models"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
@@ -111,7 +112,8 @@
               <TextBlock Text="Show assistant"/>
               <TextBlock Classes="muted" Text="Show or hide the chat assistant"/>
             </StackPanel>
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ChatAssistantEnabled}"/>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ChatAssistantEnabled}"
+                          AutomationProperties.Name="Show AI tutor assistant"/>
           </Grid>
 
           <Grid ColumnDefinitions="*,Auto">
@@ -119,7 +121,8 @@
               <TextBlock Text="Include selected vulnerability context"/>
               <TextBlock Classes="muted" Text="Send the selected row’s CVE, host, severity, and mitigation to the local tutor"/>
             </StackPanel>
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ChatUsesSelectedVulnerability}"/>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ChatUsesSelectedVulnerability}"
+                          AutomationProperties.Name="Include selected vulnerability context in tutor prompts"/>
           </Grid>
         </StackPanel>
       </Border>
@@ -173,6 +176,38 @@
               <Button Content="Cancel" Command="{Binding CancelClearVulnerabilitiesCommand}"/>
             </StackPanel>
           </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="section" Text="Recent scan imports"/>
+          <TextBlock Text="No scans imported yet." Classes="muted"
+                     IsVisible="{Binding HomePage.IsImportHistoryEmpty}"/>
+          <ItemsControl ItemsSource="{Binding HomePage.ImportHistory}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="m:ScanImportHistoryEntry">
+                <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}"
+                        BorderThickness="0,1,0,0" Padding="6">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <StackPanel>
+                      <TextBlock Text="{Binding FileName}" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding ImportedAt}" Classes="muted" FontSize="11"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                                VerticalAlignment="Center">
+                      <TextBlock Text="{Binding ImportedRows}"/>
+                      <TextBlock Text="new" Classes="muted"/>
+                      <TextBlock Text="{Binding DuplicateRows}"/>
+                      <TextBlock Text="duplicates" Classes="muted"/>
+                      <TextBlock Text="{Binding SkippedRows}"/>
+                      <TextBlock Text="skipped" Classes="muted"/>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
       </Border>
 

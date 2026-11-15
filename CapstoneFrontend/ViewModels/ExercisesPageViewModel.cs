@@ -19,6 +19,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
 {
     private readonly ApiClient _apiClient;
     private readonly SettingsPageViewModel _settings;
+    public InfomationPageViewModel TutorialHubViewModel { get; }
     private readonly HashSet<string> _completedExerciseIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _previousCorrectOptionIndexes = new(StringComparer.OrdinalIgnoreCase);
     private List<ExerciseDefinition> _allExercises = [];
@@ -84,10 +85,12 @@ public partial class ExercisesPageViewModel : ViewModelBase
     }
 
     // Progress is local learner state; exercise definitions themselves are fetched from the persistent API catalog.
-    public ExercisesPageViewModel(ApiClient apiClient, SettingsPageViewModel settings)
+    public ExercisesPageViewModel(ApiClient apiClient, SettingsPageViewModel settings,
+        InfomationPageViewModel? tutorialHubViewModel = null)
     {
         _apiClient = apiClient;
         _settings = settings;
+        TutorialHubViewModel = tutorialHubViewModel ?? new InfomationPageViewModel(apiClient);
         _selectedDifficulty = settings.SelectedDifficulty;
         LoadProgress();
         settings.PropertyChanged += OnSettingsChanged;

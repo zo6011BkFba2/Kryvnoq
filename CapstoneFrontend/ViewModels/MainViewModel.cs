@@ -21,14 +21,15 @@ public partial class MainViewModel : ViewModelBase
     public MainViewModel(ApiClient apiClient)
     {
         SettingsVm = new SettingsPageViewModel(apiClient);
-        HomeVm = new HomePageViewModel(apiClient, SettingsVm);
         InformationVm = new InfomationPageViewModel(apiClient);
-        ExercisesVm = new ExercisesPageViewModel(apiClient, SettingsVm);
+        HomeVm = new HomePageViewModel(apiClient, SettingsVm, InformationVm);
+        ExercisesVm = new ExercisesPageViewModel(apiClient, SettingsVm, InformationVm);
+        SettingsVm.HomePage = HomeVm;
         // Keep the cross-tab shortcut here so Home remains independent of the Information page implementation.
         HomeVm.ViewRelatedTutorialsRequested += ticket =>
         {
             InformationVm.ShowRelatedTutorials(ticket);
-            CurrentPage = "Information";
+            CurrentPage = "Exercises";
         };
     }
 

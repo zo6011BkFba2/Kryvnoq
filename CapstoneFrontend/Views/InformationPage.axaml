@@ -26,15 +26,6 @@
             <Setter Property="CornerRadius" Value="6"/>
             <Setter Property="Padding" Value="16,12"/>
         </Style>
-        <Style Selector="ListBox.tutorials ListBoxItem:selected">
-            <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-        </Style>
-        <Style Selector="ListBox.tutorials ListBoxItem:focus-visible">
-            <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
-            <Setter Property="BorderThickness" Value="2"/>
-        </Style>
      </UserControl.Styles>
 
      <UserControl.Resources>
@@ -57,7 +48,7 @@
   <ScrollViewer>
     <StackPanel Margin="24,8,24,24" Spacing="20">
 
-      <!-- Reference material first provides a stable overview before filtered tutorial results. -->
+      <!-- Reference material stays on this page; tutorials live with exercises. -->
       <Border Classes="panel">
         <StackPanel Spacing="16">
           <Border Classes="pill">
@@ -76,147 +67,32 @@
         </StackPanel>
       </Border>
 
-      <!-- Tutorial Hub: match labels disclose whether guidance is direct, category-based, or general. -->
-      <Border Classes="panel">
-        <StackPanel Spacing="14">
-          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-            <StackPanel>
-              <TextBlock Text="Tutorial Hub" FontSize="20" FontWeight="SemiBold"/>
-              <TextBlock Text="Plain-language learning guides matched to findings or OWASP categories."
-                         Classes="muted" TextWrapping="Wrap"/>
-            </StackPanel>
-            <Button Grid.Column="1" Content="Add new" Command="{Binding BeginAddTutorialCommand}"
-                    AutomationProperties.Name="Add a tutorial"/>
-            <Button Grid.Column="2" Content="Import from file" Click="OnImportTutorialsClick"
-                    AutomationProperties.Name="Import tutorials from a JSON or CSV file"/>
-            <Button Grid.Column="3" Content="Download template" Click="OnDownloadTutorialTemplateClick"
-                    AutomationProperties.Name="Download tutorial import template"/>
-          </Grid>
-
-          <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-            <TextBox PlaceholderText="Search tutorial titles and text"
-                     Text="{Binding TutorialSearchText, Mode=TwoWay}"
-                     AutomationProperties.Name="Search tutorials"/>
-            <TextBox Grid.Column="1" PlaceholderText="OWASP category tag, such as A05"
-                     Text="{Binding TutorialCategoryFilter, Mode=TwoWay}"
-                     AutomationProperties.Name="Filter tutorials by OWASP category"/>
-            <TextBox Grid.Column="2" PlaceholderText="CVE, if known"
-                     Text="{Binding TutorialCveFilter, Mode=TwoWay}"
-                     AutomationProperties.Name="Filter tutorials by CVE"/>
-          </Grid>
-          <Button Content="Clear filters and browse all guidance" Command="{Binding ClearTutorialFiltersCommand}"
-                  HorizontalAlignment="Left" AutomationProperties.Name="Clear tutorial filters"/>
-
-          <Border Background="{DynamicResource AppWarningBrush}"
-                  BorderBrush="{DynamicResource AppWarningBorderBrush}"
-                  BorderThickness="1" CornerRadius="6" Padding="10"
-                  IsVisible="{Binding HasTutorialMatchNotice}"
-                  AutomationProperties.Name="Tutorial match explanation">
-            <TextBlock Text="{Binding TutorialMatchNotice}" TextWrapping="Wrap"/>
-          </Border>
-          <TextBlock Text="{Binding TutorialStatusMessage}" Classes="muted" TextWrapping="Wrap"
-                     AutomationProperties.Name="Tutorial status"/>
-          <TextBlock Text="{Binding TutorialErrorMessage}" Foreground="{DynamicResource AppErrorBrush}"
-                     TextWrapping="Wrap" AutomationProperties.Name="Tutorial error"/>
-          <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsTutorialLoading}" Height="4"
-                       AutomationProperties.Name="Loading tutorials"/>
-
-          <Border Background="{DynamicResource AppSurfaceBrush}"
-                  BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
-                  CornerRadius="8" Padding="14" IsVisible="{Binding IsAddTutorialOpen}">
-            <StackPanel Spacing="10">
-              <TextBlock Text="Create a tutorial" FontSize="16" FontWeight="SemiBold"/>
-              <TextBlock Text="Use short steps and one or more tags such as A01, A05, or Injection."
-                         Classes="muted" TextWrapping="Wrap"/>
-              <TextBlock Text="Title" FontWeight="SemiBold"/>
-              <TextBox Text="{Binding TutorialTitle, Mode=TwoWay}" MaxLength="250"
-                       AutomationProperties.Name="New tutorial title"/>
-              <TextBlock Text="What the learner should understand" FontWeight="SemiBold"/>
-              <TextBox Text="{Binding TutorialDescription, Mode=TwoWay}" AcceptsReturn="True"
-                       TextWrapping="Wrap" MinHeight="56" AutomationProperties.Name="New tutorial description"/>
-              <TextBlock Text="Steps" FontWeight="SemiBold"/>
-              <TextBox Text="{Binding TutorialInstructions, Mode=TwoWay}" AcceptsReturn="True"
-                       TextWrapping="Wrap" MinHeight="100" AutomationProperties.Name="New tutorial steps"/>
-              <TextBlock Text="Tags (comma-separated)" FontWeight="SemiBold"/>
-              <TextBox Text="{Binding TutorialTags, Mode=TwoWay}" PlaceholderText="A05, Injection"
-                       AutomationProperties.Name="New tutorial tags"/>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="Save tutorial" Command="{Binding SaveTutorialCommand}"
-                        IsEnabled="{Binding !IsTutorialManagementBusy}"/>
-                <Button Content="Cancel" Command="{Binding CancelAddTutorialCommand}"/>
-              </StackPanel>
-            </StackPanel>
-          </Border>
-
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-            <TextBlock Text="Tutorials" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Content="Delete selected..." Command="{Binding RequestDeleteTutorialCommand}"
-                    IsEnabled="{Binding CanDeleteTutorial}"
-                    AutomationProperties.Name="Delete selected tutorial"/>
-          </Grid>
-          <Border Background="{DynamicResource AppWarningBrush}" BorderBrush="{DynamicResource AppWarningBorderBrush}"
-                  BorderThickness="1" CornerRadius="6" Padding="10"
-                  IsVisible="{Binding IsDeleteConfirmationPending}">
-            <StackPanel Spacing="8">
-              <TextBlock Text="Delete this tutorial permanently? This cannot be undone." TextWrapping="Wrap"/>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="Delete tutorial" Command="{Binding ConfirmDeleteTutorialCommand}"
-                        IsEnabled="{Binding !IsTutorialManagementBusy}"/>
-                <Button Content="Keep tutorial" Command="{Binding CancelDeleteTutorialCommand}"/>
-              </StackPanel>
-            </StackPanel>
-          </Border>
-          <TextBlock Text="No tutorials match these filters." Classes="muted"
-                     IsVisible="{Binding !HasTutorials}"/>
-          <ListBox Classes="tutorials" ItemsSource="{Binding Tutorials}"
-                   SelectedItem="{Binding SelectedTutorial, Mode=TwoWay}"
-                   Background="Transparent" BorderThickness="0" MaxHeight="320"
-                   AutomationProperties.Name="Tutorial search results">
-            <ListBox.ItemTemplate>
-              <DataTemplate>
-                <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,0,0,1" Padding="10">
-                  <StackPanel Spacing="5">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding Description}" Classes="muted" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding RelationalTags}" Classes="muted" FontSize="12"/>
-                    <Border Background="{DynamicResource AppInsetBrush}" CornerRadius="4"
-                            Padding="6,2" HorizontalAlignment="Left">
-                      <TextBlock Text="{Binding MatchType}" FontSize="12" FontWeight="SemiBold"/>
-                    </Border>
-                    <TextBlock Text="{Binding MatchReason}" Classes="muted" TextWrapping="Wrap"/>
-                  </StackPanel>
-                </Border>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-          <Border Background="{DynamicResource AppSurfaceBrush}"
-                  BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
-                  CornerRadius="8" Padding="14" IsVisible="{Binding HasSelectedTutorial}">
-            <StackPanel Spacing="8">
-              <TextBlock Text="{Binding SelectedTutorial.Title}" FontSize="18" FontWeight="SemiBold"
-                         TextWrapping="Wrap"/>
-              <TextBlock Text="{Binding SelectedTutorial.MatchReason}" Classes="muted" TextWrapping="Wrap"/>
-              <TextBlock Text="{Binding SelectedTutorial.Description}" TextWrapping="Wrap"/>
-              <TextBlock Text="Steps" FontWeight="SemiBold"/>
-              <TextBlock Text="{Binding SelectedTutorial.StepByStepInstructions}" TextWrapping="Wrap"/>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-      </Border>
-
-      <!-- Personal notes are autosaved locally and remain separate from imported training content. -->
       <Border Classes="panel">
         <StackPanel Spacing="12">
-          <TextBlock Text="My Notes" FontSize="18" FontWeight="SemiBold"/>
-          <TextBlock Text="Notes are saved automatically on this computer."
-                     FontSize="13" Opacity="0.7"/>
-          <TextBox Text="{Binding Notes, Mode=TwoWay}"
-                   PlaceholderText="Write your own notes here..."
-                   AcceptsReturn="True" TextWrapping="Wrap"
-                   MinHeight="180" FontSize="15"
-                   AutomationProperties.Name="Personal security notes"/>
-          <TextBlock Text="{Binding NotesSaveStatus}" Classes="muted" FontSize="12"
-                     AutomationProperties.Name="Notes autosave status"/>
+          <TextBlock Text="SOC analyst reference links" FontSize="20" FontWeight="SemiBold"/>
+          <TextBlock Text="Use these primary sources to research vulnerabilities, attacker behavior, and response guidance."
+                     Classes="muted" TextWrapping="Wrap"/>
+          <HyperlinkButton Content="OWASP Top 10 — web application risks"
+                           NavigateUri="https://owasp.org/www-project-top-ten/"
+                           AutomationProperties.Name="Open the official OWASP Top 10 website"/>
+          <HyperlinkButton Content="CISA Known Exploited Vulnerabilities Catalog"
+                           NavigateUri="https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+                           AutomationProperties.Name="Open the CISA Known Exploited Vulnerabilities Catalog"/>
+          <HyperlinkButton Content="NIST National Vulnerability Database"
+                           NavigateUri="https://nvd.nist.gov/"
+                           AutomationProperties.Name="Open the NIST National Vulnerability Database"/>
+          <HyperlinkButton Content="CVE Program — vulnerability identifiers"
+                           NavigateUri="https://www.cve.org/"
+                           AutomationProperties.Name="Open the CVE Program website"/>
+          <HyperlinkButton Content="MITRE ATT&amp;CK — adversary tactics and techniques"
+                           NavigateUri="https://attack.mitre.org/"
+                           AutomationProperties.Name="Open the MITRE ATT&amp;CK website"/>
+          <HyperlinkButton Content="NIST Cybersecurity Framework"
+                           NavigateUri="https://www.nist.gov/cyberframework"
+                           AutomationProperties.Name="Open the NIST Cybersecurity Framework website"/>
+          <HyperlinkButton Content="FIRST CVSS — vulnerability severity scoring"
+                           NavigateUri="https://www.first.org/cvss/"
+                           AutomationProperties.Name="Open the FIRST CVSS website"/>
         </StackPanel>
       </Border>
 

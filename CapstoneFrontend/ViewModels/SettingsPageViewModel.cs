@@ -47,7 +47,12 @@ namespace CapstoneFrontend.ViewModels
         private readonly ApiClient _apiClient;
         // These lists are binding sources; the API still validates server-owned values such as exercise difficulty.
         public List<string> Theme { get; } = new() { "System", "Light", "Dark" };
-        public List<string> Filter { get; } = new() { "Newest first", "Title A to Z", "Title Z to A", "Host A to Z", "Host Z to A" };
+        public List<string> Filter { get; } = new()
+        {
+            "Newest first", "ID low to high", "ID high to low", "Title A to Z", "Title Z to A",
+            "Severity low to high", "Severity high to low", "Status A to Z", "Status Z to A",
+            "Host A to Z", "Host Z to A"
+        };
         public List<string> Priority { get; } = new() { "All", "Severe", "High", "Medium", "Low", "Info", "Unknown" };
         public List<string> Status { get; } = new() { "Active", "Remediated", "False Positive", "Accepted Risk", "Resolved", "All" };
         public List<string> Density { get; } = new() { "Comfortable", "Compact" };
@@ -72,6 +77,13 @@ namespace CapstoneFrontend.ViewModels
 
         [ObservableProperty] private string _statusMessage = "";
         [ObservableProperty] private bool _isClearConfirmationPending;
+
+        private HomePageViewModel? _homePage;
+        public HomePageViewModel? HomePage
+        {
+            get => _homePage;
+            set => SetProperty(ref _homePage, value);
+        }
 
         // Hide the initial action while confirmation is open to reduce accidental double-submission.
         public bool ShowClearActions => !IsClearConfirmationPending;

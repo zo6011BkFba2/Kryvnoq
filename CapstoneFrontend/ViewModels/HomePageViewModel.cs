@@ -31,6 +31,8 @@ public partial class HomePageViewModel : ViewModelBase
     private CancellationTokenSource? _chatCancellationSource;
     private int _independentBusyOperationCount;
     private string? _selectedScanPath;
+    private bool _isRefreshingTickets;
+    private bool _isPersistingSortMode;
 
     // Keep only the active page in the bound collection; the API owns filtering and paging over large scans.
     public ObservableCollection<Ticket> Tickets { get; } = [];
@@ -38,6 +40,7 @@ public partial class HomePageViewModel : ViewModelBase
     public ObservableCollection<ChatMessage> ChatMessages { get; } = [];
     // Limit local history to recent imports so it remains useful without growing indefinitely.
     public ObservableCollection<ScanImportHistoryEntry> ImportHistory { get; } = [];
+    public InfomationPageViewModel? GlobalNotesViewModel { get; }
     // Keep the choices aligned with the API's accepted statuses; Resolved remains for older records.
     public List<string> Dispositions { get; } = ["Active", "Remediated", "False Positive", "Accepted Risk", "Resolved"];
     // MainViewModel handles this event because only it owns both page view models and tab navigation.
@@ -96,6 +99,9 @@ public partial class HomePageViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool _isInspectorOpen;
+
+    [ObservableProperty]
+    private bool _isGlobalNotesOpen;
 
     [ObservableProperty]
     private string _selectedDisposition = "Active";
@@ -164,14 +170,16 @@ public partial class HomePageViewModel : ViewModelBase
     public string ChatStatusMessage { get; private set; } = "";
 
     // Share settings and the API client with other tabs so defaults and connection behavior stay consistent.
-    public HomePageViewModel(ApiClient apiClient, SettingsPageViewModel settings)
+    public HomePageViewModel(ApiClient apiClient, SettingsPageViewModel settings, InfomationPageViewModel? information = null)
     {
         _apiClient = apiClient;
         _settings = settings;
+        GlobalNotesViewModel = information;
         _priorityFilter = settings.DefaultPriorityFilter;
         _statusFilter = settings.DefaultStatusFilter;
         _sortMode = GetSortToken(settings.DefaultSort);
         IsChatVisible = settings.ChatAssistantEnabled;
+        IsChatExpanded = IsChatVisible;
         settings.PropertyChanged += OnSettingsChanged;
         settings.DataCleared += OnDataCleared;
         LoadChatHistory();
@@ -182,7 +190,17 @@ public partial class HomePageViewModel : ViewModelBase
     partial void OnSearchTextChanged(string value) => _ = SearchDebouncedAsync();
     partial void OnSelectedTicketChanged(Ticket? value)
     {
+        if (value is null && _isRefreshingTickets)
+            return;
+
         HasSelectedTicket = value is not null;
+        if (!_isRefreshingTickets)
+        {
+            IsInspectorOpen = value is not null;
+            IsGlobalNotesOpen = false;
+            if (value is not null)
+                IsChatExpanded = false;
+        }
         SelectedDisposition = value?.Status switch
         {
             null or "Open" => "Active",
@@ -386,7 +404,34 @@ public partial class HomePageViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleChat()
     {
-        IsChatExpanded = !IsChatExpanded;
+        IsChatExpanded = IsChatVisible && !IsChatExpanded;
+        if (IsChatExpanded)
+        {
+            IsInspectorOpen = false;
+            IsGlobalNotesOpen = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleInspector()
+    {
+        IsInspectorOpen = !IsInspectorOpen;
+        if (IsInspectorOpen)
+        {
+            IsChatExpanded = false;
+            IsGlobalNotesOpen = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleGlobalNotes()
+    {
+        IsGlobalNotesOpen = !IsGlobalNotesOpen;
+        if (IsGlobalNotesOpen)
+        {
+            IsInspectorOpen = false;
+            IsChatExpanded = false;
+        }
     }
 
     // Do not load tutorial content in Home; the owning page receives the selected finding and applies its own filters.
@@ -505,6 +550,7 @@ public partial class HomePageViewModel : ViewModelBase
             "HostDesc" => "host-desc",
             _ => "newest"
         };
+        PersistSelectedSort();
         await ApplySortAsync();
     }
 
@@ -525,6 +571,7 @@ public partial class HomePageViewModel : ViewModelBase
 
         var ascending = !_sortMode.Equals($"{key}-asc", StringComparison.OrdinalIgnoreCase);
         _sortMode = $"{key}-{(ascending ? "asc" : "desc")}";
+        PersistSelectedSort();
         return ApplySortAsync();
     }
 
@@ -658,14 +705,33 @@ public partial class HomePageViewModel : ViewModelBase
             v.TriageNote,
             GetTicketRowPadding())).ToList();
 
-        Tickets.Clear();
-        foreach (var ticket in _allTickets)
-            Tickets.Add(ticket);
+        var selectedTicketId = SelectedTicket?.Id;
+        _isRefreshingTickets = true;
+        try
+        {
+            Tickets.Clear();
+            foreach (var ticket in _allTickets)
+                Tickets.Add(ticket);
+
+            if (selectedTicketId is not null)
+                SelectedTicket = Tickets.FirstOrDefault(ticket => ticket.Id == selectedTicketId);
+        }
+        finally
+        {
+            _isRefreshingTickets = false;
+        }
         IsEmpty = Tickets.Count == 0;
 
-        var selectedTicketId = SelectedTicket?.Id;
-        if (selectedTicketId is not null)
-            SelectedTicket = Tickets.FirstOrDefault(ticket => ticket.Id == selectedTicketId);
+        if (selectedTicketId is not null && SelectedTicket is null)
+        {
+            HasSelectedTicket = false;
+            IsInspectorOpen = false;
+            IsGlobalNotesOpen = false;
+            TriageNote = "";
+            OnPropertyChanged(nameof(SelectedDescription));
+            OnPropertyChanged(nameof(SelectedEvidence));
+            OnPropertyChanged(nameof(SelectedRemediation));
+        }
 
     }
 
@@ -726,6 +792,8 @@ public partial class HomePageViewModel : ViewModelBase
                     Tickets[index] = Tickets[index] with { RowPadding = GetTicketRowPadding() };
                 break;
             case nameof(SettingsPageViewModel.DefaultSort):
+                if (_isPersistingSortMode)
+                    break;
                 _sortMode = GetSortToken(_settings.DefaultSort);
                 OnPropertyChanged(nameof(IdSortLabel));
                 OnPropertyChanged(nameof(VulnerabilitySortLabel));
@@ -747,6 +815,11 @@ public partial class HomePageViewModel : ViewModelBase
                 break;
             case nameof(SettingsPageViewModel.ChatAssistantEnabled):
                 IsChatVisible = _settings.ChatAssistantEnabled;
+                if (!IsChatVisible)
+                {
+                    IsChatExpanded = false;
+                    IsInspectorOpen = !IsGlobalNotesOpen && HasSelectedTicket;
+                }
                 break;
             case nameof(SettingsPageViewModel.ChatUsesSelectedVulnerability):
                 OnPropertyChanged(nameof(IsVulnerabilityContextAttached));
@@ -757,19 +830,53 @@ public partial class HomePageViewModel : ViewModelBase
 
     private static string GetSortToken(string? sort) => sort switch
     {
+        "ID low to high" => "id-asc",
+        "ID high to low" => "id-desc",
         "Title A to Z" => "title-asc",
         "Title Z to A" => "title-desc",
+        "Severity low to high" => "severity-asc",
+        "Severity high to low" => "severity-desc",
+        "Status A to Z" => "status-asc",
+        "Status Z to A" => "status-desc",
         "Host A to Z" => "host-asc",
         "Host Z to A" => "host-desc",
         _ => "newest"
     };
+
+    private void PersistSelectedSort()
+    {
+        var selectedSort = _sortMode switch
+        {
+            "id-asc" => "ID low to high",
+            "id-desc" => "ID high to low",
+            "title-asc" => "Title A to Z",
+            "title-desc" => "Title Z to A",
+            "severity-asc" => "Severity low to high",
+            "severity-desc" => "Severity high to low",
+            "status-asc" => "Status A to Z",
+            "status-desc" => "Status Z to A",
+            "host-asc" => "Host A to Z",
+            "host-desc" => "Host Z to A",
+            _ => "Newest first"
+        };
+
+        _isPersistingSortMode = true;
+        try
+        {
+            _settings.DefaultSort = selectedSort;
+        }
+        finally
+        {
+            _isPersistingSortMode = false;
+        }
+    }
 
     private string GetSortLabel(string label, string key)
     {
         if (!_sortMode.StartsWith($"{key}-", StringComparison.OrdinalIgnoreCase))
             return label;
 
-        var direction = _sortMode.EndsWith("-asc", StringComparison.OrdinalIgnoreCase) ? "▲" : "▼";
+        var direction = _sortMode.EndsWith("-asc", StringComparison.OrdinalIgnoreCase) ? "▼" : "▲";
         return $"{label} {direction}";
     }
 

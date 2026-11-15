@@ -77,7 +77,7 @@
 
       <!-- Chat Panel -->
       <Style Selector="Border.chatPanel">
-        <Setter Property="Width" Value="380"/>
+        <Setter Property="Width" Value="360"/>
         <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1,0,0,0"/>
@@ -107,6 +107,24 @@
     </Style>
     <Style Selector="Border.inspectorDrawer.collapsed">
       <Setter Property="Width" Value="0"/>
+    </Style>
+    <Style Selector="RadioButton.sidebarTab">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="MinWidth" Value="68"/>
+      <Setter Property="MinHeight" Value="44"/>
+      <Setter Property="Padding" Value="4"/>
+    </Style>
+    <Style Selector="RadioButton.sidebarTab:checked">
+      <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+    </Style>
+    <Style Selector="RadioButton.sidebarTab:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+      <Setter Property="BorderThickness" Value="2"/>
     </Style>
 
       <!-- Text Bubbles -->
@@ -190,30 +208,6 @@
                  AutomationProperties.Name="Scan import preview status"/>
       <Button Content="Confirm import" Command="{Binding ConfirmImportCommand}"
               IsVisible="{Binding HasImportPreview}" IsEnabled="{Binding CanInteract}" HorizontalAlignment="Left"/>
-      <TextBlock Text="Recent imports" FontWeight="SemiBold" Margin="0,16,0,0"/>
-      <TextBlock Text="No scans imported yet." Classes="muted" IsVisible="{Binding IsImportHistoryEmpty}"/>
-      <ItemsControl ItemsSource="{Binding ImportHistory}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="m:ScanImportHistoryEntry">
-            <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="6">
-              <Grid ColumnDefinitions="*,Auto">
-                <StackPanel>
-                  <TextBlock Text="{Binding FileName}" FontWeight="SemiBold"/>
-                  <TextBlock Text="{Binding ImportedAt}" Classes="muted" FontSize="11"/>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding ImportedRows}"/>
-                  <TextBlock Text="new" Classes="muted"/>
-                  <TextBlock Text="{Binding DuplicateRows}"/>
-                  <TextBlock Text="duplicates" Classes="muted"/>
-                  <TextBlock Text="{Binding SkippedRows}"/>
-                  <TextBlock Text="skipped" Classes="muted"/>
-                </StackPanel>
-              </Grid>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4"
                    AutomationProperties.Name="Dashboard loading"/>
       <TextBlock Text="{Binding StatusMessage}" Classes="muted" AutomationProperties.Name="Dashboard status"/>
@@ -361,144 +355,171 @@
     </StackPanel>
   </ScrollViewer>
 
-  <!-- Overlay inspector preserves the queue's scroll position and width while analysts review a selected finding. -->
-  <Border Grid.Column="0" x:Name="InspectorDrawer" Classes="inspectorDrawer"
-          Classes.collapsed="{Binding !IsInspectorOpen}"
-          IsHitTestVisible="{Binding IsInspectorOpen}" Focusable="True"
-          AutomationProperties.Name="Selected vulnerability details">
-    <Grid RowDefinitions="Auto,*">
-      <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-          <TextBlock Text="Finding details" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
-          <Button Grid.Column="1" Content="View related tutorials" Command="{Binding ViewRelatedTutorialsCommand}"
-                  IsEnabled="{Binding HasSelectedTicket}" AutomationProperties.Name="View tutorials related to this finding"/>
-          <Button Grid.Column="2" Content="Close" Click="OnInspectorToggleClick"
-                  AutomationProperties.Name="Close finding details"/>
+  <!-- The dashboard keeps its own column; the persistent rail switches one shared details pane. -->
+  <Grid Grid.Column="1" ColumnDefinitions="360,80">
+    <Border Grid.Column="1" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1,0,0,0"
+            Background="{DynamicResource AppPanelBrush}" Padding="4,12">
+      <StackPanel Spacing="8">
+        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" Content="AI"
+                     IsVisible="{Binding IsChatVisible}"
+                     IsChecked="{Binding IsChatExpanded, Mode=OneWay}"
+                     Command="{Binding ToggleChatCommand}"
+                     AutomationProperties.Name="Show AI tutor"/>
+        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" Content="Notes"
+                     IsChecked="{Binding IsGlobalNotesOpen, Mode=OneWay}"
+                     Command="{Binding ToggleGlobalNotesCommand}"
+                     AutomationProperties.Name="Open global security notes"/>
+        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" Content="Find"
+                     IsChecked="{Binding IsInspectorOpen, Mode=OneWay}"
+                     Command="{Binding ToggleInspectorCommand}"
+                     IsEnabled="{Binding HasSelectedTicket}"
+                     AutomationProperties.Name="Show selected vulnerability details"/>
+      </StackPanel>
+    </Border>
+
+    <Grid Grid.Column="0">
+      <!-- Finding details and AI share this column, so neither can cover the dashboard or each other. -->
+      <Border x:Name="InspectorDrawer" Classes="inspectorDrawer"
+              IsVisible="{Binding IsInspectorOpen}" Focusable="True"
+              AutomationProperties.Name="Selected vulnerability details">
+        <Grid RowDefinitions="Auto,*">
+          <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,0,0,1" Padding="12,10">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Text="Selected vulnerability" FontSize="17" FontWeight="SemiBold"
+                           VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <Button Grid.Column="1" Content="Close" Click="OnInspectorToggleClick"
+                        AutomationProperties.Name="Close finding details"/>
+              </Grid>
+              <Button Content="View related tutorials" Command="{Binding ViewRelatedTutorialsCommand}"
+                      IsEnabled="{Binding HasSelectedTicket}" HorizontalAlignment="Left"
+                      AutomationProperties.Name="View tutorials related to this finding"/>
+            </StackPanel>
+          </Border>
+
+          <ScrollViewer Grid.Row="1" Padding="16,12">
+            <StackPanel Spacing="16">
+              <TextBlock Text="Select a finding in the list to inspect it." Classes="muted"
+                         IsVisible="{Binding NoSelectedTicket}"/>
+              <StackPanel Spacing="6" IsVisible="{Binding HasSelectedTicket}">
+                <TextBlock Text="Summary &amp; severity" FontSize="16" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding SelectedTicket.Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding SelectedTicket.Host}" Classes="muted" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding SelectedTicket.Priority}" FontWeight="SemiBold"/>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Text="Plugin ID:" Classes="muted"/>
+                  <TextBlock Text="{Binding SelectedTicket.PluginId}" Classes="muted"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Text="CVE:" Classes="muted"/>
+                  <TextBlock Text="{Binding SelectedTicket.Cve}" Classes="muted"/>
+                </StackPanel>
+                <TextBlock Text="{Binding SelectedDescription}" TextWrapping="Wrap"/>
+              </StackPanel>
+              <StackPanel Spacing="6" IsVisible="{Binding HasSelectedTicket}">
+                <TextBlock Text="Remediation steps" FontSize="16" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding SelectedRemediation}" TextWrapping="Wrap"/>
+              </StackPanel>
+              <Expander Header="Technical evidence" IsExpanded="False"
+                        AutomationProperties.Name="Expand technical scan evidence">
+                <Border Background="{DynamicResource AppChatBubbleBrush}" CornerRadius="6" Padding="10" Margin="0,8,0,0">
+                  <TextBlock Text="{Binding SelectedEvidence}" TextWrapping="Wrap"/>
+                </Border>
+              </Expander>
+              <StackPanel Spacing="8" IsVisible="{Binding HasSelectedTicket}">
+                <TextBlock Text="Triage disposition &amp; notes" FontSize="16" FontWeight="SemiBold"/>
+                <ComboBox ItemsSource="{Binding Dispositions}"
+                          SelectedItem="{Binding SelectedDisposition, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch" IsEnabled="{Binding HasSelectedTicket}"
+                          AutomationProperties.Name="Vulnerability disposition"/>
+                <TextBox Text="{Binding TriageNote, Mode=TwoWay}"
+                         PlaceholderText="Explain why this disposition was chosen."
+                         AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
+                         IsEnabled="{Binding HasSelectedTicket}"
+                         AutomationProperties.Name="Triage note"/>
+                <Button Content="Save triage update" Command="{Binding SaveTriageCommand}"
+                        IsEnabled="{Binding HasSelectedTicket}" HorizontalAlignment="Left"/>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
         </Grid>
       </Border>
-      <ScrollViewer Grid.Row="1" Padding="16,12">
-        <StackPanel Spacing="16">
-          <TextBlock Text="Select a finding in the list to inspect it." Classes="muted"
-                     IsVisible="{Binding NoSelectedTicket}"/>
-          <StackPanel Spacing="6" IsVisible="{Binding HasSelectedTicket}">
-            <TextBlock Text="Summary &amp; severity" FontSize="16" FontWeight="SemiBold"/>
-            <TextBlock Text="{Binding SelectedTicket.Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
-            <TextBlock Text="{Binding SelectedTicket.Host}" Classes="muted" TextWrapping="Wrap"/>
-            <TextBlock Text="{Binding SelectedTicket.Priority}" FontWeight="SemiBold"/>
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <TextBlock Text="Plugin ID:" Classes="muted"/>
-              <TextBlock Text="{Binding SelectedTicket.PluginId}" Classes="muted"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <TextBlock Text="CVE:" Classes="muted"/>
-              <TextBlock Text="{Binding SelectedTicket.Cve}" Classes="muted"/>
-            </StackPanel>
-            <TextBlock Text="{Binding SelectedDescription}" TextWrapping="Wrap"/>
-          </StackPanel>
-          <StackPanel Spacing="6" IsVisible="{Binding HasSelectedTicket}">
-            <TextBlock Text="Remediation steps" FontSize="16" FontWeight="SemiBold"/>
-            <TextBlock Text="{Binding SelectedRemediation}" TextWrapping="Wrap"/>
-          </StackPanel>
-          <Expander Header="Technical evidence" IsExpanded="False"
-                    AutomationProperties.Name="Expand technical scan evidence">
-            <Border Background="{DynamicResource AppChatBubbleBrush}" CornerRadius="6" Padding="10" Margin="0,8,0,0">
-              <TextBlock Text="{Binding SelectedEvidence}" TextWrapping="Wrap"/>
-            </Border>
-          </Expander>
-          <StackPanel Spacing="8" IsVisible="{Binding HasSelectedTicket}">
-            <TextBlock Text="Triage disposition &amp; notes" FontSize="16" FontWeight="SemiBold"/>
-            <ComboBox ItemsSource="{Binding Dispositions}"
-                      SelectedItem="{Binding SelectedDisposition, Mode=TwoWay}"
-                      HorizontalAlignment="Stretch" IsEnabled="{Binding HasSelectedTicket}"
-                      AutomationProperties.Name="Vulnerability disposition"/>
-            <TextBox Text="{Binding TriageNote, Mode=TwoWay}"
-                     PlaceholderText="Explain why this disposition was chosen."
-                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
-                     IsEnabled="{Binding HasSelectedTicket}"
-                     AutomationProperties.Name="Triage note"/>
-            <Button Content="Save triage update" Command="{Binding SaveTriageCommand}"
-                    IsEnabled="{Binding HasSelectedTicket}" HorizontalAlignment="Left"/>
-          </StackPanel>
+
+      <Border Classes="inspectorDrawer" IsVisible="{Binding IsGlobalNotesOpen}"
+              AutomationProperties.Name="Global security notes">
+        <StackPanel Margin="16" Spacing="12">
+          <TextBlock Text="Global notes" FontSize="20" FontWeight="SemiBold"/>
+          <TextBlock Text="Notes are saved automatically on this computer."
+                     Classes="muted" TextWrapping="Wrap"/>
+          <TextBox Text="{Binding GlobalNotesViewModel.Notes, Mode=TwoWay}"
+                   PlaceholderText="Write notes for yourself or your team..."
+                   AcceptsReturn="True" TextWrapping="Wrap" MinHeight="220"
+                   AutomationProperties.Name="Global security notes editor"/>
+          <TextBlock Text="{Binding GlobalNotesViewModel.NotesSaveStatus}" Classes="muted"
+                     AutomationProperties.Name="Global notes autosave status"/>
         </StackPanel>
-      </ScrollViewer>
+      </Border>
+
+      <!-- Tutor content is shown only when enabled and selected from the sidebar. -->
+      <Border Classes="chatPanel" IsVisible="{Binding IsChatExpanded}">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <Border Grid.Row="0" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
+                  BorderThickness="0,0,0,1" Padding="12,10">
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Text="AI Tutor" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" Classes="small" Content="Close" Command="{Binding ToggleChatCommand}"
+                        AutomationProperties.Name="Close AI tutor"/>
+              </Grid>
+              <TextBlock Text="{Binding TutorContextStatusText}" Classes="muted"
+                         AutomationProperties.Name="Selected vulnerability prompt context"/>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Classes="small" Content="Clear" Command="{Binding ClearChatCommand}"/>
+                <Button Classes="small" Content="Defaults" Command="{Binding ResetTutorDefaultsCommand}"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <ScrollViewer Grid.Row="1" Padding="16,8">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Educational guidance only. Perform remediation only in an isolated training sandbox."
+                         Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+              <TextBlock Text="No messages yet. Ask about the selected vulnerability." Classes="muted"
+                         TextWrapping="Wrap" IsVisible="{Binding IsChatEmpty}"/>
+              <ItemsControl ItemsSource="{Binding ChatMessages}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:ChatMessage">
+                    <Border Classes="bubble" Tag="{Binding Role}">
+                      <TextBlock Text="{Binding Content}" TextWrapping="Wrap"/>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsChatBusy}" Height="4"/>
+              <TextBlock Text="{Binding ChatStatusMessage}" Classes="muted" TextWrapping="Wrap"
+                         AutomationProperties.Name="AI tutor status"/>
+              <TextBlock Text="{Binding ChatErrorMessage}" Foreground="{DynamicResource AppErrorBrush}"
+                         TextWrapping="Wrap" AutomationProperties.Name="AI tutor error"/>
+            </StackPanel>
+          </ScrollViewer>
+
+          <Border Grid.Row="2" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
+                  BorderThickness="0,1,0,0" Padding="12">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+              <TextBox Text="{Binding ChatInput, Mode=TwoWay}" PlaceholderText="Enter your message"
+                       AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="120"
+                       CornerRadius="8" AutomationProperties.Name="AI tutor message"/>
+              <Button Grid.Column="1" Content="Send" Command="{Binding SendChatCommand}"
+                      IsEnabled="{Binding CanSendChat}" VerticalAlignment="Bottom"/>
+              <Button Grid.Column="2" Content="Stop" Command="{Binding StopChatCommand}"
+                      IsVisible="{Binding IsChatBusy}" VerticalAlignment="Bottom"
+                      AutomationProperties.Name="Stop AI tutor response"/>
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
     </Grid>
-  </Border>
-  
-   <!-- Optional tutor panel; attached finding context is explicitly shown in its header. -->
-  <Border Grid.Column="1" Classes="chatPanel"
-          Classes.collapsed="{Binding !IsChatExpanded}"
-          IsVisible="{Binding IsChatVisible}">
-    <Grid>
-
-      <!-- Collapsed: slim tab to reopen -->
-      <Button Classes="small" Content="AI" HorizontalAlignment="Center" VerticalAlignment="Top"
-              Margin="0,12,0,0" Command="{Binding ToggleChatCommand}"
-              IsVisible="{Binding !IsChatExpanded}"
-              AutomationProperties.Name="Open AI tutor"/>
-
-      <!-- Expanded: full chat -->
-      <Grid Width="380" HorizontalAlignment="Left" RowDefinitions="Auto,*,Auto"
-            IsVisible="{Binding IsChatExpanded}">
-
-        <!-- Header -->
-        <Border Grid.Row="0" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
-                BorderThickness="0,0,0,1" Padding="16,12">
-           <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
-            <TextBlock Text="AI Tutor" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
-             <TextBlock Grid.Column="1" Text="{Binding TutorContextStatusText}" Classes="muted"
-                        VerticalAlignment="Center" Margin="0,0,8,0"
-                        AutomationProperties.Name="Selected vulnerability prompt context"/>
-             <Button Grid.Column="2" Classes="small" Content="Clear" Command="{Binding ClearChatCommand}"/>
-             <Button Grid.Column="3" Classes="small" Content="Defaults" Command="{Binding ResetTutorDefaultsCommand}"/>
-             <Button Grid.Column="4" Classes="small" Content="›" Command="{Binding ToggleChatCommand}"
-                     AutomationProperties.Name="Collapse AI tutor panel"/>
-          </Grid>
-        </Border>
-
-        <!-- Messages -->
-        <ScrollViewer Grid.Row="1" Padding="16,8">
-          <StackPanel Spacing="8">
-            <TextBlock Text="Educational guidance only. Perform remediation only in an isolated training sandbox."
-                       Classes="muted" FontSize="11" TextWrapping="Wrap"/>
-            <TextBlock Text="No messages yet. Ask about the selected vulnerability." Classes="muted"
-                       TextWrapping="Wrap" IsVisible="{Binding IsChatEmpty}"/>
-
-            <ItemsControl ItemsSource="{Binding ChatMessages}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="m:ChatMessage">
-                  <Border Classes="bubble" Tag="{Binding Role}">
-                    <TextBlock Text="{Binding Content}" TextWrapping="Wrap"/>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsChatBusy}" Height="4"/>
-            <TextBlock Text="{Binding ChatStatusMessage}" Classes="muted" TextWrapping="Wrap"
-                       AutomationProperties.Name="AI tutor status"/>
-            <TextBlock Text="{Binding ChatErrorMessage}" Foreground="{DynamicResource AppErrorBrush}"
-                       TextWrapping="Wrap" AutomationProperties.Name="AI tutor error"/>
-          </StackPanel>
-        </ScrollViewer>
-
-        <!-- Input -->
-        <Border Grid.Row="2" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
-                BorderThickness="0,1,0,0" Padding="12">
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-            <TextBox Text="{Binding ChatInput, Mode=TwoWay}" PlaceholderText="Enter your message"
-                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="120"
-                     CornerRadius="8" AutomationProperties.Name="AI tutor message"/>
-            <Button Grid.Column="1" Content="Send" Command="{Binding SendChatCommand}"
-                    IsEnabled="{Binding CanSendChat}" VerticalAlignment="Bottom"/>
-            <Button Grid.Column="2" Content="Stop" Command="{Binding StopChatCommand}"
-                    IsVisible="{Binding IsChatBusy}" VerticalAlignment="Bottom"
-                    AutomationProperties.Name="Stop AI tutor response"/>
-          </Grid>
-        </Border>
-      </Grid>
-
-    </Grid>
-  </Border>
+  </Grid>
 </Grid>
     
 </UserControl>
