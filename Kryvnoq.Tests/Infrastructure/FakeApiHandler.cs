@@ -19,7 +19,12 @@ internal sealed class FakeApiHandler(
         CancellationToken cancellationToken)
     {
         await _requests.Writer.WriteAsync(
-            new ObservedRequest(request.RequestUri!.PathAndQuery, cancellationToken), cancellationToken);
+            new ObservedRequest(
+                request.RequestUri!.PathAndQuery,
+                cancellationToken,
+                request.Method,
+                request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken)),
+            cancellationToken);
         var requestNumber = Interlocked.Increment(ref _requestCount);
         return await respond(requestNumber, request, cancellationToken);
     }
@@ -30,4 +35,4 @@ internal sealed class FakeApiHandler(
     };
 }
 
-internal sealed record ObservedRequest(string Url, CancellationToken CancellationToken);
+internal sealed record ObservedRequest(string Url, CancellationToken CancellationToken, HttpMethod Method, string Body);

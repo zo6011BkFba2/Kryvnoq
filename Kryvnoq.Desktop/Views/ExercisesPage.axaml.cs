@@ -1,4 +1,7 @@
 using System;
+using System.IO;
+using System.IO.Compression;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
@@ -15,7 +18,7 @@ namespace Kryvnoq.Desktop.Views
             InitializeComponent();
         }
 
-        private async void OnImportTutorialsClick(object? sender, RoutedEventArgs e)
+        private async void OnImportModuleContentClick(object? sender, RoutedEventArgs e)
         {
             if (DataContext is not ExercisesPageViewModel viewModel)
                 return;
@@ -28,47 +31,9 @@ namespace Kryvnoq.Desktop.Views
 
                 var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                 {
-                    Title = "Import tutorials",
+                    Title = "Import training module content",
                     AllowMultiple = false,
-                    FileTypeFilter = [new FilePickerFileType("Tutorial JSON or CSV") { Patterns = ["*.json", "*.csv"] }]
-                });
-                if (files.Count == 0)
-                    return;
-
-                var path = files[0].TryGetLocalPath();
-                if (string.IsNullOrWhiteSpace(path))
-                {
-                    viewModel.TutorialHubViewModel.TutorialErrorMessage = "The selected file is not available as a local file.";
-                    return;
-                }
-
-                await viewModel.ImportTutorialsAsync(path);
-            }
-            catch (Exception ex)
-            {
-                viewModel.TutorialHubViewModel.TutorialErrorMessage = $"Could not select the tutorial file: {ex.Message}";
-            }
-        }
-
-        private async void OnImportExercisesClick(object? sender, RoutedEventArgs e)
-        {
-            if (DataContext is not ExercisesPageViewModel viewModel)
-                return;
-
-            try
-            {
-                var topLevel = TopLevel.GetTopLevel(this);
-                if (topLevel is null)
-                    return;
-
-                var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-                {
-                    Title = "Import exercises",
-                    AllowMultiple = false,
-                    FileTypeFilter =
-                    [
-                        new FilePickerFileType("Exercise JSON or CSV") { Patterns = ["*.json", "*.csv"] }
-                    ]
+                    FileTypeFilter = [new FilePickerFileType("Training module JSON or CSV") { Patterns = ["*.json", "*.csv"] }]
                 });
                 if (files.Count == 0)
                     return;
@@ -80,15 +45,15 @@ namespace Kryvnoq.Desktop.Views
                     return;
                 }
 
-                await viewModel.ImportExercisesAsync(path);
+                await viewModel.ImportTrainingModuleContentAsync(path);
             }
             catch (Exception ex)
             {
-                viewModel.ErrorMessage = $"Could not select the exercise file: {ex.Message}";
+                viewModel.ErrorMessage = $"Could not select module content: {ex.Message}";
             }
         }
 
-        private async void OnDownloadExerciseTemplateClick(object? sender, RoutedEventArgs e)
+        private async void OnDownloadModuleTemplatesClick(object? sender, RoutedEventArgs e)
         {
             if (DataContext is not ExercisesPageViewModel viewModel)
                 return;
@@ -101,56 +66,37 @@ namespace Kryvnoq.Desktop.Views
 
                 var destination = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
                 {
-                    Title = "Save exercise import template",
-                    SuggestedFileName = "kryvnoq-exercise-import-template.json",
-                    FileTypeChoices =
-                    [
-                        new FilePickerFileType("JSON file") { Patterns = ["*.json"] }
-                    ]
+                    Title = "Save training module templates",
+                    SuggestedFileName = "kryvnoq-module-templates.zip",
+                    FileTypeChoices = [new FilePickerFileType("ZIP archive") { Patterns = ["*.zip"] }]
                 });
                 if (destination is null)
                     return;
 
-                var bytes = await viewModel.DownloadExerciseImportTemplateAsync();
+                var tutorialTemplate = await viewModel.TutorialCatalog.DownloadTutorialImportTemplateAsync();
+                var exerciseTemplate = await viewModel.DownloadExerciseImportTemplateAsync();
+                using var archiveBytes = new MemoryStream();
+                using (var archive = new ZipArchive(archiveBytes, ZipArchiveMode.Create, leaveOpen: true))
+                {
+                    await AddTemplateAsync(archive, "tutorial-module-template.json", tutorialTemplate);
+                    await AddTemplateAsync(archive, "practice-module-template.json", exerciseTemplate);
+                }
+
                 await using var stream = await destination.OpenWriteAsync();
-                await stream.WriteAsync(bytes);
-                viewModel.ProgressMessage = "Exercise template saved.";
+                await stream.WriteAsync(archiveBytes.ToArray());
+                viewModel.ProgressMessage = "Module templates saved.";
             }
             catch (Exception ex)
             {
-                viewModel.ErrorMessage = $"Could not save the exercise template: {ex.Message}";
+                viewModel.ErrorMessage = $"Could not save module templates: {ex.Message}";
             }
         }
 
-        private async void OnDownloadTutorialTemplateClick(object? sender, RoutedEventArgs e)
+        private static async Task AddTemplateAsync(ZipArchive archive, string fileName, byte[] content)
         {
-            if (DataContext is not ExercisesPageViewModel viewModel)
-                return;
-
-            try
-            {
-                var topLevel = TopLevel.GetTopLevel(this);
-                if (topLevel is null)
-                    return;
-
-                var destination = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-                {
-                    Title = "Save tutorial import template",
-                    SuggestedFileName = "kryvnoq-tutorial-import-template.json",
-                    FileTypeChoices = [new FilePickerFileType("JSON file") { Patterns = ["*.json"] }]
-                });
-                if (destination is null)
-                    return;
-
-                var bytes = await viewModel.TutorialHubViewModel.DownloadTutorialImportTemplateAsync();
-                await using var stream = await destination.OpenWriteAsync();
-                await stream.WriteAsync(bytes);
-                viewModel.TutorialHubViewModel.TutorialStatusMessage = "Tutorial template saved.";
-            }
-            catch (Exception ex)
-            {
-                viewModel.TutorialHubViewModel.TutorialErrorMessage = $"Could not save the tutorial template: {ex.Message}";
-            }
+            var entry = archive.CreateEntry(fileName, CompressionLevel.Optimal);
+            await using var stream = entry.Open();
+            await stream.WriteAsync(content);
         }
 
     }

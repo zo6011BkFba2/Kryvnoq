@@ -32,11 +32,13 @@ $env:KRYVNOQ_API_URL = 'http://localhost:5102/'
 dotnet run --project .\Kryvnoq.Desktop\Kryvnoq.Desktop.csproj
 ```
 
-The API uses SQLite under `%LOCALAPPDATA%\Kryvnoq\API\app.db` by default (or an explicit `ConnectionStrings:DefaultConnection` setting), creates the database, and seeds the tutorial catalog at startup. On first startup after this change, if the old `app.db` exists beside the API, it is copied through SQLite's online backup API so committed WAL data is included; the original file is left in place as a precaution. Its startup schema initializer upgrades older prototype databases. Back up the database before upgrading; if a disposable local database is incompatible, stop the API and remove only the user-data `app.db` file to let it be recreated. Existing legacy `Mitigation` values are not copied to `Remediation`, because earlier versions could store evidence or descriptions there.
+The API uses SQLite under `%LOCALAPPDATA%\Kryvnoq\API\app.db` by default (or an explicit `ConnectionStrings:DefaultConnection` setting), creates the database, and seeds the default linked A01–A10 tutorial and exercise catalog on first startup. On first startup after this change, if the old `app.db` exists beside the API, it is copied through SQLite's online backup API so committed WAL data is included; the original file is left in place as a precaution. Its startup schema initializer upgrades older prototype databases. Back up the database before upgrading; if a disposable local database is incompatible, stop the API and remove only the user-data `app.db` file to let it be recreated. Existing legacy `Mitigation` values are not copied to `Remediation`, because earlier versions could store evidence or descriptions there.
 
-## Add and import training content
+## Unified Learn & Practice modules
 
-Use **Add new** in the Tutorial Hub on the Exercises page to create content. **Import from file** accepts JSON or CSV, up to 5 MB and 500 records per file. Use **Download template** in the app, or request `GET /api/tutorials/import-template` and `GET /api/exercises/import-template` from the API, for ready-to-edit JSON examples. Imports are validated before they are saved.
+The **Exercises** tab is the unified Learn & Practice workspace. A training module can contain a reference guide, a practice exercise, or both. Use **Manage Content → Add Module** to create a module; the guide and practice toggles support guide-only and practice-only content. Select a module and choose **Edit Module** in Manage Content to edit its guide and selected exercise together. The module list defaults to **Title ↑** (A–Z); use the sort control beside **Training modules** to reverse the name order. Deleting a guide-based module removes the guide and all linked exercises together after confirmation; deleting a standalone practice module removes that exercise.
+
+Use **Import Module Content** to select a tutorial or exercise JSON/CSV pack; Kryvnoq identifies the schema and validates the whole import. **Download Module Templates** saves both JSON examples in one ZIP archive. Imports are limited to 5 MB and 500 records per file. Exercises may be linked with `tutorialId` or, when unambiguous, `tutorialTitle`.
 
 Tutorial JSON is an array of objects. `title` is required; `description`, `stepByStepInstructions`, and `relationalTags` are optional. Tags are comma-separated values such as `A05,Injection` or a CVE identifier.
 
@@ -51,9 +53,13 @@ Tutorial JSON is an array of objects. `title` is required; `description`, `stepB
 ]
 ```
 
-Exercise JSON is also an array. `title`, `difficulty` (`Beginner`, `Intermediate`, or `Advanced`), `scenario`, `question`, `options`, `correctAnswer`, and `explanation` are required. `options` must contain at least two unique `{ "text": "...", "feedback": "..." }` choices; `correctAnswer` must exactly match one choice's text. `id` and `hint` are optional.
+Exercise JSON is also an array. `title`, `difficulty` (`Beginner`, `Intermediate`, or `Advanced`), `scenario`, `question`, `options`, `correctAnswer`, and `explanation` are required. `options` must contain at least two unique `{ "text": "...", "feedback": "..." }` choices; `correctAnswer` must exactly match one choice's text. `id` and `hint` are optional. `tutorialId` links by numeric database ID; alternatively `tutorialTitle` links by an exact, case-insensitive title when that title is unique.
 
-CSV headers are case-insensitive. Tutorial CSV requires `Title`; `Description`, `StepByStepInstructions`, and `RelationalTags` are optional. Exercise CSV requires `Title`, `Difficulty`, `Scenario`, `Question`, `OptionsJson`, `CorrectAnswer`, and `Explanation`; `Id` and `Hint` are optional. `OptionsJson` contains the same JSON option array described above and must be quoted and escaped according to standard CSV rules.
+CSV headers are case-insensitive. Tutorial CSV requires `Title`; `Description`, `StepByStepInstructions`, and `RelationalTags` are optional. Exercise CSV requires `Title`, `Difficulty`, `Scenario`, `Question`, `OptionsJson`, `CorrectAnswer`, and `Explanation`; `Id`, `Hint`, `TutorialId`, and `TutorialTitle` are optional. `OptionsJson` contains the same JSON option array described above and must be quoted and escaped according to standard CSV rules.
+
+## Developer and demo data
+
+Settings also offers a confirmed **Delete all training modules** action. It atomically removes every exercise and reference guide while retaining imported findings, through `DELETE /api/tutorials/modules`. When the API runs in the **Development** environment, Settings shows a **Developer & Demo Data** card. **Reset Training Catalog to Defaults** transactionally replaces tutorials and exercises with the default A01–A10 linked catalog while preserving imported findings. **Load Sample Scan Findings** adds five idempotent demo-only findings mapped across A01–A05; each finding is visibly marked `DEMO DATA` and uses synthetic evidence rather than performing a scan. These controls are backed by `GET /api/devtools/counts`, `POST /api/devtools/reset-training`, and `POST /api/devtools/seed-sample-scan`. The two POST endpoints reject requests outside Development.
 
 ## Configure Ollama (optional)
 

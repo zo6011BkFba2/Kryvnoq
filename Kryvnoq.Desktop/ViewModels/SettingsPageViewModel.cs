@@ -79,6 +79,10 @@ namespace Kryvnoq.Desktop.ViewModels
 
         [ObservableProperty] private string _statusMessage = "";
         [ObservableProperty] private bool _isClearConfirmationPending;
+        private bool _isClearPracticeModulesConfirmationPending;
+        [ObservableProperty] private bool _isDeveloperToolsVisible;
+        [ObservableProperty] private bool _isDeveloperActionBusy;
+        [ObservableProperty] private string _developerDataStatus = "";
 
         private HomePageViewModel? _homePage;
         public HomePageViewModel? HomePage
@@ -89,14 +93,54 @@ namespace Kryvnoq.Desktop.ViewModels
 
         // Hide the initial action while confirmation is open to reduce accidental double-submission.
         public bool ShowClearActions => !IsClearConfirmationPending;
+        public bool IsClearPracticeModulesConfirmationPending
+        {
+            get => _isClearPracticeModulesConfirmationPending;
+            private set
+            {
+                if (SetProperty(ref _isClearPracticeModulesConfirmationPending, value))
+                    OnPropertyChanged(nameof(ShowClearPracticeModulesActions));
+            }
+        }
+
         // Pages subscribe to these events rather than making Settings depend on particular view models.
         public event EventHandler? DataCleared;
+        public event EventHandler? TrainingContentChanged;
         public event EventHandler? ExerciseProgressResetRequested;
+        public event EventHandler? DeveloperDataChanged;
 
         partial void OnIsClearConfirmationPendingChanged(bool value) => OnPropertyChanged(nameof(ShowClearActions));
 
+        public bool ShowClearPracticeModulesActions => !IsClearPracticeModulesConfirmationPending;
+
         public SettingsPageViewModel() : this(ApiClient.CreateDefault())
         {
+        }
+
+        [RelayCommand]
+        private void RequestClearPracticeModules() => IsClearPracticeModulesConfirmationPending = true;
+
+        [RelayCommand]
+        private void CancelClearPracticeModules() => IsClearPracticeModulesConfirmationPending = false;
+
+        [RelayCommand]
+        private async Task ConfirmClearPracticeModulesAsync()
+        {
+            StatusMessage = "Deleting all training modules...";
+            try
+            {
+                var (exercises, tutorials) = await _apiClient.ClearTrainingModulesAsync();
+                StatusMessage = $"Deleted {exercises} practice exercises and {tutorials} reference guides.";
+                TrainingContentChanged?.Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Could not delete training modules: {ex.Message}";
+            }
+            finally
+            {
+                IsClearPracticeModulesConfirmationPending = false;
+            }
         }
 
         // Settings storage remains per-user local state; only destructive data actions call the API.
@@ -158,6 +202,8 @@ namespace Kryvnoq.Desktop.ViewModels
             }
         }
 
+        public Task RefreshDeveloperToolsAsync() => LoadDeveloperToolsAsync();
+
         private async Task SaveApiFileAsync(string progressMessage, string fileName, Func<Task<byte[]>> download)
         {
             StatusMessage = progressMessage;
@@ -181,6 +227,68 @@ namespace Kryvnoq.Desktop.ViewModels
         {
             ExerciseProgressResetRequested?.Invoke(this, EventArgs.Empty);
             StatusMessage = "Exercise progress reset.";
+        }
+
+        [RelayCommand]
+        private async Task ResetTrainingCatalogAsync()
+        {
+            IsDeveloperActionBusy = true;
+            DeveloperDataStatus = "Resetting tutorials and exercises...";
+            try
+            {
+                await _apiClient.ResetTrainingCatalogAsync();
+                DeveloperDataStatus = "Training catalog reset to the default OWASP modules.";
+                DeveloperDataChanged?.Invoke(this, EventArgs.Empty);
+                await LoadDeveloperToolsAsync();
+            }
+            catch (Exception ex)
+            {
+                DeveloperDataStatus = $"Could not reset the training catalog: {ex.Message}";
+            }
+            finally
+            {
+                IsDeveloperActionBusy = false;
+            }
+        }
+
+        [RelayCommand]
+        private async Task LoadSampleScanFindingsAsync()
+        {
+            IsDeveloperActionBusy = true;
+            DeveloperDataStatus = "Loading sample scan findings...";
+            try
+            {
+                await _apiClient.SeedSampleScanAsync();
+                DeveloperDataStatus = "Sample findings loaded. They are marked DEMO DATA.";
+                DeveloperDataChanged?.Invoke(this, EventArgs.Empty);
+                await LoadDeveloperToolsAsync();
+            }
+            catch (Exception ex)
+            {
+                DeveloperDataStatus = $"Could not load sample scan findings: {ex.Message}";
+            }
+            finally
+            {
+                IsDeveloperActionBusy = false;
+            }
+        }
+
+        private async Task LoadDeveloperToolsAsync()
+        {
+            try
+            {
+                var counts = await _apiClient.GetDevToolsCountsAsync();
+                IsDeveloperToolsVisible = counts.IsDevelopment;
+                if (counts.IsDevelopment &&
+                    (string.IsNullOrWhiteSpace(DeveloperDataStatus) ||
+                     DeveloperDataStatus.StartsWith("Developer data tools unavailable", StringComparison.Ordinal)))
+                    DeveloperDataStatus = $"Development API · {counts.TutorialCount} tutorials · {counts.ExerciseCount} exercises · {counts.VulnerabilityCount} findings";
+            }
+            catch (Exception ex)
+            {
+                IsDeveloperToolsVisible = false;
+                DeveloperDataStatus = $"Developer data tools unavailable: {ex.Message}";
+            }
         }
 
         // Assign through observable properties so active pages and the persisted snapshot update through normal notifications.

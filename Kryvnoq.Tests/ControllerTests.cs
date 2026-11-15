@@ -3,6 +3,7 @@ using Kryvnoq.Tests.Infrastructure;
 using KryvnoqAPI.Controllers;
 using KryvnoqAPI.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Kryvnoq.Tests;
 
@@ -65,6 +66,27 @@ public sealed class ControllerTests
             new VulnerabilitiesController.StatusUpdateRequest { Status = "Closed" });
 
         Assert.IsType<BadRequestObjectResult>(response);
+    }
+
+    [Fact]
+    public async Task DeleteAllTrainingModulesRemovesPracticeAndReferenceGuidesAtomically()
+    {
+        using var database = new SqliteTestDatabase();
+        var tutorial = new Tutorial { Title = "Reference guide" };
+        database.Context.Tutorials.Add(tutorial);
+        database.Context.Exercises.AddRange(
+            new Exercise { Id = "practice-1", Title = "Practice one", Tutorial = tutorial },
+            new Exercise { Id = "practice-2", Title = "Practice two" });
+        await database.Context.SaveChangesAsync();
+
+        var controller = new TutorialsController(database.Context);
+        var response = Assert.IsType<OkObjectResult>(await controller.DeleteAllTrainingModules(CancellationToken.None));
+        var result = JsonSerializer.SerializeToElement(response.Value);
+
+        Assert.Equal(2, result.GetProperty("DeletedExercises").GetInt32());
+        Assert.Equal(1, result.GetProperty("DeletedTutorials").GetInt32());
+        Assert.Empty(await database.Context.Exercises.ToListAsync());
+        Assert.Empty(await database.Context.Tutorials.ToListAsync());
     }
 
     private static Vulnerability Finding(string host, string severity, string status)

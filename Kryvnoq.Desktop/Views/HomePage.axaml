@@ -391,36 +391,6 @@
                 <Button Grid.Column="1" Content="Close" Click="OnInspectorToggleClick"
                         AutomationProperties.Name="Close finding details"/>
               </Grid>
-              <Border Background="{DynamicResource AppPanelBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
-                      BorderThickness="1" CornerRadius="7" Padding="10"
-                      IsVisible="{Binding HasSelectedTicket}"
-                      AutomationProperties.Name="Related learning preview">
-                <StackPanel Spacing="7">
-                  <TextBlock Text="Related Learning" FontWeight="SemiBold"/>
-                  <ProgressBar IsIndeterminate="True" Height="3"
-                               IsVisible="{Binding IsRelatedLearningPreviewLoading}"
-                               AutomationProperties.Name="Loading related learning"/>
-                  <TextBlock Text="{Binding RelatedLearningPreviewError}" Classes="muted"
-                             TextWrapping="Wrap" IsVisible="{Binding !HasRelatedLearningPreview}"
-                             AutomationProperties.Name="Related learning status"/>
-                  <StackPanel Spacing="5" IsVisible="{Binding HasRelatedLearningPreview}">
-                    <Border Classes="badge" HorizontalAlignment="Left">
-                      <TextBlock Text="{Binding RelatedLearningTutorial.MatchType}" FontSize="11" FontWeight="SemiBold"
-                                 AutomationProperties.Name="Related learning match type"/>
-                    </Border>
-                    <TextBlock Text="{Binding RelatedLearningTutorial.Title}" FontWeight="SemiBold"
-                               TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding RelatedLearningTutorial.Description}" Classes="muted"
-                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                      <TextBlock Text="Exercise:" Classes="muted"/>
-                      <TextBlock Text="{Binding RelatedLearningExerciseTitle}" Classes="muted" TextWrapping="Wrap"/>
-                    </StackPanel>
-                    <Button Content="Open in Learn &amp; Practice" Command="{Binding ViewRelatedTutorialsCommand}"
-                            HorizontalAlignment="Left" AutomationProperties.Name="Open related guide and exercise in Learn and Practice"/>
-                  </StackPanel>
-                </StackPanel>
-              </Border>
             </StackPanel>
           </Border>
 
@@ -467,6 +437,36 @@
                 <Button Content="Save triage update" Command="{Binding SaveTriageCommand}"
                         IsEnabled="{Binding HasSelectedTicket}" HorizontalAlignment="Left"/>
               </StackPanel>
+              <Border Background="{DynamicResource AppPanelBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
+                      BorderThickness="1" CornerRadius="7" Padding="10"
+                      IsVisible="{Binding HasSelectedTicket}"
+                      AutomationProperties.Name="Related learning preview">
+                <StackPanel Spacing="7">
+                  <TextBlock Text="Related Learning" FontWeight="SemiBold"/>
+                  <ProgressBar IsIndeterminate="True" Height="3"
+                               IsVisible="{Binding IsRelatedLearningPreviewLoading}"
+                               AutomationProperties.Name="Loading related learning"/>
+                  <TextBlock Text="{Binding RelatedLearningPreviewError}" Classes="muted"
+                             TextWrapping="Wrap" IsVisible="{Binding !HasRelatedLearningPreview}"
+                             AutomationProperties.Name="Related learning status"/>
+                  <StackPanel Spacing="5" IsVisible="{Binding HasRelatedLearningPreview}">
+                    <Border Classes="badge" HorizontalAlignment="Left">
+                      <TextBlock Text="{Binding RelatedLearningTutorial.MatchType}" FontSize="11" FontWeight="SemiBold"
+                                 AutomationProperties.Name="Related learning match type"/>
+                    </Border>
+                    <TextBlock Text="{Binding RelatedLearningTutorial.Title}" FontWeight="SemiBold"
+                               TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding RelatedLearningTutorial.Description}" Classes="muted"
+                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <TextBlock Text="Exercise:" Classes="muted"/>
+                      <TextBlock Text="{Binding RelatedLearningExerciseTitle}" Classes="muted" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Button Content="Open in Learn &amp; Practice" Command="{Binding ViewRelatedTutorialsCommand}"
+                            HorizontalAlignment="Left" AutomationProperties.Name="Open related guide and exercise in Learn and Practice"/>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
             </StackPanel>
           </ScrollViewer>
         </Grid>

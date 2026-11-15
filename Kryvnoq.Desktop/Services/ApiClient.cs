@@ -31,6 +31,12 @@ public sealed class ApiClient
         public int Deleted { get; set; }
     }
 
+    private sealed class ClearTrainingModulesResult
+    {
+        public int DeletedExercises { get; set; }
+        public int DeletedTutorials { get; set; }
+    }
+
     // Accept HttpClient injection so request behavior can be tested without starting the API process.
     public ApiClient(HttpClient httpClient)
     {
@@ -92,9 +98,18 @@ public sealed class ApiClient
     }
 
     // Authoring requests use the same typed payload as the import schema, keeping manual and bulk creation aligned.
-    public async Task CreateTutorialAsync(TutorialContentRequest tutorial, CancellationToken cancellationToken = default)
+    public async Task<int> CreateTutorialAsync(TutorialContentRequest tutorial, CancellationToken cancellationToken = default)
     {
         using var response = await _httpClient.PostAsJsonAsync("api/tutorials", tutorial, JsonOptions, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var created = await response.Content.ReadFromJsonAsync<TutorialDto>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("The API returned an empty created tutorial.");
+        return created.Id;
+    }
+
+    public async Task UpdateTutorialAsync(int id, TutorialContentRequest tutorial, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PutAsJsonAsync($"api/tutorials/{id}", tutorial, JsonOptions, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
@@ -106,6 +121,12 @@ public sealed class ApiClient
     public async Task DeleteTutorialAsync(int id, CancellationToken cancellationToken = default)
     {
         using var response = await _httpClient.DeleteAsync($"api/tutorials/{id}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task DeleteTrainingModuleAsync(int tutorialId, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.DeleteAsync($"api/tutorials/{tutorialId}/module", cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
@@ -125,7 +146,32 @@ public sealed class ApiClient
     // The API performs authoritative validation because client forms are not a trust boundary.
     public async Task CreateExerciseAsync(ExerciseDefinition exercise, CancellationToken cancellationToken = default)
     {
+        await CreateExerciseAsync(new ExerciseContentRequest
+        {
+            Id = exercise.Id,
+            Title = exercise.Title,
+            Difficulty = exercise.Difficulty,
+            Scenario = exercise.Scenario,
+            Question = exercise.Question,
+            Options = exercise.Options,
+            CorrectAnswer = exercise.CorrectAnswer,
+            Hint = exercise.Hint,
+            Explanation = exercise.Explanation,
+            TutorialId = exercise.TutorialId,
+            TutorialTitle = exercise.RelatedTutorialTitle
+        }, cancellationToken);
+    }
+
+    public async Task CreateExerciseAsync(ExerciseContentRequest exercise, CancellationToken cancellationToken = default)
+    {
         using var response = await _httpClient.PostAsJsonAsync("api/exercises", exercise, JsonOptions, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task UpdateExerciseAsync(string id, ExerciseContentRequest exercise, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PutAsJsonAsync(
+            $"api/exercises/{Uri.EscapeDataString(id)}", exercise, JsonOptions, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
@@ -209,6 +255,36 @@ public sealed class ApiClient
         await EnsureSuccessAsync(response, cancellationToken);
         var result = await response.Content.ReadFromJsonAsync<ClearDataResult>(JsonOptions, cancellationToken);
         return result?.Deleted ?? throw new InvalidOperationException("The API returned an empty clear-data response.");
+    }
+
+    public async Task<(int Exercises, int Tutorials)> ClearTrainingModulesAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.DeleteAsync("api/tutorials/modules", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var result = await response.Content.ReadFromJsonAsync<ClearTrainingModulesResult>(JsonOptions, cancellationToken);
+        return result is null
+            ? throw new InvalidOperationException("The API returned an empty clear-training response.")
+            : (result.DeletedExercises, result.DeletedTutorials);
+    }
+
+    public async Task<DevToolsCounts> GetDevToolsCountsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.GetAsync("api/devtools/counts", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<DevToolsCounts>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("The API returned empty developer-tool counts.");
+    }
+
+    public async Task ResetTrainingCatalogAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PostAsync("api/devtools/reset-training", content: null, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task SeedSampleScanAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PostAsync("api/devtools/seed-sample-scan", content: null, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
     private async Task<ScanImportSummary> UploadScanFileAsync(
@@ -365,6 +441,29 @@ public sealed class ApiClient
         public string Description { get; set; } = "";
         public string StepByStepInstructions { get; set; } = "";
         public string RelationalTags { get; set; } = "";
+    }
+
+    public sealed class ExerciseContentRequest
+    {
+        public string Id { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Difficulty { get; set; } = "Beginner";
+        public string Scenario { get; set; } = "";
+        public string Question { get; set; } = "";
+        public IReadOnlyList<ExerciseOption> Options { get; set; } = [];
+        public string CorrectAnswer { get; set; } = "";
+        public string Hint { get; set; } = "";
+        public string Explanation { get; set; } = "";
+        public int? TutorialId { get; set; }
+        public string? TutorialTitle { get; set; }
+    }
+
+    public sealed class DevToolsCounts
+    {
+        public bool IsDevelopment { get; set; }
+        public int VulnerabilityCount { get; set; }
+        public int TutorialCount { get; set; }
+        public int ExerciseCount { get; set; }
     }
 
     private sealed class ContentImportResult

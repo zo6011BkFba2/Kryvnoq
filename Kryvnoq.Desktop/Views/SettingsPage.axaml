@@ -156,8 +156,47 @@
             </StackPanel>
             <Button Grid.Column="1" Content="Reset" Command="{Binding ResetProgressCommand}"/>
           </Grid>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Delete all training modules"/>
+              <TextBlock Classes="muted" Text="Permanently remove every practice exercise and reference guide" TextWrapping="Wrap"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="Delete all..." Command="{Binding RequestClearPracticeModulesCommand}"
+                    IsVisible="{Binding ShowClearPracticeModulesActions}"/>
+          </Grid>
+          <StackPanel Spacing="8" IsVisible="{Binding IsClearPracticeModulesConfirmationPending}">
+            <TextBlock Text="Permanently delete all practice exercises and reference guides? This cannot be undone." TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Confirm delete" Command="{Binding ConfirmClearPracticeModulesCommand}"/>
+              <Button Content="Cancel" Command="{Binding CancelClearPracticeModulesCommand}"/>
+            </StackPanel>
+          </StackPanel>
         </StackPanel>
       </Border>
+
+      <Border Classes="card" IsVisible="{Binding IsDeveloperToolsVisible}"
+              AutomationProperties.Name="Developer and demo data tools">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="section" Text="Developer &amp; Demo Data"/>
+          <TextBlock Classes="muted" Text="Development-only tools for restoring the OWASP training catalog or trying the finding-to-learning workflow." TextWrapping="Wrap"/>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Reset Training Catalog to Defaults"
+                    Command="{Binding ResetTrainingCatalogCommand}"
+                    IsEnabled="{Binding !IsDeveloperActionBusy}"
+                    AutomationProperties.Name="Reset training catalog to default tutorials and exercises"/>
+            <Button Content="Load Sample Scan Findings"
+                    Command="{Binding LoadSampleScanFindingsCommand}"
+                    IsEnabled="{Binding !IsDeveloperActionBusy}"
+                    AutomationProperties.Name="Load demonstration vulnerability findings"/>
+          </StackPanel>
+          <TextBlock Text="{Binding DeveloperDataStatus}" Classes="muted" TextWrapping="Wrap"
+                     AutomationProperties.Name="Developer data status"/>
+        </StackPanel>
+      </Border>
+      <TextBlock Text="{Binding DeveloperDataStatus}" Classes="muted" TextWrapping="Wrap"
+                 IsVisible="{Binding !IsDeveloperToolsVisible}"
+                 AutomationProperties.Name="Developer data tools status"/>
 
       <!-- Data-management actions are separated from appearance and practice preferences. -->
       <Border Classes="card">

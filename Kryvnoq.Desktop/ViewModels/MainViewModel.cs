@@ -2,6 +2,7 @@
 using CommunityToolkit.Mvvm.Input;
 using Kryvnoq.Desktop.Services;
 using System.IO;
+using System.Threading.Tasks;
 
 namespace Kryvnoq.Desktop.ViewModels;
 
@@ -24,16 +25,29 @@ public partial class MainViewModel : ViewModelBase
         localDataDirectory ??= Path.Combine(
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "Kryvnoq");
         SettingsVm = new SettingsPageViewModel(apiClient, localDataDirectory);
+        _ = SettingsVm.RefreshDeveloperToolsAsync();
         InformationVm = new InfomationPageViewModel(apiClient, Path.Combine(localDataDirectory, "notes.txt"));
         HomeVm = new HomePageViewModel(apiClient, SettingsVm, InformationVm, localDataDirectory);
         ExercisesVm = new ExercisesPageViewModel(apiClient, SettingsVm, InformationVm, localDataDirectory);
         SettingsVm.HomePage = HomeVm;
+        SettingsVm.DeveloperDataChanged += OnDeveloperDataChanged;
+        SettingsVm.TrainingContentChanged += OnTrainingContentChanged;
         // Keep the cross-tab shortcut here so Home remains independent of the Information page implementation.
         HomeVm.ViewRelatedTutorialsRequested += ticket =>
         {
             ExercisesVm.OpenRelatedLearning(ticket);
             CurrentPage = "Exercises";
         };
+    }
+
+    private void OnDeveloperDataChanged(object? sender, System.EventArgs e) => _ = RefreshDeveloperDataAsync();
+
+    private void OnTrainingContentChanged(object? sender, System.EventArgs e) => _ = ExercisesVm.ReloadContentAsync();
+
+    private async Task RefreshDeveloperDataAsync()
+    {
+        await ExercisesVm.ReloadContentAsync();
+        await HomeVm.RefreshCommand.ExecuteAsync(null);
     }
 
     [ObservableProperty]

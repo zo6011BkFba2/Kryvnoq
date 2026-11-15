@@ -58,23 +58,14 @@ namespace Kryvnoq.Desktop.ViewModels
         [ObservableProperty] private ApiClient.TutorialDto? _selectedTutorial;
         [ObservableProperty] private bool _isTutorialLoading;
         [ObservableProperty] private bool _isTutorialManagementBusy;
-        [ObservableProperty] private bool _isAddTutorialOpen;
-        [ObservableProperty] private bool _isDeleteConfirmationPending;
-        [ObservableProperty] private string _tutorialTitle = "";
-        [ObservableProperty] private string _tutorialDescription = "";
-        [ObservableProperty] private string _tutorialInstructions = "";
-        [ObservableProperty] private string _tutorialTags = "";
         [ObservableProperty] private string _tutorialStatusMessage = "";
         [ObservableProperty] private string _tutorialErrorMessage = "";
         [ObservableProperty] private string _tutorialMatchNotice = "";
 
         // Bind an explicit empty state instead of leaving users to infer whether loading failed or no items matched.
         public bool HasTutorials => Tutorials.Count > 0;
-        // Selection drives the detail panel and the destructive-action availability together.
-        public bool HasSelectedTutorial => SelectedTutorial is not null;
         // A visible notice is important when the API falls back from an exact CVE to broader guidance.
         public bool HasTutorialMatchNotice => !string.IsNullOrWhiteSpace(TutorialMatchNotice);
-        public bool CanDeleteTutorial => SelectedTutorial is not null;
 
         public InfomationPageViewModel() : this(ApiClient.CreateDefault())
         {
@@ -93,12 +84,6 @@ namespace Kryvnoq.Desktop.ViewModels
         partial void OnTutorialSearchTextChanged(string value) => ScheduleTutorialSearch();
         partial void OnTutorialCategoryFilterChanged(string value) => ScheduleTutorialSearch();
         partial void OnTutorialCveFilterChanged(string value) => ScheduleTutorialSearch();
-        partial void OnSelectedTutorialChanged(ApiClient.TutorialDto? value)
-        {
-            OnPropertyChanged(nameof(HasSelectedTutorial));
-            OnPropertyChanged(nameof(CanDeleteTutorial));
-        }
-
         // Keep both filters when available: exact CVE tags take priority, while category tags offer clearly labeled context.
         public void ShowRelatedTutorials(Ticket ticket)
         {
@@ -136,6 +121,17 @@ namespace Kryvnoq.Desktop.ViewModels
             catch (OperationCanceledException) when (debounce.IsCancellationRequested)
             {
             }
+        }
+
+        public async Task RefreshAllTutorialsAsync(CancellationToken cancellationToken = default)
+        {
+            _relatedTutorialNotice = null;
+            _suppressTutorialSearchReload = true;
+            TutorialSearchText = "";
+            TutorialCategoryFilter = "";
+            TutorialCveFilter = "";
+            _suppressTutorialSearchReload = false;
+            await LoadTutorialsAsync(cancellationToken);
         }
 
         private async Task LoadTutorialsAsync(CancellationToken cancellationToken = default)
@@ -190,92 +186,6 @@ namespace Kryvnoq.Desktop.ViewModels
                 if (ReferenceEquals(Interlocked.CompareExchange(ref _tutorialRequestCancellation, null, request), request))
                     IsTutorialLoading = false;
                 request.Dispose();
-            }
-        }
-
-        [RelayCommand]
-        private void BeginAddTutorial()
-        {
-            TutorialTitle = "";
-            TutorialDescription = "";
-            TutorialInstructions = "";
-            TutorialTags = "";
-            TutorialErrorMessage = "";
-            IsAddTutorialOpen = true;
-        }
-
-        [RelayCommand]
-        private void CancelAddTutorial() => IsAddTutorialOpen = false;
-
-        // The API remains authoritative for validation because imported and manually entered tutorials share one contract.
-        [RelayCommand]
-        private async Task SaveTutorialAsync()
-        {
-            if (string.IsNullOrWhiteSpace(TutorialTitle))
-            {
-                TutorialErrorMessage = "Enter a title before saving the tutorial.";
-                return;
-            }
-
-            IsTutorialManagementBusy = true;
-            TutorialErrorMessage = "";
-            try
-            {
-                await _apiClient.CreateTutorialAsync(new ApiClient.TutorialContentRequest
-                {
-                    Title = TutorialTitle,
-                    Description = TutorialDescription,
-                    StepByStepInstructions = TutorialInstructions,
-                    RelationalTags = TutorialTags
-                });
-                IsAddTutorialOpen = false;
-                TutorialStatusMessage = "Tutorial added.";
-                await LoadTutorialsAsync();
-            }
-            catch (Exception ex)
-            {
-                TutorialErrorMessage = $"Could not add tutorial: {ex.Message}";
-            }
-            finally
-            {
-                IsTutorialManagementBusy = false;
-            }
-        }
-
-        [RelayCommand]
-        private void RequestDeleteTutorial()
-        {
-            if (SelectedTutorial is not null)
-                IsDeleteConfirmationPending = true;
-        }
-
-        [RelayCommand]
-        private void CancelDeleteTutorial() => IsDeleteConfirmationPending = false;
-
-        // Explicit confirmation protects instructor-authored material from an accidental row-selection click.
-        [RelayCommand]
-        private async Task ConfirmDeleteTutorialAsync()
-        {
-            if (SelectedTutorial is not { } tutorial)
-                return;
-
-            IsTutorialManagementBusy = true;
-            TutorialErrorMessage = "";
-            try
-            {
-                await _apiClient.DeleteTutorialAsync(tutorial.Id);
-                IsDeleteConfirmationPending = false;
-                SelectedTutorial = null;
-                TutorialStatusMessage = "Tutorial deleted.";
-                await LoadTutorialsAsync();
-            }
-            catch (Exception ex)
-            {
-                TutorialErrorMessage = $"Could not delete tutorial: {ex.Message}";
-            }
-            finally
-            {
-                IsTutorialManagementBusy = false;
             }
         }
 

@@ -53,13 +53,49 @@ public sealed class ExercisesController : ControllerBase
         if (validationError is not null)
             return BadRequest(new { error = validationError });
 
-        var exercise = ToEntity(request);
+        var (tutorial, tutorialError) = await ResolveTutorialAsync(request, cancellationToken);
+        if (tutorialError is not null)
+            return BadRequest(new { error = tutorialError });
+
+        var exercise = ToEntity(request, tutorial);
         if (await _db.Exercises.AnyAsync(item => item.Id == exercise.Id, cancellationToken))
             return Conflict(new { error = $"An exercise with ID '{exercise.Id}' already exists." });
 
         _db.Exercises.Add(exercise);
         await _db.SaveChangesAsync(cancellationToken);
         return Created($"/api/exercises/{Uri.EscapeDataString(exercise.Id)}", ToDto(exercise));
+    }
+
+    [HttpPut("{id}")]
+    public async Task<IActionResult> UpdateExercise(
+        string id,
+        [FromBody] ExerciseContentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var validationError = ValidateExercise(request);
+        if (validationError is not null)
+            return BadRequest(new { error = validationError });
+
+        var exercise = await _db.Exercises.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (exercise is null)
+            return NotFound(new { error = "Exercise not found." });
+
+        var (tutorial, tutorialError) = await ResolveTutorialAsync(request, cancellationToken);
+        if (tutorialError is not null)
+            return BadRequest(new { error = tutorialError });
+
+        exercise.Title = request.Title!.Trim();
+        exercise.Difficulty = request.Difficulty!.Trim();
+        exercise.Scenario = request.Scenario!.Trim();
+        exercise.Question = request.Question!.Trim();
+        exercise.OptionsJson = JsonSerializer.Serialize(request.Options, JsonOptions);
+        exercise.CorrectAnswer = request.CorrectAnswer!.Trim();
+        exercise.Hint = Normalize(request.Hint);
+        exercise.Explanation = request.Explanation!.Trim();
+        exercise.Tutorial = tutorial;
+        exercise.TutorialId = tutorial?.ID;
+        await _db.SaveChangesAsync(cancellationToken);
+        return Ok(ToDto(exercise));
     }
 
     // Expose the canonical shape so custom training packs do not depend on hand-written documentation staying in sync.
@@ -80,7 +116,8 @@ public sealed class ExercisesController : ControllerBase
                 ],
                 "correctAnswer": "A safe response",
                 "hint": "Review the evidence and the expected control.",
-                "explanation": "Explain why the safest option is correct."
+                "explanation": "Explain why the safest option is correct.",
+                "tutorialTitle": "A05: Example tutorial"
               }
             ]
             """;
@@ -143,8 +180,17 @@ public sealed class ExercisesController : ControllerBase
         if (await _db.Exercises.AnyAsync(exercise => requestedIds.Contains(exercise.Id), cancellationToken))
             return Conflict(new { error = "An exercise ID in the file already exists. Change the IDs and import again." });
 
+        var resolvedTutorials = new List<Tutorial?>(exercises.Count);
+        for (var index = 0; index < exercises.Count; index++)
+        {
+            var (tutorial, tutorialError) = await ResolveTutorialAsync(exercises[index], cancellationToken);
+            if (tutorialError is not null)
+                return BadRequest(new { error = $"Exercise row {index + 1}: {tutorialError}" });
+            resolvedTutorials.Add(tutorial);
+        }
+
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
-        _db.Exercises.AddRange(exercises.Select(ToEntity));
+        _db.Exercises.AddRange(exercises.Select((exercise, index) => ToEntity(exercise, resolvedTutorials[index])));
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Ok(new { imported = exercises.Count });
@@ -176,7 +222,7 @@ public sealed class ExercisesController : ControllerBase
         exercise.TutorialId,
         exercise.Tutorial?.Title);
 
-    private static Exercise ToEntity(ExerciseContentRequest request) => new()
+    private static Exercise ToEntity(ExerciseContentRequest request, Tutorial? tutorial) => new()
     {
         Id = string.IsNullOrWhiteSpace(request.Id) ? Guid.NewGuid().ToString("N") : request.Id.Trim(),
         Title = request.Title!.Trim(),
@@ -186,8 +232,46 @@ public sealed class ExercisesController : ControllerBase
         OptionsJson = JsonSerializer.Serialize(request.Options, JsonOptions),
         CorrectAnswer = request.CorrectAnswer!.Trim(),
         Hint = Normalize(request.Hint),
-        Explanation = request.Explanation!.Trim()
+        Explanation = request.Explanation!.Trim(),
+        Tutorial = tutorial,
+        TutorialId = tutorial?.ID
     };
+
+    private async Task<(Tutorial? Tutorial, string? Error)> ResolveTutorialAsync(
+        ExerciseContentRequest request,
+        CancellationToken cancellationToken)
+    {
+        Tutorial? tutorialById = null;
+        if (request.TutorialId is int tutorialId)
+        {
+            if (tutorialId <= 0)
+                return (null, "TutorialId must be a positive integer.");
+
+            tutorialById = await _db.Tutorials.FirstOrDefaultAsync(item => item.ID == tutorialId, cancellationToken);
+            if (tutorialById is null)
+                return (null, $"Tutorial with ID '{tutorialId}' was not found.");
+        }
+
+        Tutorial? tutorialByTitle = null;
+        if (!string.IsNullOrWhiteSpace(request.TutorialTitle))
+        {
+            var title = request.TutorialTitle.Trim();
+            var matches = await _db.Tutorials
+                .Where(item => item.Title != null && item.Title.ToLower() == title.ToLower())
+                .Take(2)
+                .ToListAsync(cancellationToken);
+            if (matches.Count == 0)
+                return (null, $"Tutorial titled '{title}' was not found.");
+            if (matches.Count > 1)
+                return (null, $"Tutorial title '{title}' is ambiguous; provide TutorialId instead.");
+            tutorialByTitle = matches[0];
+        }
+
+        if (tutorialById is not null && tutorialByTitle is not null && tutorialById.ID != tutorialByTitle.ID)
+            return (null, "TutorialId and TutorialTitle must refer to the same tutorial.");
+
+        return (tutorialById ?? tutorialByTitle, null);
+    }
 
     private static string? ValidateExercise(ExerciseContentRequest request)
     {
@@ -268,10 +352,21 @@ public sealed class ExercisesController : ControllerBase
                 Options = options,
                 CorrectAnswer = Read(row, "CorrectAnswer"),
                 Hint = Read(row, "Hint"),
-                Explanation = Read(row, "Explanation")
+                Explanation = Read(row, "Explanation"),
+                TutorialId = ParseTutorialId(Read(row, "TutorialId"), rowIndex + 1),
+                TutorialTitle = Read(row, "TutorialTitle")
             });
         }
         return exercises;
+    }
+
+    private static int? ParseTutorialId(string value, int rowNumber)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        if (int.TryParse(value, out var tutorialId) && tutorialId > 0)
+            return tutorialId;
+        throw new FormatException($"Exercise CSV row {rowNumber} has an invalid TutorialId.");
     }
 
     // Keep option feedback in the response so every wrong answer can teach a concrete safety consequence.
@@ -300,5 +395,7 @@ public sealed class ExercisesController : ControllerBase
         public string? CorrectAnswer { get; set; }
         public string? Hint { get; set; }
         public string? Explanation { get; set; }
+        public int? TutorialId { get; set; }
+        public string? TutorialTitle { get; set; }
     }
 }

@@ -92,8 +92,184 @@ public sealed class ViewModelTests
         Assert.Null(viewModel.SelectedAnswer);
         Assert.Contains(viewModel.SelectedExercise!.Options, option => option.Text == "Remove spaces only");
 
-        viewModel.BeginAddExerciseCommand.Execute(null);
+        viewModel.BeginAddModuleCommand.Execute(null);
         Assert.Equal("Beginner", viewModel.NewExerciseDifficulty);
+        Assert.True(viewModel.IncludeGuide);
+        Assert.True(viewModel.IncludePractice);
+    }
+
+    [Fact]
+    public async Task TrainingModulesCanBeSortedInBothNameDirections()
+    {
+        using var userData = new TemporaryUserData();
+        const string tutorialsJson = """
+            {"tutorials":[
+              {"id":1,"title":"Zulu guide","description":"","stepByStepInstructions":"","relationalTags":""},
+              {"id":2,"title":"Alpha guide","description":"","stepByStepInstructions":"","relationalTags":""}],"matchNotice":null}
+            """;
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/api/tutorials" => FakeApiHandler.JsonResponse(tutorialsJson),
+                "/api/exercises" => FakeApiHandler.JsonResponse("[]"),
+                _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+            }));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        var information = new InfomationPageViewModel(api, Path.Combine(userData.Root, "notes.txt"));
+        var viewModel = new ExercisesPageViewModel(api, settings, information, userData.Root);
+        await WaitUntilAsync(() => !information.IsTutorialLoading && !viewModel.IsLoading && viewModel.TrainingModules.Count == 2);
+
+        Assert.Equal("Alpha guide", viewModel.TrainingModules[0].Title);
+        Assert.Equal("Title ↑", viewModel.ModuleSortButtonText);
+
+        viewModel.ToggleModuleSortCommand.Execute(null);
+
+        Assert.Equal("Zulu guide", viewModel.TrainingModules[0].Title);
+        Assert.Equal("Title ↓", viewModel.ModuleSortButtonText);
+    }
+
+    [Fact]
+    public async Task SettingsCanDeleteAllPracticeModulesAndRequestsTrainingRefresh()
+    {
+        using var userData = new TemporaryUserData();
+        var handler = new FakeApiHandler((_, _, _) => Task.FromResult(
+            FakeApiHandler.JsonResponse("{\"deletedExercises\":3,\"deletedTutorials\":2}")));
+        var settings = new SettingsPageViewModel(CreateApiClient(handler), userData.Root);
+        var refreshCount = 0;
+        settings.TrainingContentChanged += (_, _) => refreshCount++;
+
+        settings.RequestClearPracticeModulesCommand.Execute(null);
+        Assert.True(settings.IsClearPracticeModulesConfirmationPending);
+        await settings.ConfirmClearPracticeModulesCommand.ExecuteAsync(null);
+
+        var request = await handler.ReadRequestAsync();
+        Assert.Equal(HttpMethod.Delete, request.Method);
+        Assert.Equal("/api/tutorials/modules", request.Url);
+        Assert.Equal(1, refreshCount);
+        Assert.False(settings.IsClearPracticeModulesConfirmationPending);
+        Assert.Equal("Deleted 3 practice exercises and 2 reference guides.", settings.StatusMessage);
+    }
+
+    [Fact]
+    public async Task UnifiedModuleEditorUpdatesTheGuideAndItsLinkedExercise()
+    {
+        using var userData = new TemporaryUserData();
+        const string tutorialsJson = """
+            {"tutorials":[{"id":42,"title":"A05: Injection guide","description":"Old summary","stepByStepInstructions":"Old steps","relationalTags":"A05,Injection"}],"matchNotice":null}
+            """;
+        const string exercisesJson = """
+            [{"id":"A05","title":"Old module title","difficulty":"Beginner","scenario":"Old scenario","question":"Old question","options":[{"text":"Bind parameters","feedback":"Separates data."},{"text":"Concatenate input","feedback":"Changes query syntax."}],"correctAnswer":"Bind parameters","hint":"Old hint","explanation":"Old explanation.","tutorialId":42,"relatedTutorialTitle":"A05: Injection guide"}]
+            """;
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/api/tutorials" when request.Method == HttpMethod.Get => FakeApiHandler.JsonResponse(tutorialsJson),
+                "/api/exercises" when request.Method == HttpMethod.Get => FakeApiHandler.JsonResponse(exercisesJson),
+                "/api/tutorials/42" when request.Method == HttpMethod.Put => new HttpResponseMessage(System.Net.HttpStatusCode.OK),
+                "/api/exercises/A05" when request.Method == HttpMethod.Put => new HttpResponseMessage(System.Net.HttpStatusCode.OK),
+                _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+            }));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        var information = new InfomationPageViewModel(api, Path.Combine(userData.Root, "notes.txt"));
+        var viewModel = new ExercisesPageViewModel(api, settings, information, userData.Root);
+        await WaitUntilAsync(() => !information.IsTutorialLoading && !viewModel.IsLoading && viewModel.TrainingModules.Count == 1);
+
+        viewModel.EditSelectedModuleCommand.Execute(null);
+        Assert.True(viewModel.IncludeGuide);
+        Assert.True(viewModel.IncludePractice);
+        Assert.Equal("Old summary", viewModel.ModuleSummary);
+        viewModel.NewExerciseTitle = "Updated A05 module";
+        viewModel.ModuleSummary = "Updated safe input guidance.";
+        viewModel.NewExerciseScenario = "A service builds a search query.";
+
+        await viewModel.SaveModuleCommand.ExecuteAsync(null);
+
+        var tutorialUpdate = await ReadRequestUntilAsync(handler, request => request.Method == HttpMethod.Put && request.Url == "/api/tutorials/42");
+        var exerciseUpdate = await ReadRequestUntilAsync(handler, request => request.Method == HttpMethod.Put && request.Url == "/api/exercises/A05");
+        Assert.Contains("Updated A05 module", tutorialUpdate.Body, StringComparison.Ordinal);
+        Assert.Contains("Updated safe input guidance.", tutorialUpdate.Body, StringComparison.Ordinal);
+        Assert.Contains("Updated A05 module", exerciseUpdate.Body, StringComparison.Ordinal);
+        Assert.Contains("A service builds a search query.", exerciseUpdate.Body, StringComparison.Ordinal);
+        Assert.Contains("\"tutorialId\":42", exerciseUpdate.Body, StringComparison.Ordinal);
+        Assert.False(viewModel.IsModuleEditorOpen);
+    }
+
+    [Fact]
+    public async Task UnifiedModuleCreationLinksTheNewGuideAndPracticeInOneFlow()
+    {
+        using var userData = new TemporaryUserData();
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/api/tutorials" when request.Method == HttpMethod.Get => FakeApiHandler.JsonResponse("{\"tutorials\":[],\"matchNotice\":null}"),
+                "/api/exercises" when request.Method == HttpMethod.Get => FakeApiHandler.JsonResponse("[]"),
+                "/api/tutorials" when request.Method == HttpMethod.Post => FakeApiHandler.JsonResponse("{\"id\":77,\"title\":\"A05 training module\"}"),
+                "/api/exercises" when request.Method == HttpMethod.Post => new HttpResponseMessage(System.Net.HttpStatusCode.Created),
+                _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+            }));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        var information = new InfomationPageViewModel(api, Path.Combine(userData.Root, "notes.txt"));
+        var viewModel = new ExercisesPageViewModel(api, settings, information, userData.Root);
+        await WaitUntilAsync(() => !information.IsTutorialLoading && !viewModel.IsLoading);
+
+        viewModel.BeginAddModuleCommand.Execute(null);
+        viewModel.NewExerciseTitle = "A05 training module";
+        viewModel.ModuleTags = "A05,Injection";
+        viewModel.ModuleSummary = "Keep input separate from query syntax.";
+        viewModel.ModuleReferenceSteps = "1. Use parameters.";
+        viewModel.NewExerciseScenario = "An endpoint builds a search query.";
+        viewModel.NewExerciseQuestion = "How should it handle input?";
+        viewModel.NewOptionOne = "Use parameters";
+        viewModel.NewOptionOneFeedback = "Separates data from syntax.";
+        viewModel.NewOptionTwo = "Concatenate input";
+        viewModel.NewOptionTwoFeedback = "Allows input to change query syntax.";
+        viewModel.NewCorrectAnswer = "Use parameters";
+        viewModel.NewExerciseExplanation = "Parameters keep values out of the query structure.";
+
+        await viewModel.SaveModuleCommand.ExecuteAsync(null);
+
+        var tutorialCreate = await ReadRequestUntilAsync(handler, request => request.Method == HttpMethod.Post && request.Url == "/api/tutorials");
+        var exerciseCreate = await ReadRequestUntilAsync(handler, request => request.Method == HttpMethod.Post && request.Url == "/api/exercises");
+        Assert.Contains("A05,Injection", tutorialCreate.Body, StringComparison.Ordinal);
+        Assert.Contains("\"tutorialId\":77", exerciseCreate.Body, StringComparison.Ordinal);
+        Assert.False(viewModel.IsModuleEditorOpen);
+        Assert.Empty(viewModel.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task UnifiedModuleDeleteUsesOneApiActionForGuideAndLinkedPractice()
+    {
+        using var userData = new TemporaryUserData();
+        const string tutorialsJson = """
+            {"tutorials":[{"id":42,"title":"A05: Injection guide","description":"Summary","stepByStepInstructions":"1. Use parameters.","relationalTags":"A05"}],"matchNotice":null}
+            """;
+        const string exercisesJson = """
+            [{"id":"A05","title":"A05 practice","difficulty":"Beginner","scenario":"Scenario","question":"Question?","options":[{"text":"Safe","feedback":"Safe."},{"text":"Unsafe","feedback":"Unsafe."}],"correctAnswer":"Safe","hint":"Hint","explanation":"Explanation.","tutorialId":42,"relatedTutorialTitle":"A05: Injection guide"}]
+            """;
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/api/tutorials" when request.Method == HttpMethod.Get => FakeApiHandler.JsonResponse(tutorialsJson),
+                "/api/exercises" when request.Method == HttpMethod.Get => FakeApiHandler.JsonResponse(exercisesJson),
+                "/api/tutorials/42/module" when request.Method == HttpMethod.Delete => new HttpResponseMessage(System.Net.HttpStatusCode.NoContent),
+                _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+            }));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        var information = new InfomationPageViewModel(api, Path.Combine(userData.Root, "notes.txt"));
+        var viewModel = new ExercisesPageViewModel(api, settings, information, userData.Root);
+        await WaitUntilAsync(() => !information.IsTutorialLoading && !viewModel.IsLoading && viewModel.SelectedModule is not null);
+
+        viewModel.RequestDeleteSelectedCommand.Execute(null);
+        Assert.True(viewModel.IsDeleteConfirmationPending);
+        await viewModel.ConfirmDeleteSelectedCommand.ExecuteAsync(null);
+
+        var deletion = await ReadRequestUntilAsync(handler, request => request.Method == HttpMethod.Delete);
+        Assert.Equal("/api/tutorials/42/module", deletion.Url);
+        Assert.False(viewModel.IsDeleteConfirmationPending);
     }
 
     [Fact]
@@ -145,5 +321,18 @@ public sealed class ViewModelTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         while (!condition())
             await Task.Delay(10, timeout.Token);
+    }
+
+    private static async Task<ObservedRequest> ReadRequestUntilAsync(
+        FakeApiHandler handler,
+        Func<ObservedRequest, bool> predicate)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (true)
+        {
+            var request = await handler.ReadRequestAsync(timeout.Token);
+            if (predicate(request))
+                return request;
+        }
     }
 }

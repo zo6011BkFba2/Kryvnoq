@@ -38,6 +38,29 @@ public sealed class TutorialsController : ControllerBase
         return Created($"/api/tutorials/{tutorial.ID}", tutorial);
     }
 
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> UpdateTutorial(
+        int id,
+        [FromBody] TutorialContentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var validationError = ValidateTutorial(request);
+        if (validationError is not null)
+            return BadRequest(new { error = validationError });
+
+        var tutorial = await _db.Tutorials.FirstOrDefaultAsync(item => item.ID == id, cancellationToken);
+        if (tutorial is null)
+            return NotFound(new { error = "Tutorial not found." });
+
+        var updated = ToTutorial(request);
+        tutorial.Title = updated.Title;
+        tutorial.Description = updated.Description;
+        tutorial.StepByStepInstructions = updated.StepByStepInstructions;
+        tutorial.RelationalTags = updated.RelationalTags;
+        await _db.SaveChangesAsync(cancellationToken);
+        return Ok(tutorial);
+    }
+
     // Keep an in-app template endpoint so instructors can start from the exact schema accepted by this API.
     [HttpGet("import-template")]
     public IActionResult GetImportTemplate()
@@ -116,6 +139,35 @@ public sealed class TutorialsController : ControllerBase
 
         _db.Tutorials.Remove(tutorial);
         await _db.SaveChangesAsync(cancellationToken);
+        return NoContent();
+    }
+
+    [HttpDelete("modules")]
+    public async Task<IActionResult> DeleteAllTrainingModules(CancellationToken cancellationToken)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var deletedExercises = await _db.Exercises.ExecuteDeleteAsync(cancellationToken);
+        var deletedTutorials = await _db.Tutorials.ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Ok(new { DeletedExercises = deletedExercises, DeletedTutorials = deletedTutorials });
+    }
+
+    // A module is one guide and all its linked practice items; remove them in one transaction.
+    [HttpDelete("{id:int}/module")]
+    public async Task<IActionResult> DeleteTrainingModule(int id, CancellationToken cancellationToken)
+    {
+        var tutorial = await _db.Tutorials.FirstOrDefaultAsync(item => item.ID == id, cancellationToken);
+        if (tutorial is null)
+            return NotFound(new { error = "Training module not found." });
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var exercises = await _db.Exercises
+            .Where(item => item.TutorialId == id)
+            .ToListAsync(cancellationToken);
+        _db.Exercises.RemoveRange(exercises);
+        _db.Tutorials.Remove(tutorial);
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return NoContent();
     }
 

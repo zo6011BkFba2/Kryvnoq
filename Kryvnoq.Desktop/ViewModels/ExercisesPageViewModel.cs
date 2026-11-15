@@ -20,13 +20,15 @@ public partial class ExercisesPageViewModel : ViewModelBase
     private readonly ApiClient _apiClient;
     private readonly SettingsPageViewModel _settings;
     private readonly string _localDataDirectory;
-    public InfomationPageViewModel TutorialHubViewModel { get; }
+    public InfomationPageViewModel TutorialCatalog { get; }
     private readonly HashSet<string> _completedExerciseIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _previousCorrectOptionIndexes = new(StringComparer.OrdinalIgnoreCase);
     private List<ExerciseDefinition> _allExercises = [];
     private bool _isRelatedLearningMode;
     private bool _selectFirstRelatedModule;
     private CancellationTokenSource? _exerciseLoadCancellation;
+    private int? _editingTutorialId;
+    private string? _editingExerciseId;
 
     // Reuse Settings choices so a new exercise and the active list cannot drift to different difficulty vocabularies.
     public List<string> DifficultyLevels => _settings.Difficulty;
@@ -51,10 +53,16 @@ public partial class ExercisesPageViewModel : ViewModelBase
     public bool HasSelectedModule => SelectedModule is not null;
     public bool HasSelectedTutorial => SelectedModule?.HasTutorial == true;
     public bool HasSelectedModuleExercises => SelectedModule?.HasExercises == true;
-    public bool HasTutorialMatchNotice => TutorialHubViewModel.HasTutorialMatchNotice;
-    public string TutorialManagementStatus => TutorialHubViewModel.TutorialStatusMessage;
-    public string TutorialManagementError => TutorialHubViewModel.TutorialErrorMessage;
-    public bool IsTutorialManagementBusy => TutorialHubViewModel.IsTutorialManagementBusy;
+    public bool CanEditSelectedModule => SelectedModule is not null;
+    public string ModuleEditorTitle => IsEditingModule ? "Edit training module" : "Add training module";
+    public string ModuleSortButtonText => SortModulesAscending ? "Title ↑" : "Title ↓";
+    public string ModuleSortAccessibilityText => SortModulesAscending
+        ? "Training modules sorted A to Z; activate to sort Z to A"
+        : "Training modules sorted Z to A; activate to sort A to Z";
+    public bool HasTutorialMatchNotice => TutorialCatalog.HasTutorialMatchNotice;
+    public string TutorialManagementStatus => TutorialCatalog.TutorialStatusMessage;
+    public string TutorialManagementError => TutorialCatalog.TutorialErrorMessage;
+    public bool IsTutorialManagementBusy => TutorialCatalog.IsTutorialManagementBusy;
 
     [ObservableProperty]
     private string _selectedDifficulty = "All";
@@ -72,6 +80,30 @@ public partial class ExercisesPageViewModel : ViewModelBase
     private ExerciseOption? _selectedAnswer;
 
     [ObservableProperty]
+    private bool _sortModulesAscending = true;
+
+    [ObservableProperty]
+    private bool _isModuleEditorOpen;
+
+    [ObservableProperty]
+    private bool _isEditingModule;
+
+    [ObservableProperty]
+    private bool _includeGuide = true;
+
+    [ObservableProperty]
+    private bool _includePractice = true;
+
+    [ObservableProperty]
+    private string _moduleTags = "";
+
+    [ObservableProperty]
+    private string _moduleSummary = "";
+
+    [ObservableProperty]
+    private string _moduleReferenceSteps = "";
+
+    [ObservableProperty]
     private string _answerFeedback = "";
 
     [ObservableProperty]
@@ -82,7 +114,6 @@ public partial class ExercisesPageViewModel : ViewModelBase
 
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private bool _isManagementBusy;
-    [ObservableProperty] private bool _isAddExerciseOpen;
     [ObservableProperty] private bool _isDeleteConfirmationPending;
     [ObservableProperty] private string _errorMessage = "";
     [ObservableProperty] private string _newExerciseTitle = "";
@@ -115,10 +146,10 @@ public partial class ExercisesPageViewModel : ViewModelBase
         _settings = settings;
         _localDataDirectory = localDataDirectory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kryvnoq");
-        TutorialHubViewModel = tutorialHubViewModel ?? new InfomationPageViewModel(apiClient);
+        TutorialCatalog = tutorialHubViewModel ?? new InfomationPageViewModel(apiClient);
         LoadProgress();
-        TutorialHubViewModel.TutorialsUpdated += OnTutorialsUpdated;
-        TutorialHubViewModel.PropertyChanged += OnTutorialHubPropertyChanged;
+        TutorialCatalog.TutorialsUpdated += OnTutorialsUpdated;
+        TutorialCatalog.PropertyChanged += OnTutorialHubPropertyChanged;
         settings.PropertyChanged += OnSettingsChanged;
         settings.ExerciseProgressResetRequested += (_, _) => ResetCompletedExercises();
         _ = LoadExercisesAsync();
@@ -148,15 +179,28 @@ public partial class ExercisesPageViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasSelectedModule));
         OnPropertyChanged(nameof(HasSelectedTutorial));
         OnPropertyChanged(nameof(HasSelectedModuleExercises));
+        OnPropertyChanged(nameof(CanEditSelectedModule));
         RefreshPracticeExerciseChoices();
     }
 
     partial void OnSearchTextChanged(string value)
     {
-        if (TutorialHubViewModel.TutorialSearchText != value)
-            TutorialHubViewModel.TutorialSearchText = value;
         RefreshExercises();
     }
+
+    public async Task ReloadContentAsync()
+    {
+        await TutorialCatalog.RefreshAllTutorialsAsync();
+        await LoadExercisesAsync();
+    }
+
+    partial void OnSortModulesAscendingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ModuleSortButtonText));
+        RefreshExercises();
+    }
+
+    partial void OnIsEditingModuleChanged(bool value) => OnPropertyChanged(nameof(ModuleEditorTitle));
 
     partial void OnSelectedAnswerChanged(ExerciseOption? value) => OnPropertyChanged(nameof(CanCheckAnswer));
     partial void OnIsAnswerIncorrectChanged(bool value) => OnPropertyChanged(nameof(CanRetryAnswer));
@@ -230,7 +274,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
         _selectFirstRelatedModule = true;
         SearchText = "";
         SelectedDifficulty = "All";
-        TutorialHubViewModel.ShowRelatedTutorials(ticket);
+        TutorialCatalog.ShowRelatedTutorials(ticket);
         RefreshExercises();
     }
 
@@ -244,20 +288,124 @@ public partial class ExercisesPageViewModel : ViewModelBase
     [RelayCommand]
     private void RequestDeleteSelected()
     {
-        if (SelectedModule?.HasTutorial == true)
-            TutorialHubViewModel.RequestDeleteTutorialCommand.Execute(null);
-        else
-            RequestDeleteExercise();
+        if (SelectedModule is not null)
+            IsDeleteConfirmationPending = true;
     }
 
     [RelayCommand]
     public async Task ImportTutorialsAsync(string filePath)
     {
-        await TutorialHubViewModel.ImportTutorialsAsync(filePath);
+        await TutorialCatalog.ImportTutorialsAsync(filePath);
+    }
+
+    public async Task ImportTrainingModuleContentAsync(string filePath)
+    {
+        ErrorMessage = "";
+        try
+        {
+            var content = await File.ReadAllTextAsync(filePath);
+            if (IsTutorialContent(content, Path.GetExtension(filePath)))
+                await TutorialCatalog.ImportTutorialsAsync(filePath);
+            else
+                await ImportExercisesAsync(filePath);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not identify or import the module content: {ex.Message}";
+        }
+    }
+
+    private static bool IsTutorialContent(string content, string extension)
+    {
+        if (extension.Equals(".json", StringComparison.OrdinalIgnoreCase))
+        {
+            using var document = JsonDocument.Parse(content);
+            var items = document.RootElement.ValueKind == JsonValueKind.Array
+                ? document.RootElement.EnumerateArray().ToArray()
+                : [];
+            if (items.Length == 0 || items[0].ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("The selected JSON file has no recognizable training content.");
+
+            var properties = items[0].EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (properties.Contains("StepByStepInstructions") || properties.Contains("RelationalTags"))
+                return true;
+            if (properties.Contains("Scenario") || properties.Contains("Options") || properties.Contains("CorrectAnswer"))
+                return false;
+            throw new InvalidDataException("The JSON file is not a tutorial or exercise content pack.");
+        }
+
+        if (extension.Equals(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            var headers = content.Split(["\r\n", "\n"], StringSplitOptions.None)[0]
+                .Split(',')
+                .Select(header => header.Trim().Trim('"'))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (headers.Contains("StepByStepInstructions") || headers.Contains("RelationalTags"))
+                return true;
+            if (headers.Contains("Scenario") || headers.Contains("CorrectAnswer"))
+                return false;
+            throw new InvalidDataException("The CSV header is not a tutorial or exercise content template.");
+        }
+
+        throw new InvalidDataException("Training content must be a .json or .csv file.");
     }
 
     [RelayCommand]
-    private void BeginAddTutorial() => TutorialHubViewModel.BeginAddTutorialCommand.Execute(null);
+    private void ToggleModuleSort() => SortModulesAscending = !SortModulesAscending;
+
+    [RelayCommand]
+    private void BeginAddModule()
+    {
+        _editingTutorialId = null;
+        _editingExerciseId = null;
+        IsEditingModule = false;
+        IncludeGuide = true;
+        IncludePractice = true;
+        NewExerciseTitle = "";
+        ModuleTags = "";
+        ModuleSummary = "";
+        ModuleReferenceSteps = "";
+        NewExerciseDifficulty = DifficultyLevels.Contains(SelectedDifficulty, StringComparer.OrdinalIgnoreCase)
+            ? SelectedDifficulty
+            : "Beginner";
+        ClearExerciseEditorFields();
+        ErrorMessage = "";
+        IsModuleEditorOpen = true;
+    }
+
+    [RelayCommand]
+    private void EditSelectedModule()
+    {
+        if (SelectedModule is not { } module)
+            return;
+
+        _editingTutorialId = module.TutorialId;
+        _editingExerciseId = SelectedExercise?.Id;
+        IsEditingModule = true;
+        IncludeGuide = module.HasTutorial;
+        IncludePractice = SelectedExercise is not null;
+        NewExerciseTitle = module.Title;
+        ModuleTags = TutorialCatalog.Tutorials.FirstOrDefault(item => item.Id == module.TutorialId)?.RelationalTags ?? "";
+        ModuleSummary = module.TutorialSummary ?? "";
+        ModuleReferenceSteps = module.TutorialInstructions ?? "";
+        NewExerciseDifficulty = SelectedExercise?.Difficulty ?? DifficultyLevels[0];
+        NewExerciseScenario = SelectedExercise?.Scenario ?? "";
+        NewExerciseQuestion = SelectedExercise?.Question ?? "";
+        NewOptionOne = SelectedExercise?.Options.ElementAtOrDefault(0)?.Text ?? "";
+        NewOptionOneFeedback = SelectedExercise?.Options.ElementAtOrDefault(0)?.Feedback ?? "";
+        NewOptionTwo = SelectedExercise?.Options.ElementAtOrDefault(1)?.Text ?? "";
+        NewOptionTwoFeedback = SelectedExercise?.Options.ElementAtOrDefault(1)?.Feedback ?? "";
+        NewOptionThree = SelectedExercise?.Options.ElementAtOrDefault(2)?.Text ?? "";
+        NewOptionThreeFeedback = SelectedExercise?.Options.ElementAtOrDefault(2)?.Feedback ?? "";
+        NewCorrectAnswer = SelectedExercise?.CorrectAnswer ?? "";
+        NewExerciseHint = SelectedExercise?.Hint ?? "";
+        NewExerciseExplanation = SelectedExercise?.Explanation ?? "";
+        ErrorMessage = "";
+        IsModuleEditorOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelModuleEditor() => IsModuleEditorOpen = false;
 
     [RelayCommand]
     private void SelectModuleByTutorialId(int tutorialId)
@@ -266,14 +414,8 @@ public partial class ExercisesPageViewModel : ViewModelBase
             SelectedModule = module;
     }
 
-    // Initialize every field when opening the form so values from a previous draft are never accidentally reused.
-    [RelayCommand]
-    private void BeginAddExercise()
+    private void ClearExerciseEditorFields()
     {
-        NewExerciseTitle = "";
-        NewExerciseDifficulty = DifficultyLevels.Contains(SelectedDifficulty, StringComparer.OrdinalIgnoreCase)
-            ? SelectedDifficulty
-            : "Beginner";
         NewExerciseScenario = "";
         NewExerciseQuestion = "";
         NewOptionOne = "";
@@ -285,16 +427,10 @@ public partial class ExercisesPageViewModel : ViewModelBase
         NewCorrectAnswer = "";
         NewExerciseHint = "";
         NewExerciseExplanation = "";
-        ErrorMessage = "";
-        IsAddExerciseOpen = true;
     }
 
     [RelayCommand]
-    private void CancelAddExercise() => IsAddExerciseOpen = false;
-
-    // Require feedback for every option and exact text equality so the key cannot point at a nonexistent answer.
-    [RelayCommand]
-    private async Task SaveExerciseAsync()
+    private async Task SaveModuleAsync()
     {
         var options = new[]
         {
@@ -303,38 +439,82 @@ public partial class ExercisesPageViewModel : ViewModelBase
             new ExerciseOption(NewOptionThree.Trim(), NewOptionThreeFeedback.Trim())
         }.Where(option => !string.IsNullOrWhiteSpace(option.Text)).ToArray();
 
-        if (string.IsNullOrWhiteSpace(NewExerciseTitle) || string.IsNullOrWhiteSpace(NewExerciseScenario) ||
+        if (string.IsNullOrWhiteSpace(NewExerciseTitle) || (!IncludeGuide && !IncludePractice))
+        {
+            ErrorMessage = "Enter a module title and include a guide, a practice exercise, or both.";
+            return;
+        }
+
+        if (IncludePractice && (string.IsNullOrWhiteSpace(NewExerciseScenario) ||
             string.IsNullOrWhiteSpace(NewExerciseQuestion) || string.IsNullOrWhiteSpace(NewCorrectAnswer) ||
             string.IsNullOrWhiteSpace(NewExerciseExplanation) || options.Length < 2 ||
             options.Any(option => string.IsNullOrWhiteSpace(option.Feedback)) ||
-            !options.Any(option => string.Equals(option.Text, NewCorrectAnswer.Trim(), StringComparison.Ordinal)))
+            !options.Any(option => string.Equals(option.Text, NewCorrectAnswer.Trim(), StringComparison.Ordinal))))
         {
-            ErrorMessage = "Complete the title, scenario, question, explanation, at least two options with feedback, and choose a correct answer that exactly matches one option.";
+            ErrorMessage = "Practice modules need a scenario, question, explanation, two answer options with feedback, and a correct answer matching an option exactly.";
             return;
         }
 
         IsManagementBusy = true;
         ErrorMessage = "";
+        var operation = IsEditingModule ? "update" : "create";
         try
         {
-            var exercise = new ExerciseDefinition(
-                Guid.NewGuid().ToString("N"),
-                NewExerciseTitle.Trim(),
-                NewExerciseDifficulty,
-                NewExerciseScenario.Trim(),
-                NewExerciseQuestion.Trim(),
-                options,
-                NewCorrectAnswer.Trim(),
-                NewExerciseHint.Trim(),
-                NewExerciseExplanation.Trim());
-            await _apiClient.CreateExerciseAsync(exercise);
-            IsAddExerciseOpen = false;
+            var tutorialId = _editingTutorialId;
+            if (IncludeGuide)
+            {
+                var tutorialRequest = new ApiClient.TutorialContentRequest
+                {
+                    Title = NewExerciseTitle.Trim(),
+                    Description = ModuleSummary.Trim(),
+                    StepByStepInstructions = ModuleReferenceSteps.Trim(),
+                    RelationalTags = ModuleTags.Trim()
+                };
+                if (tutorialId is int existingTutorialId)
+                    await _apiClient.UpdateTutorialAsync(existingTutorialId, tutorialRequest);
+                else
+                    tutorialId = await _apiClient.CreateTutorialAsync(tutorialRequest);
+            }
+
+            if (IncludePractice)
+            {
+                var exerciseRequest = new ApiClient.ExerciseContentRequest
+                {
+                    Id = _editingExerciseId ?? Guid.NewGuid().ToString("N"),
+                    Title = NewExerciseTitle.Trim(),
+                    Difficulty = NewExerciseDifficulty,
+                    Scenario = NewExerciseScenario.Trim(),
+                    Question = NewExerciseQuestion.Trim(),
+                    Options = options,
+                    CorrectAnswer = NewCorrectAnswer.Trim(),
+                    Hint = NewExerciseHint.Trim(),
+                    Explanation = NewExerciseExplanation.Trim(),
+                    TutorialId = IncludeGuide ? tutorialId : null
+                };
+                if (_editingExerciseId is { } existingExerciseId)
+                    await _apiClient.UpdateExerciseAsync(existingExerciseId, exerciseRequest);
+                else
+                    await _apiClient.CreateExerciseAsync(exerciseRequest);
+            }
+            else if (_editingExerciseId is { } removedExerciseId)
+            {
+                await _apiClient.DeleteExerciseAsync(removedExerciseId);
+                _completedExerciseIds.Remove(removedExerciseId);
+            }
+
+            if (!IncludeGuide && _editingTutorialId is int removedTutorialId)
+                await _apiClient.DeleteTutorialAsync(removedTutorialId);
+
+            IsModuleEditorOpen = false;
+            IsDeleteConfirmationPending = false;
+            await TutorialCatalog.RefreshAllTutorialsAsync();
             await LoadExercisesAsync();
-            ProgressMessage = "Exercise added.";
+            SaveProgress();
+            ProgressMessage = $"Training module {operation}d.";
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Could not add exercise: {ex.Message}";
+            ErrorMessage = $"Could not {operation} training module: {ex.Message}";
         }
         finally
         {
@@ -342,39 +522,40 @@ public partial class ExercisesPageViewModel : ViewModelBase
         }
     }
 
-    // Separate request and confirm commands so selecting an item can never immediately delete it.
     [RelayCommand]
-    private void RequestDeleteExercise()
-    {
-        if (SelectedExercise is not null)
-            IsDeleteConfirmationPending = true;
-    }
+    private void CancelDeleteSelected() => IsDeleteConfirmationPending = false;
 
     [RelayCommand]
-    private void CancelDeleteExercise() => IsDeleteConfirmationPending = false;
-
-    // Remove its local completion marker only after the API confirms deletion; failed requests preserve learner state.
-    [RelayCommand]
-    private async Task ConfirmDeleteExerciseAsync()
+    private async Task ConfirmDeleteSelectedAsync()
     {
-        if (SelectedExercise is not { } exercise)
+        if (SelectedModule is not { } module)
             return;
 
         IsManagementBusy = true;
         ErrorMessage = "";
         try
         {
-            await _apiClient.DeleteExerciseAsync(exercise.Id);
-            _completedExerciseIds.Remove(exercise.Id);
-            SaveProgress();
+            if (module.TutorialId is int tutorialId)
+            {
+                await _apiClient.DeleteTrainingModuleAsync(tutorialId);
+                foreach (var exercise in module.Exercises)
+                    _completedExerciseIds.Remove(exercise.Id);
+            }
+            else if (SelectedExercise is { } exercise)
+            {
+                await _apiClient.DeleteExerciseAsync(exercise.Id);
+                _completedExerciseIds.Remove(exercise.Id);
+            }
+
             IsDeleteConfirmationPending = false;
-            SelectedExercise = null;
+            await TutorialCatalog.RefreshAllTutorialsAsync();
             await LoadExercisesAsync();
-            ProgressMessage = "Exercise deleted.";
+            SaveProgress();
+            ProgressMessage = "Training module deleted.";
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Could not delete exercise: {ex.Message}";
+            ErrorMessage = $"Could not delete training module: {ex.Message}";
         }
         finally
         {
@@ -494,6 +675,11 @@ public partial class ExercisesPageViewModel : ViewModelBase
 
         var previousModuleKey = SelectedModule?.Key;
         var modules = BuildTrainingModules(filteredExercises);
+        modules = (SortModulesAscending
+                ? modules.OrderBy(module => module.Title, StringComparer.OrdinalIgnoreCase)
+                : modules.OrderByDescending(module => module.Title, StringComparer.OrdinalIgnoreCase))
+            .ThenBy(module => module.Key, StringComparer.OrdinalIgnoreCase)
+            .ToList();
         TrainingModules.Clear();
         foreach (var module in modules)
             TrainingModules.Add(module);
@@ -524,7 +710,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
     private List<TrainingModule> BuildTrainingModules(IReadOnlyList<ExerciseDefinition> visibleExercises)
     {
         var modules = new List<TrainingModule>();
-        var tutorials = TutorialHubViewModel.Tutorials.ToList();
+        var tutorials = TutorialCatalog.Tutorials.ToList();
         var matchedTutorialIds = tutorials.Select(tutorial => tutorial.Id).ToHashSet();
 
         foreach (var tutorial in tutorials)
@@ -556,7 +742,8 @@ public partial class ExercisesPageViewModel : ViewModelBase
                 _isRelatedLearningMode ? tutorial.MatchType : null,
                 _isRelatedLearningMode ? tutorial.MatchReason : null,
                 linkedExercises,
-                linkedExercises.Count > 0 && linkedExercises.All(exercise => _completedExerciseIds.Contains(exercise.Id))));
+                linkedExercises.Count > 0 && linkedExercises.All(exercise => _completedExerciseIds.Contains(exercise.Id)),
+                tutorial.Id));
         }
 
         foreach (var exercise in visibleExercises.Where(exercise => exercise.TutorialId is null || !matchedTutorialIds.Contains(exercise.TutorialId.Value)))

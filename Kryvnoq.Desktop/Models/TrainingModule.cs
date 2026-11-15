@@ -13,7 +13,8 @@ public sealed record TrainingModule(
     string? MatchType,
     string? MatchReason,
     IReadOnlyList<ExerciseDefinition> Exercises,
-    bool IsCompleted)
+    bool IsCompleted,
+    int? TutorialId = null)
 {
     public bool HasTutorial => !string.IsNullOrWhiteSpace(TutorialTitle);
     public bool HasExercises => Exercises.Count > 0;
