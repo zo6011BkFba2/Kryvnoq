@@ -8,6 +8,7 @@
              x:Class="CapstoneFrontend.Views.ExercisesPage"
              x:DataType="vm:ExercisesPageViewModel">
 
+  <!-- Shared theme brushes and focus-visible styles keep exercise selection accessible across palettes. -->
   <UserControl.Styles>
     <Style Selector="Border.card">
       <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
@@ -32,6 +33,7 @@
 
   <ScrollViewer>
     <StackPanel Margin="24,8,24,24" Spacing="16">
+      <!-- Content actions and progress feedback are kept above the exercise workflow. -->
       <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
         <StackPanel Spacing="4">
           <TextBlock Text="Exercises" FontSize="24" FontWeight="SemiBold"/>
@@ -61,6 +63,7 @@
         </Grid>
       </Border>
 
+      <!-- Inline authoring form keeps validation and save feedback in the learner's current context. -->
       <Border Classes="card" IsVisible="{Binding IsAddExerciseOpen}">
         <StackPanel Spacing="10">
           <TextBlock Text="Create a practice exercise" FontSize="18" FontWeight="SemiBold"/>
@@ -125,6 +128,7 @@
         </StackPanel>
       </Border>
 
+      <!-- Practice layout pairs a persistent exercise list with one focused scenario and answer area. -->
       <Grid ColumnDefinitions="300,*" ColumnSpacing="16">
         <Border Classes="card">
           <StackPanel Spacing="10">

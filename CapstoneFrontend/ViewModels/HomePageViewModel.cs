@@ -15,6 +15,7 @@ using System.Threading.Tasks;
 
 namespace CapstoneFrontend.ViewModels;
 
+// Home owns queue state; navigation to tutorials is raised as an event so the triage page stays decoupled from Information.
 public partial class HomePageViewModel : ViewModelBase
 {
     private readonly ApiClient _apiClient;
@@ -31,10 +32,15 @@ public partial class HomePageViewModel : ViewModelBase
     private int _independentBusyOperationCount;
     private string? _selectedScanPath;
 
+    // Keep only the active page in the bound collection; the API owns filtering and paging over large scans.
     public ObservableCollection<Ticket> Tickets { get; } = [];
+    // Chat text is stored locally; only a bounded recent history is sent when the learner asks a new question.
     public ObservableCollection<ChatMessage> ChatMessages { get; } = [];
+    // Limit local history to recent imports so it remains useful without growing indefinitely.
     public ObservableCollection<ScanImportHistoryEntry> ImportHistory { get; } = [];
+    // Keep the choices aligned with the API's accepted statuses; Resolved remains for older records.
     public List<string> Dispositions { get; } = ["Active", "Remediated", "False Positive", "Accepted Risk", "Resolved"];
+    // MainViewModel handles this event because only it owns both page view models and tab navigation.
     public event Action<Ticket>? ViewRelatedTutorialsRequested;
 
     [ObservableProperty]
@@ -106,10 +112,14 @@ public partial class HomePageViewModel : ViewModelBase
     [ObservableProperty]
     private int _filteredCount;
 
+    // The view binds the inverse of IsGridView so there is one source of truth for the two layouts.
     public bool IsListView => !IsGridView;
+    // This also disables conflicting actions while dashboard refreshes or scan uploads are active.
     public bool CanInteract => !IsBusy;
+    // Avoid submitting blank text or starting a second stream while one is already active.
     public bool CanSendChat => !IsChatBusy && !string.IsNullOrWhiteSpace(ChatInput);
     public bool NoSelectedTicket => !HasSelectedTicket;
+    // This reflects both the user preference and a valid persisted finding ID, not merely row selection.
     public bool IsVulnerabilityContextAttached =>
         _settings.ChatUsesSelectedVulnerability &&
         SelectedTicket is { } ticket &&
@@ -117,12 +127,15 @@ public partial class HomePageViewModel : ViewModelBase
     public string TutorContextStatusText => IsVulnerabilityContextAttached
         ? "Finding context attached"
         : "No finding context";
+    // Explicit empty-state text distinguishes a missing scanner description from an empty UI binding.
     public string SelectedDescription => string.IsNullOrWhiteSpace(SelectedTicket?.Description)
         ? "No description supplied."
         : SelectedTicket.Description;
+    // Evidence explains what the scan observed; it is deliberately not reused as a suggested fix.
     public string SelectedEvidence => string.IsNullOrWhiteSpace(SelectedTicket?.Evidence)
         ? "No scan evidence supplied."
         : SelectedTicket.Evidence;
+    // Never invent remediation when the vendor supplied no solution field.
     public string SelectedRemediation => string.IsNullOrWhiteSpace(SelectedTicket?.Remediation)
         ? "No vendor remediation supplied"
         : SelectedTicket.Remediation;
@@ -147,8 +160,10 @@ public partial class HomePageViewModel : ViewModelBase
     [ObservableProperty]
     private string _chatErrorMessage = "";
 
+    // Status and error are separate so a failed local model request is not presented as progress.
     public string ChatStatusMessage { get; private set; } = "";
 
+    // Share settings and the API client with other tabs so defaults and connection behavior stay consistent.
     public HomePageViewModel(ApiClient apiClient, SettingsPageViewModel settings)
     {
         _apiClient = apiClient;
@@ -196,10 +211,12 @@ public partial class HomePageViewModel : ViewModelBase
         _ = RefreshAsync();
     }
 
+    // Latest-request-wins: publish the replacement before cancellation, then ignore completions that no longer own the slot.
     [RelayCommand]
     private async Task RefreshAsync()
     {
         var request = new CancellationTokenSource();
+        // Exchange establishes the newest request as the sole writer before the previous HTTP query is cancelled.
         var previousRequest = Interlocked.Exchange(ref _dashboardRefreshCancellation, request);
         previousRequest?.Cancel();
 
@@ -223,6 +240,7 @@ public partial class HomePageViewModel : ViewModelBase
         }
         finally
         {
+            // A superseded request must not clear busy state owned by the newer request.
             if (ReferenceEquals(Interlocked.CompareExchange(ref _dashboardRefreshCancellation, null, request), request))
                 IsBusy = _independentBusyOperationCount > 0;
             request.Dispose();
@@ -231,6 +249,7 @@ public partial class HomePageViewModel : ViewModelBase
 
     private void BeginIndependentBusyOperation()
     {
+        // Upload preview/import work can overlap a refresh; count it separately so refresh completion cannot clear Busy early.
         _independentBusyOperationCount++;
         IsBusy = true;
     }
@@ -370,6 +389,7 @@ public partial class HomePageViewModel : ViewModelBase
         IsChatExpanded = !IsChatExpanded;
     }
 
+    // Do not load tutorial content in Home; the owning page receives the selected finding and applies its own filters.
     [RelayCommand]
     private void ViewRelatedTutorials()
     {
@@ -380,6 +400,7 @@ public partial class HomePageViewModel : ViewModelBase
         ViewRelatedTutorialsRequested?.Invoke(ticket);
     }
 
+    // Slice history before serialization so long-running sessions cannot create unbounded requests to the local model.
     [RelayCommand]
     private async Task SendChatAsync()
     {
@@ -439,6 +460,7 @@ public partial class HomePageViewModel : ViewModelBase
         }
     }
 
+    // Cancellation stops generation but preserves any useful partial answer already streamed to the learner.
     [RelayCommand]
     private void StopChat() => _chatCancellationSource?.Cancel();
 
@@ -690,6 +712,7 @@ public partial class HomePageViewModel : ViewModelBase
         "Kryvnoq",
         "import-history.json");
 
+    // Centralize row sizing so list and card presentations use the same density preference.
     public Thickness GetTicketRowPadding() => _settings.SelectedDensity == "Compact"
         ? new Thickness(0, 5)
         : new Thickness(0, 12);

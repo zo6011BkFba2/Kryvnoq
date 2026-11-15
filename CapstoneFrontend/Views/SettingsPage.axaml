@@ -11,6 +11,7 @@
     <vm:SettingsPageViewModel/>
   </Design.DataContext>
 
+  <!-- Settings surfaces use the same semantic palette as the rest of the app for consistent contrast. -->
   <UserControl.Styles>
     <Style Selector="Border.card">
       <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
@@ -40,7 +41,7 @@
 
   <ScrollViewer>
 <StackPanel Margin="24,8,24,24" Spacing="16" MaxWidth="900" HorizontalAlignment="Center">
-      <!-- Appearance -->
+      <!-- Appearance and density affect all pages without changing their navigation structure. -->
       <Border Classes="card">
         <StackPanel Spacing="15">
           <TextBlock Classes="section" Text="Appearance"/>
@@ -66,7 +67,7 @@
         </StackPanel>
       </Border>
 
-      <!-- Ticket list defaults -->
+      <!-- Finding filters are defaults only; analysts can still change them on Home. -->
       <Border Classes="card">
         <StackPanel Spacing="14">
           <TextBlock Classes="section" Text="Ticket list"/>
@@ -100,7 +101,7 @@
         </StackPanel>
       </Border>
 
-      <!-- Chat assistant -->
+      <!-- Tutor context is opt-in/out and the active attachment state is also shown in the chat header. -->
       <Border Classes="card">
         <StackPanel Spacing="14">
           <TextBlock Classes="section" Text="Chat assistant"/>
@@ -123,7 +124,7 @@
         </StackPanel>
       </Border>
 
-      <!-- Exercises -->
+      <!-- Exercise preferences do not change the stored exercise content. -->
       <Border Classes="card">
         <StackPanel Spacing="14">
           <TextBlock Classes="section" Text="Exercises"/>
@@ -155,7 +156,7 @@
         </StackPanel>
       </Border>
 
-      <!-- About + reset -->
+      <!-- Data-management actions are separated from appearance and practice preferences. -->
       <Border Classes="card">
         <StackPanel Spacing="14">
           <TextBlock Classes="section" Text="Data management"/>

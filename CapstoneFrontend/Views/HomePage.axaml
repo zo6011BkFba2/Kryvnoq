@@ -5,6 +5,7 @@
              x:Class="CapstoneFrontend.Views.HomePage"
              x:DataType="vm:HomePageViewModel">
 
+  <!-- Theme, selection, and focus styles use semantic brushes so state remains legible in either palette. -->
   <UserControl.Styles>
     <Style Selector="Border.card">
       <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
@@ -130,7 +131,8 @@
 
   </UserControl.Styles>
 
-   <Grid ColumnDefinitions="*,Auto">
+    <!-- Triage workspace: summary, import feedback, filters, and the finding queue remain the primary column. -->
+    <Grid ColumnDefinitions="*,Auto">
    <ScrollViewer Grid.Column="0">
     <StackPanel Margin="24,8,24,24" Spacing="16">
 
@@ -359,6 +361,7 @@
     </StackPanel>
   </ScrollViewer>
 
+  <!-- Overlay inspector preserves the queue's scroll position and width while analysts review a selected finding. -->
   <Border Grid.Column="0" x:Name="InspectorDrawer" Classes="inspectorDrawer"
           Classes.collapsed="{Binding !IsInspectorOpen}"
           IsHitTestVisible="{Binding IsInspectorOpen}" Focusable="True"
@@ -421,7 +424,7 @@
     </Grid>
   </Border>
   
-   <!-- Chat side panel -->
+   <!-- Optional tutor panel; attached finding context is explicitly shown in its header. -->
   <Border Grid.Column="1" Classes="chatPanel"
           Classes.collapsed="{Binding !IsChatExpanded}"
           IsVisible="{Binding IsChatVisible}">

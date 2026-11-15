@@ -13,6 +13,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CapstoneFrontend.ViewModels
 {
+    // Keep references and tutorials together so the finding drawer can hand off context without duplicating matching rules in Home.
     public partial class InfomationPageViewModel : ViewModelBase
     {
         private static readonly List<OWASPItem> _owasp = new()
@@ -43,8 +44,11 @@ namespace CapstoneFrontend.ViewModels
         private string _notes = LoadNotes();
         private string _notesSaveStatus = "";
 
+        // The API owns relevance tiers; this collection displays those explanations rather than guessing matches in the client.
         public ObservableCollection<ApiClient.TutorialDto> Tutorials { get; } = [];
+        // Static reference definitions are separate from persisted, user-managed tutorial content.
         public List<OWASPItem> OWASPTopTen => _owasp;
+        // Interleave the source array so the two-column grid reads down each column in category order.
         public List<OWASPItem> OWASPGridOrder =>
             Enumerable.Range(0, 5)
                 .SelectMany(i => new[] { _owasp[i], _owasp[i + 5] })
@@ -66,8 +70,11 @@ namespace CapstoneFrontend.ViewModels
         [ObservableProperty] private string _tutorialErrorMessage = "";
         [ObservableProperty] private string _tutorialMatchNotice = "";
 
+        // Bind an explicit empty state instead of leaving users to infer whether loading failed or no items matched.
         public bool HasTutorials => Tutorials.Count > 0;
+        // Selection drives the detail panel and the destructive-action availability together.
         public bool HasSelectedTutorial => SelectedTutorial is not null;
+        // A visible notice is important when the API falls back from an exact CVE to broader guidance.
         public bool HasTutorialMatchNotice => !string.IsNullOrWhiteSpace(TutorialMatchNotice);
         public bool CanDeleteTutorial => SelectedTutorial is not null;
 
@@ -75,6 +82,7 @@ namespace CapstoneFrontend.ViewModels
         {
         }
 
+        // The initial request lets Information remain useful even when entered without a related-finding shortcut.
         public InfomationPageViewModel(ApiClient apiClient)
         {
             _apiClient = apiClient;
@@ -90,6 +98,7 @@ namespace CapstoneFrontend.ViewModels
             OnPropertyChanged(nameof(CanDeleteTutorial));
         }
 
+        // Keep both filters when available: exact CVE tags take priority, while category tags offer clearly labeled context.
         public void ShowRelatedTutorials(Ticket ticket)
         {
             _relatedTutorialNotice = null;
@@ -108,6 +117,7 @@ namespace CapstoneFrontend.ViewModels
             if (_suppressTutorialSearchReload)
                 return;
 
+            // Cancel both the pending debounce and active request so only the newest filter can update the list.
             _tutorialRequestCancellation?.Cancel();
             _tutorialSearchDebounce?.Cancel();
             _tutorialSearchDebounce?.Dispose();
@@ -130,6 +140,7 @@ namespace CapstoneFrontend.ViewModels
         private async Task LoadTutorialsAsync(CancellationToken cancellationToken = default)
         {
             var request = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            // Publish the replacement before cancellation; completion handlers check identity before mutating bound state.
             var previousRequest = Interlocked.Exchange(ref _tutorialRequestCancellation, request);
             previousRequest?.Cancel();
             IsTutorialLoading = true;
@@ -193,6 +204,7 @@ namespace CapstoneFrontend.ViewModels
         [RelayCommand]
         private void CancelAddTutorial() => IsAddTutorialOpen = false;
 
+        // The API remains authoritative for validation because imported and manually entered tutorials share one contract.
         [RelayCommand]
         private async Task SaveTutorialAsync()
         {
@@ -237,6 +249,7 @@ namespace CapstoneFrontend.ViewModels
         [RelayCommand]
         private void CancelDeleteTutorial() => IsDeleteConfirmationPending = false;
 
+        // Explicit confirmation protects instructor-authored material from an accidental row-selection click.
         [RelayCommand]
         private async Task ConfirmDeleteTutorialAsync()
         {
@@ -263,6 +276,7 @@ namespace CapstoneFrontend.ViewModels
             }
         }
 
+        // Refresh only after a successful API response so failed imports leave the current visible catalog intact.
         public async Task ImportTutorialsAsync(string filePath)
         {
             IsTutorialManagementBusy = true;
@@ -285,6 +299,7 @@ namespace CapstoneFrontend.ViewModels
             }
         }
 
+        // The server provides the template so its examples cannot drift from validation rules.
         public Task<byte[]> DownloadTutorialImportTemplateAsync() => _apiClient.DownloadTutorialImportTemplateAsync();
 
         [RelayCommand]
@@ -345,6 +360,7 @@ namespace CapstoneFrontend.ViewModels
         private void ScheduleNotesSave(string text)
         {
             var request = new CancellationTokenSource();
+            // Debounce keystrokes and serialize writes so an older delayed save cannot replace newer note text.
             var previousRequest = Interlocked.Exchange(ref _notesSaveCancellation, request);
             previousRequest?.Cancel();
             NotesSaveStatus = "Saving...";

@@ -3,10 +3,12 @@ using KryvnoqAPI.Models;
 
 namespace KryvnoqAPI.Services;
 
+// Keep starter exercises on the API side so every frontend receives the same trusted baseline content.
 public static class ExerciseCatalog
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    // Each wrong option has its own explanation so feedback teaches why a decision is unsafe, not just that it is wrong.
     public static IReadOnlyList<Exercise> All { get; } =
     [
         Create("A01", "A01: Review access control", "Beginner",
@@ -121,6 +123,7 @@ public static class ExerciseCatalog
             "Safe error handling avoids leaking internal details and accurately reports failures.")
     ];
 
+    // The relational Exercise row stores choices as JSON to keep option feedback adjacent to its answer text.
     public static string SerializeOptions(IReadOnlyList<ExerciseOption> options) => JsonSerializer.Serialize(options, JsonOptions);
 
     private static Exercise Create(

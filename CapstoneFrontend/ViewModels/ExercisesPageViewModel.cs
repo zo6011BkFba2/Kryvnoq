@@ -14,6 +14,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CapstoneFrontend.ViewModels;
 
+// Keep answer order, progress, and content-management state together so retries and reloads stay coherent.
 public partial class ExercisesPageViewModel : ViewModelBase
 {
     private readonly ApiClient _apiClient;
@@ -23,8 +24,11 @@ public partial class ExercisesPageViewModel : ViewModelBase
     private List<ExerciseDefinition> _allExercises = [];
     private CancellationTokenSource? _exerciseLoadCancellation;
 
+    // Reuse Settings choices so a new exercise and the active list cannot drift to different difficulty vocabularies.
     public List<string> DifficultyLevels => _settings.Difficulty;
+    // This is the visible subset; _allExercises retains the API response for quick local difficulty changes.
     public ObservableCollection<ExerciseDefinition> Exercises { get; } = [];
+    // Correctness is checked by answer text, so reordering never couples learning logic to a display index.
     public ObservableCollection<ExerciseOption> AttemptOptions { get; } = [];
     public bool IsExercisesEmpty => Exercises.Count == 0;
     public string ProgressText => $"Completed {_completedExerciseIds.Count} of {_allExercises.Count} exercises.";
@@ -74,10 +78,12 @@ public partial class ExercisesPageViewModel : ViewModelBase
     [ObservableProperty] private string _newExerciseHint = "";
     [ObservableProperty] private string _newExerciseExplanation = "";
 
+    // Designer and standalone callers can use default wiring; the app shell injects its shared client instead.
     public ExercisesPageViewModel(SettingsPageViewModel settings) : this(ApiClient.CreateDefault(), settings)
     {
     }
 
+    // Progress is local learner state; exercise definitions themselves are fetched from the persistent API catalog.
     public ExercisesPageViewModel(ApiClient apiClient, SettingsPageViewModel settings)
     {
         _apiClient = apiClient;
@@ -114,6 +120,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
     partial void OnSelectedAnswerChanged(ExerciseOption? value) => OnPropertyChanged(nameof(CanCheckAnswer));
     partial void OnIsAnswerIncorrectChanged(bool value) => OnPropertyChanged(nameof(CanRetryAnswer));
 
+    // Wrong answers remain retryable and show their own explanation; only the correct answer completes the exercise.
     [RelayCommand]
     private void CheckAnswer()
     {
@@ -139,6 +146,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
         }
     }
 
+    // Re-shuffle on retry so a learner cannot rely on remembered answer positions.
     [RelayCommand]
     private void RetryAnswer()
     {
@@ -151,9 +159,11 @@ public partial class ExercisesPageViewModel : ViewModelBase
         ShuffleOptions(SelectedExercise);
     }
 
+    // Settings raises this command indirectly so progress reset is available from either page.
     [RelayCommand]
     private void ResetProgress() => ResetCompletedExercises();
 
+    // Clear both persisted completion and visible attempt feedback to avoid showing stale success after a reset.
     public void ResetCompletedExercises()
     {
         _completedExerciseIds.Clear();
@@ -170,6 +180,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
         ProgressMessage = "Exercise progress reset.";
     }
 
+    // Initialize every field when opening the form so values from a previous draft are never accidentally reused.
     [RelayCommand]
     private void BeginAddExercise()
     {
@@ -193,6 +204,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
     [RelayCommand]
     private void CancelAddExercise() => IsAddExerciseOpen = false;
 
+    // Require feedback for every option and exact text equality so the key cannot point at a nonexistent answer.
     [RelayCommand]
     private async Task SaveExerciseAsync()
     {
@@ -242,6 +254,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
         }
     }
 
+    // Separate request and confirm commands so selecting an item can never immediately delete it.
     [RelayCommand]
     private void RequestDeleteExercise()
     {
@@ -252,6 +265,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
     [RelayCommand]
     private void CancelDeleteExercise() => IsDeleteConfirmationPending = false;
 
+    // Remove its local completion marker only after the API confirms deletion; failed requests preserve learner state.
     [RelayCommand]
     private async Task ConfirmDeleteExerciseAsync()
     {
@@ -280,6 +294,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
         }
     }
 
+    // Keep the existing list on failure; a successful import is followed by a fresh API read for canonical content.
     public async Task ImportExercisesAsync(string filePath)
     {
         IsManagementBusy = true;
@@ -302,11 +317,13 @@ public partial class ExercisesPageViewModel : ViewModelBase
         }
     }
 
+    // Use the server template so option-feedback and required-field rules stay aligned.
     public Task<byte[]> DownloadExerciseImportTemplateAsync() => _apiClient.DownloadExerciseImportTemplateAsync();
 
     private async Task LoadExercisesAsync()
     {
         var request = new CancellationTokenSource();
+        // Replacing and cancelling the previous fetch prevents slow responses from overwriting newer exercise state.
         var previousRequest = Interlocked.Exchange(ref _exerciseLoadCancellation, request);
         previousRequest?.Cancel();
         IsLoading = true;
@@ -348,6 +365,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
         if (exercise is null)
             return;
 
+        // Fisher-Yates gives each option position a fair chance; the correct answer is matched by text, not a fixed index.
         var shuffledOptions = exercise.Options.ToList();
         for (var index = shuffledOptions.Count - 1; index > 0; index--)
         {
@@ -360,6 +378,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
         if (_previousCorrectOptionIndexes.TryGetValue(exercise.Id, out var previousIndex) &&
             shuffledOptions.Count > 1 && correctIndex == previousIndex)
         {
+            // If randomness repeats the prior correct position, swap it to avoid a predictable answer slot across retries.
             var swapIndex = Random.Shared.Next(shuffledOptions.Count - 1);
             if (swapIndex >= correctIndex)
                 swapIndex++;

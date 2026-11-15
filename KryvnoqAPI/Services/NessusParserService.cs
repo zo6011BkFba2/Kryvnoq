@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KryvnoqAPI.Services
 {
+    // Both formats are normalized into one model so preview, import, search, and triage share consistent fields.
     public class NessusParserService : INessusParser
     {
         private readonly AppDbContext _db;
@@ -26,6 +27,7 @@ namespace KryvnoqAPI.Services
             _logger = logger;
         }
 
+        // The extension is only an early allowlist; parsing still validates the file contents and structure.
         public bool IsSupportedFile(string fileName)
         {
             if (string.IsNullOrWhiteSpace(fileName)) return false;
@@ -33,17 +35,20 @@ namespace KryvnoqAPI.Services
             return ext == ".nessus" || ext == ".xml" || ext == ".csv";
         }
 
+        // Preview deliberately shares the import parser so its duplicate and skipped-row counts match the eventual save.
         public Task<ScanImportResult> PreviewAsync(
             Stream fileStream,
             string fileName,
             CancellationToken cancellationToken = default) =>
             ParseAsync(fileStream, fileName, persist: false, cancellationToken);
 
+        // Persisted batches can precede a later parse error, so the enclosing transaction must span the whole file.
         public async Task<ScanImportResult> ParseAndSaveAsync(
             Stream fileStream,
             string fileName,
             CancellationToken cancellationToken = default)
         {
+            // Batches are saved as parsing proceeds; one transaction prevents malformed trailing input leaving partial rows.
             await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             var result = await ParseAsync(fileStream, fileName, persist: true, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -65,6 +70,7 @@ namespace KryvnoqAPI.Services
 
         private async Task<ScanImportResult> ParseCsvAsync(Stream fileStream, bool persist, CancellationToken cancellationToken)
         {
+            // Nessus CSV fields may contain quoted commas or line breaks; the parser preserves them rather than splitting naively.
             using var parser = new TextFieldParser(fileStream, Encoding.UTF8, true)
             {
                 TextFieldType = FieldType.Delimited,
@@ -107,6 +113,7 @@ namespace KryvnoqAPI.Services
                 var pluginId = GetField(fields, headerMap, "pluginid");
                 var pluginName = GetField(fields, headerMap, "pluginname", "name");
                 var description = GetField(fields, headerMap, "description") ?? GetField(fields, headerMap, "synopsis");
+                // plugin_output is what the scanner observed; never present it as a vendor fix when solution is absent.
                 var evidence = GetField(fields, headerMap, "pluginoutput");
                 var remediationValue = GetField(fields, headerMap, "solution", "remediation");
                 var remediation = IsUnavailableValue(remediationValue) ? null : remediationValue;
@@ -154,7 +161,6 @@ namespace KryvnoqAPI.Services
 
         private async Task<ScanImportResult> ParseXmlAsync(Stream fileStream, bool persist, CancellationToken cancellationToken)
         {
-
             var vulnerabilities = new List<Vulnerability>();
             const int batchSize = 200;
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -167,6 +173,7 @@ namespace KryvnoqAPI.Services
             {
                 var settings = new System.Xml.XmlReaderSettings
                 {
+                    // Scan files are untrusted input; prohibiting DTDs and external resolution blocks XXE-style file/network reads.
                     DtdProcessing = System.Xml.DtdProcessing.Prohibit,
                     XmlResolver = null,
                     IgnoreComments = true,
@@ -246,6 +253,7 @@ namespace KryvnoqAPI.Services
 
                             var status = "Active";
 
+                            // A missing vendor solution stays empty; synopsis/description/evidence describe the issue, not its fix.
                             string? remediation = null;
                             var solutionElem = item.Descendants().FirstOrDefault(d => string.Equals(d.Name.LocalName, "solution", StringComparison.OrdinalIgnoreCase));
                             if (solutionElem != null && !IsUnavailableValue(solutionElem.Value))
@@ -334,6 +342,7 @@ namespace KryvnoqAPI.Services
             var existing = await _db.Vulnerabilities.AsNoTracking()
                 .Where(v => hosts.Contains((v.Host ?? string.Empty).Trim().ToUpper()))
                 .ToListAsync(cancellationToken);
+            // Limit the database lookup to hosts in this batch, then compare canonical keys rather than display text.
             var existingKeys = new HashSet<string>(
                 existing.Select(v => Vulnerability.CreateDeduplicationKey(v.Host, v.PluginId, v.CVE)),
                 StringComparer.Ordinal);
@@ -345,6 +354,7 @@ namespace KryvnoqAPI.Services
                     vulnerability.Host,
                     vulnerability.PluginId,
                     vulnerability.CVE);
+                // Keep seen across all batches so duplicates later in the same file are caught before database commit.
                 if (existingKeys.Contains(key) || !seen.Add(key))
                 {
                     duplicateRows++;

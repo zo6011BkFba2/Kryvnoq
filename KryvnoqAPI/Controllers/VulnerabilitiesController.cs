@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KryvnoqAPI.Controllers;
 
+// Enforce a single disposition vocabulary and note limit at the API boundary, regardless of which client submits updates.
 [ApiController]
 [Route("api/[controller]")]
 public sealed class VulnerabilitiesController : ControllerBase
@@ -15,6 +16,7 @@ public sealed class VulnerabilitiesController : ControllerBase
         _db = db;
     }
 
+    // Canonicalize casing before saving so dashboard filters and exports see one stable set of disposition values.
     [HttpPut("{id:int}/status")]
     public async Task<IActionResult> UpdateStatus(int id, [FromBody] StatusUpdateRequest request)
     {
@@ -37,6 +39,7 @@ public sealed class VulnerabilitiesController : ControllerBase
         return Ok(new { vulnerability.ID, vulnerability.Status, vulnerability.TriageNote });
     }
 
+    // Triage notes explain the analyst's decision; they are not vendor remediation and remain attached to the finding.
     public sealed class StatusUpdateRequest
     {
         public string? Status { get; set; }

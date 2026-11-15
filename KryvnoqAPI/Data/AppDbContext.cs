@@ -3,16 +3,22 @@ using KryvnoqAPI.Models;
 
 namespace KryvnoqAPI.Data
 {
+    // Keep all persisted product content in one context so imports, triage, and authoring share the same database configuration.
     public class AppDbContext : DbContext
     {
+        // The options are supplied by DI, allowing the same model to use the configured SQLite database in production and tests.
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
         }
 
+        // Raw evidence and analyst disposition are persisted with each imported finding.
         public DbSet<Vulnerability> Vulnerabilities { get; set; } = null!;
+        // Seeded on a new installation; user changes are preserved on later starts.
         public DbSet<Tutorial> Tutorials { get; set; } = null!;
+        // Exercises are stored rather than reconstructed in the frontend so custom content survives restarts.
         public DbSet<Exercise> Exercises { get; set; } = null!;
 
+        // The unique key is the final cross-request guard against duplicate scan rows, beyond parser-side batch checks.
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);

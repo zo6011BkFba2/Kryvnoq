@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KryvnoqAPI.Controllers;
 
+// Data export and backup are explicit user actions so analysts can keep portable records before clearing local findings.
 [ApiController]
 [Route("api/data")]
 public sealed class DataManagementController : ControllerBase
@@ -19,6 +20,7 @@ public sealed class DataManagementController : ControllerBase
         _configuration = configuration;
     }
 
+    // Quote every field because scanner descriptions and evidence commonly contain commas, quotes, and line breaks.
     [HttpGet("export")]
     public async Task<IActionResult> ExportVulnerabilities(CancellationToken cancellationToken)
     {
@@ -44,6 +46,7 @@ public sealed class DataManagementController : ControllerBase
         return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv; charset=utf-8", "kryvnoq-vulnerabilities.csv");
     }
 
+    // SQLite's backup API produces a consistent snapshot even when the source database is open for normal use.
     [HttpGet("backup")]
     public async Task<IActionResult> BackupDatabase(CancellationToken cancellationToken)
     {
@@ -66,6 +69,7 @@ public sealed class DataManagementController : ControllerBase
         return File(backup, "application/vnd.sqlite3", "kryvnoq-backup.db");
     }
 
+    // Reset the sequence in the same transaction so failure cannot leave deletion and ID state out of sync.
     [HttpDelete("vulnerabilities")]
     public async Task<IActionResult> ClearVulnerabilities(CancellationToken cancellationToken)
     {

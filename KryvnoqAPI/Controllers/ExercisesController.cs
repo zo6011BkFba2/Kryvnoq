@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KryvnoqAPI.Controllers;
 
+// Store training content server-side so authored and imported exercises are shared and survive client restarts.
 [ApiController]
 [Route("api/[controller]")]
 public sealed class ExercisesController : ControllerBase
@@ -25,6 +26,7 @@ public sealed class ExercisesController : ControllerBase
         _db = db;
     }
 
+    // Stable ordering prevents the exercise list from jumping between refreshes when difficulty is unchanged.
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ExerciseDto>>> GetExercises(
         [FromQuery] string? difficulty = null,
@@ -41,6 +43,7 @@ public sealed class ExercisesController : ControllerBase
         return Ok(exercises.Select(ToDto).ToList());
     }
 
+    // The form is convenient, but all invariants are enforced here for clients that post directly to the API.
     [HttpPost]
     public async Task<IActionResult> CreateExercise(
         [FromBody] ExerciseContentRequest request,
@@ -59,6 +62,7 @@ public sealed class ExercisesController : ControllerBase
         return Created($"/api/exercises/{Uri.EscapeDataString(exercise.Id)}", ToDto(exercise));
     }
 
+    // Expose the canonical shape so custom training packs do not depend on hand-written documentation staying in sync.
     [HttpGet("import-template")]
     public IActionResult GetImportTemplate()
     {
@@ -83,6 +87,7 @@ public sealed class ExercisesController : ControllerBase
         return File(Encoding.UTF8.GetBytes(template), "application/json", "kryvnoq-exercise-import-template.json");
     }
 
+    // Content packs are limited in size/count, validated as a whole, and committed together to avoid partial catalogs.
     [HttpPost("import")]
     [RequestSizeLimit(MaximumImportBytes)]
     public async Task<IActionResult> ImportExercises([FromForm] IFormFile? file, CancellationToken cancellationToken)
@@ -118,6 +123,7 @@ public sealed class ExercisesController : ControllerBase
         if (exercises.Count is 0 or > 500)
             return BadRequest(new { error = "The file must contain between 1 and 500 exercises." });
 
+        // Validate every record and ID before opening a transaction so row-level errors never leave half an import behind.
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var index = 0; index < exercises.Count; index++)
         {
@@ -133,6 +139,7 @@ public sealed class ExercisesController : ControllerBase
         }
 
         var requestedIds = ids.ToArray();
+        // Preflight gives a useful conflict response; the primary key still protects against a concurrent create after this check.
         if (await _db.Exercises.AnyAsync(exercise => requestedIds.Contains(exercise.Id), cancellationToken))
             return Conflict(new { error = "An exercise ID in the file already exists. Change the IDs and import again." });
 
@@ -143,6 +150,7 @@ public sealed class ExercisesController : ControllerBase
         return Ok(new { imported = exercises.Count });
     }
 
+    // Completion state belongs to the local learner, while exercise content is API-owned and deleted here.
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteExercise(string id, CancellationToken cancellationToken)
     {
@@ -264,6 +272,7 @@ public sealed class ExercisesController : ControllerBase
         return exercises;
     }
 
+    // Keep option feedback in the response so every wrong answer can teach a concrete safety consequence.
     public sealed record ExerciseDto(
         string Id,
         string Title,
@@ -275,6 +284,7 @@ public sealed class ExercisesController : ControllerBase
         string Hint,
         string Explanation);
 
+    // Used by both create and import endpoints to prevent divergent validation between the two authoring paths.
     public sealed class ExerciseContentRequest
     {
         public string? Id { get; set; }

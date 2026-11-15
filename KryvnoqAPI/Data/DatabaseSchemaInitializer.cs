@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KryvnoqAPI.Data;
 
+// Old databases created by EnsureCreatedAsync are not upgraded just because the EF model changes.
 public static class DatabaseSchemaInitializer
 {
     private static readonly (string Name, string Definition)[] AddedColumns =
@@ -16,8 +17,10 @@ public static class DatabaseSchemaInitializer
         ("DeduplicationKey", "TEXT NOT NULL DEFAULT ''")
     ];
 
+    // Apply additive, repeatable changes so startup preserves existing findings and local triage history.
     public static async Task EnsureCurrentAsync(AppDbContext database, CancellationToken cancellationToken = default)
     {
+        // EnsureCreatedAsync only creates a new database; it does not migrate an existing one, so old installations need idempotent checks.
         var connection = database.Database.GetDbConnection();
         var openedHere = connection.State != ConnectionState.Open;
         if (openedHere)

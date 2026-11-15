@@ -4,8 +4,10 @@ using CapstoneFrontend.Services;
 
 namespace CapstoneFrontend.ViewModels;
 
+// The shell is the only owner of tab switching, which lets each page keep state without knowing its siblings.
 public partial class MainViewModel : ViewModelBase
 {
+    // Page state is constructed once and retained while the user moves between tabs.
     public HomePageViewModel HomeVm { get; }
     public InfomationPageViewModel InformationVm { get; }
     public ExercisesPageViewModel ExercisesVm { get; }
@@ -15,12 +17,14 @@ public partial class MainViewModel : ViewModelBase
     {
     }
 
+    // Sharing one client keeps the base URL and transport behavior identical on every tab.
     public MainViewModel(ApiClient apiClient)
     {
         SettingsVm = new SettingsPageViewModel(apiClient);
         HomeVm = new HomePageViewModel(apiClient, SettingsVm);
         InformationVm = new InfomationPageViewModel(apiClient);
         ExercisesVm = new ExercisesPageViewModel(apiClient, SettingsVm);
+        // Keep the cross-tab shortcut here so Home remains independent of the Information page implementation.
         HomeVm.ViewRelatedTutorialsRequested += ticket =>
         {
             InformationVm.ShowRelatedTutorials(ticket);
@@ -32,6 +36,7 @@ public partial class MainViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsHome), nameof(IsInformation), nameof(IsExercises), nameof(IsSettings))]
     private string currentPage = "Home";
 
+    // Navigation parameters come from the fixed tab set in MainWindow.axaml.
     [RelayCommand]
     private void Navigate(string page) => CurrentPage = page;
 

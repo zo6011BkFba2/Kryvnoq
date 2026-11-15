@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KryvnoqAPI.Services;
 
+// The initial tutorial set gives a new installation usable general references before any imports or authoring.
 public static class TutorialCatalogSeeder
 {
     private static readonly Tutorial[] Tutorials =
@@ -80,6 +81,7 @@ public static class TutorialCatalogSeeder
         }
     ];
 
+    // Seed-on-empty preserves local edits and deliberate deletions across application restarts.
     public static async Task SeedAsync(AppDbContext database)
     {
         if (await database.Tutorials.AnyAsync())

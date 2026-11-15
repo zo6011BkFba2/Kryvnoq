@@ -7,6 +7,7 @@ using KryvnoqAPI.Services;
 
 namespace KryvnoqAPI.Controllers
 {
+    // Centralize upload validation and temporary-file handling before passing a stream to the parser service.
     [ApiController]
     [Route("api/[controller]")]
     public class UploadsController : ControllerBase
@@ -22,15 +23,13 @@ namespace KryvnoqAPI.Controllers
             _env = env;
         }
 
-        /// <summary>
-        /// Accept a multipart Nessus scan upload (.nessus, .xml, or .csv).
-        /// Returns the number of vulnerabilities persisted.
-        /// </summary>
+        // Saving is atomic in the parser even though uploads are copied to disk to avoid buffering large scans in memory.
         [HttpPost("scan")]
         [RequestSizeLimit(50 * 1024 * 1024)] // 50 MB limit
         public Task<IActionResult> UploadScan([FromForm] IFormFile? file, CancellationToken cancellationToken) =>
             ProcessUploadAsync(file, preview: false, cancellationToken);
 
+        // Preview goes through the same parser but does not write; the confirmation action later performs the real import.
         [HttpPost("preview")]
         [RequestSizeLimit(50 * 1024 * 1024)]
         public Task<IActionResult> PreviewScan([FromForm] IFormFile? file, CancellationToken cancellationToken) =>

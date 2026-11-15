@@ -6,6 +6,7 @@
              x:DataType="vm:InfomationPageViewModel">
 
 
+     <!-- Selection, focus, and content surfaces use shared semantic brushes in both themes. -->
      <UserControl.Styles>
         <Style Selector="Border.panel">
             <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
@@ -56,7 +57,7 @@
   <ScrollViewer>
     <StackPanel Margin="24,8,24,24" Spacing="20">
 
-      <!-- OWASP list -->
+      <!-- Reference material first provides a stable overview before filtered tutorial results. -->
       <Border Classes="panel">
         <StackPanel Spacing="16">
           <Border Classes="pill">
@@ -75,7 +76,7 @@
         </StackPanel>
       </Border>
 
-      <!-- Tutorial Hub -->
+      <!-- Tutorial Hub: match labels disclose whether guidance is direct, category-based, or general. -->
       <Border Classes="panel">
         <StackPanel Spacing="14">
           <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
@@ -203,7 +204,7 @@
         </StackPanel>
       </Border>
 
-      <!-- Notes -->
+      <!-- Personal notes are autosaved locally and remain separate from imported training content. -->
       <Border Classes="panel">
         <StackPanel Spacing="12">
           <TextBlock Text="My Notes" FontSize="18" FontWeight="SemiBold"/>

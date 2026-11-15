@@ -11,6 +11,7 @@ using KryvnoqAPI.Services;
 
 namespace KryvnoqAPI.Controllers
 {
+    // Keep summary queries bounded and serve tutor streaming here so the desktop uses one configured API boundary.
     [ApiController]
     [Route("api/[controller]")]
     public class DashboardController : ControllerBase
@@ -24,6 +25,7 @@ namespace KryvnoqAPI.Controllers
             _tutor = tutor;
         }
 
+        // Severity totals intentionally cover active findings while the page itself honors the analyst's chosen status filter.
         [HttpGet("summary")]
         public async Task<IActionResult> GetSummary(
             [FromQuery] int page = 1,
@@ -143,6 +145,7 @@ namespace KryvnoqAPI.Controllers
             });
         }
 
+        // Resolve context by database ID on the server; the client cannot substitute arbitrary finding fields into tutor policy.
         [HttpPost("chat")]
         public async Task StreamChat([FromBody] ChatPromptRequest request, CancellationToken cancellationToken)
         {
@@ -187,6 +190,7 @@ namespace KryvnoqAPI.Controllers
 
         }
 
+        // Chat history is client-owned; this endpoint preserves the existing contract without server-side transcript storage.
         [HttpPost("clear-chat")]
         public IActionResult ClearChat()
         {

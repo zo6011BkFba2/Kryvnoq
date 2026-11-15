@@ -11,6 +11,7 @@
         Title="Kryvnoq" Width="1280" Height="800" MinWidth="900" MinHeight="600"
         Background="{DynamicResource AppWindowBrush}" Foreground="{DynamicResource AppTextBrush}">
 
+<!-- Shared navigation styles use semantic theme brushes and preserve a visible keyboard focus ring. -->
 <Window.Styles>
 
   <!-- Color behind Tabs -->
@@ -60,7 +61,7 @@
   <vm:MainViewModel/>
 </Design.DataContext>
 
-<!-- Tab Viewing -->
+<!-- Primary navigation stays in a fixed header so each work area is reached in the same place. -->
 <DockPanel>
    <Grid DockPanel.Dock="Top" Height="64" Margin="16,0" ColumnDefinitions="Auto,*" ColumnSpacing="18">
 
@@ -90,6 +91,7 @@
 
 </Grid>
 
+    <!-- Only the active page is visible; the shared view models preserve state while switching tabs. -->
     <Panel>
         <Panel IsVisible="{Binding IsHome}">
             <views:HomePage DataContext="{Binding HomeVm}"/>

@@ -2,8 +2,10 @@ using System.Text;
 
 namespace KryvnoqAPI.Services;
 
+// Tutorial and exercise imports need quoted fields to preserve commas and newlines in instructional content.
 public static class CsvRecordParser
 {
+    // A small state machine keeps malformed input errors actionable without silently shifting later columns.
     public static IReadOnlyList<IReadOnlyList<string>> Parse(string csv)
     {
         var records = new List<IReadOnlyList<string>>();
@@ -13,6 +15,7 @@ public static class CsvRecordParser
         var afterQuote = false;
         var line = 1;
 
+        // afterQuote distinguishes legal trailing whitespace/separators from junk that would corrupt the row shape.
         for (var index = 0; index < csv.Length; index++)
         {
             var character = csv[index];

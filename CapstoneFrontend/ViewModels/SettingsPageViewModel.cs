@@ -14,8 +14,10 @@ using CommunityToolkit.Mvvm.Input;
 namespace CapstoneFrontend.ViewModels
 
 {
+    // Settings are persisted locally, then observed by page view models so user defaults apply consistently across tabs.
     public partial class SettingsPageViewModel : ViewModelBase
     {
+        // Keep semantic colors centralized so light, dark, and system palettes preserve readable contrast consistently.
         private static readonly Dictionary<string, (string Light, string Dark)> ThemePalette = new()
         {
             ["AppWindowBrush"] = ("#FAFAFA", "#161616"),
@@ -43,6 +45,7 @@ namespace CapstoneFrontend.ViewModels
         };
 
         private readonly ApiClient _apiClient;
+        // These lists are binding sources; the API still validates server-owned values such as exercise difficulty.
         public List<string> Theme { get; } = new() { "System", "Light", "Dark" };
         public List<string> Filter { get; } = new() { "Newest first", "Title A to Z", "Title Z to A", "Host A to Z", "Host Z to A" };
         public List<string> Priority { get; } = new() { "All", "Severe", "High", "Medium", "Low", "Info", "Unknown" };
@@ -70,7 +73,9 @@ namespace CapstoneFrontend.ViewModels
         [ObservableProperty] private string _statusMessage = "";
         [ObservableProperty] private bool _isClearConfirmationPending;
 
+        // Hide the initial action while confirmation is open to reduce accidental double-submission.
         public bool ShowClearActions => !IsClearConfirmationPending;
+        // Pages subscribe to these events rather than making Settings depend on particular view models.
         public event EventHandler? DataCleared;
         public event EventHandler? ExerciseProgressResetRequested;
 
@@ -80,6 +85,7 @@ namespace CapstoneFrontend.ViewModels
         {
         }
 
+        // Settings storage remains per-user local state; only destructive data actions call the API.
         public SettingsPageViewModel(ApiClient apiClient)
         {
             _apiClient = apiClient;
@@ -94,6 +100,7 @@ namespace CapstoneFrontend.ViewModels
         public string AppVersion { get; } =
             Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
 
+        // Exports and backups share one save flow so directory creation and error reporting remain consistent.
         [RelayCommand]
         private async Task ExportVulnerabilitiesAsync()
         {
@@ -114,6 +121,7 @@ namespace CapstoneFrontend.ViewModels
         [RelayCommand]
         private void CancelClearVulnerabilities() => IsClearConfirmationPending = false;
 
+        // Notify Home only after the API confirms deletion so a failed request never looks like a successful refresh.
         [RelayCommand]
         private async Task ConfirmClearVulnerabilitiesAsync()
         {
@@ -159,6 +167,7 @@ namespace CapstoneFrontend.ViewModels
             StatusMessage = "Exercise progress reset.";
         }
 
+        // Assign through observable properties so active pages and the persisted snapshot update through normal notifications.
         [RelayCommand]
         private void ResetToDefaults()
         {

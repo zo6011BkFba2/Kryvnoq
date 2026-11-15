@@ -8,6 +8,7 @@ using System.Text.Json;
 
 namespace KryvnoqAPI.Controllers;
 
+// Keeps matching and authoring in one API so the frontend receives the same tags and rationale for every tutorial source.
 [ApiController]
 [Route("api/[controller]")]
 public sealed class TutorialsController : ControllerBase
@@ -21,6 +22,7 @@ public sealed class TutorialsController : ControllerBase
         _db = db;
     }
 
+    // Validate at the server boundary as well as in the UI because bulk imports and other clients bypass the form.
     [HttpPost]
     public async Task<IActionResult> CreateTutorial(
         [FromBody] TutorialContentRequest request,
@@ -36,6 +38,7 @@ public sealed class TutorialsController : ControllerBase
         return Created($"/api/tutorials/{tutorial.ID}", tutorial);
     }
 
+    // Keep an in-app template endpoint so instructors can start from the exact schema accepted by this API.
     [HttpGet("import-template")]
     public IActionResult GetImportTemplate()
     {
@@ -52,6 +55,7 @@ public sealed class TutorialsController : ControllerBase
         return File(Encoding.UTF8.GetBytes(template), "application/json", "kryvnoq-tutorial-import-template.json");
     }
 
+    // Bound file size and row count before persistence so malformed or oversized training packs cannot partially load.
     [HttpPost("import")]
     [RequestSizeLimit(MaximumImportBytes)]
     public async Task<IActionResult> ImportTutorials([FromForm] IFormFile? file, CancellationToken cancellationToken)
@@ -94,6 +98,7 @@ public sealed class TutorialsController : ControllerBase
                 return BadRequest(new { error = $"Tutorial row {index + 1}: {error}" });
         }
 
+        // Parsing and validating all rows first makes the transaction short and guarantees all-or-nothing imports.
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         _db.Tutorials.AddRange(tutorials.Select(ToTutorial));
         await _db.SaveChangesAsync(cancellationToken);
@@ -101,6 +106,7 @@ public sealed class TutorialsController : ControllerBase
         return Ok(new { imported = tutorials.Count });
     }
 
+    // Seeder behavior is seed-on-empty, so deletion is a durable content-management choice.
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> DeleteTutorial(int id, CancellationToken cancellationToken)
     {
@@ -113,6 +119,7 @@ public sealed class TutorialsController : ControllerBase
         return NoContent();
     }
 
+    // Match specificity is part of the response contract; clients should not imply general guidance is a direct CVE fix.
     [HttpGet]
     public async Task<ActionResult<TutorialSearchResult>> GetTutorials(
         [FromQuery] string? search = null,
@@ -156,6 +163,7 @@ public sealed class TutorialsController : ControllerBase
             : tutorials.Where(tutorial => GetTags(tutorial).Any(tutorialTag =>
                 categoryTerms.Contains(tutorialTag, StringComparer.OrdinalIgnoreCase))).ToList();
 
+        // Prefer exact CVE-tagged learning material, then include category context without implying it is an exact match.
         if (directMatches.Count > 0)
         {
             var matches = directMatches
@@ -194,11 +202,13 @@ public sealed class TutorialsController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(tag))
         {
+            // An explicit category with no matching content stays empty instead of implying general content is relevant.
             return Ok(new TutorialSearchResult(
                 [],
                 "No tutorials match the selected category. Clear the tag filter to browse general OWASP guidance."));
         }
 
+        // Label general references explicitly so a missing direct or category match is never silent.
         var generalMatches = tutorials.Select(tutorial => new TutorialMatch(
             tutorial.ID,
             tutorial.Title,
@@ -214,6 +224,7 @@ public sealed class TutorialsController : ControllerBase
         return Ok(new TutorialSearchResult(generalMatches, generalNotice));
     }
 
+    // Retained for clients that need to reopen one item without re-running the full match query.
     [HttpGet("{id:int}")]
     public async Task<ActionResult<Tutorial>> GetTutorial(int id, CancellationToken cancellationToken)
     {
@@ -290,6 +301,7 @@ public sealed class TutorialsController : ControllerBase
         return tutorials;
     }
 
+    // Shared by JSON imports and create requests so both paths apply the same validation rules.
     public sealed class TutorialContentRequest
     {
         public string? Title { get; set; }
@@ -298,8 +310,10 @@ public sealed class TutorialsController : ControllerBase
         public string? RelationalTags { get; set; }
     }
 
+    // MatchNotice makes any fallback visible instead of silently substituting generic content.
     public sealed record TutorialSearchResult(IReadOnlyList<TutorialMatch> Tutorials, string? MatchNotice);
 
+    // The match reason is learner-facing context, not a claim that the tutorial itself remediates the finding.
     public sealed record TutorialMatch(
         int Id,
         string? Title,

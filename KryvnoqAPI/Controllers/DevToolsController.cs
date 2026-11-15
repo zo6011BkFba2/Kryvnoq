@@ -9,6 +9,7 @@ using KryvnoqAPI.Models;
 
 namespace KryvnoqAPI.Controllers
 {
+    // These destructive/test endpoints are guarded by environment checks and should never become production workflows.
     [ApiController]
     [Route("api/[controller]")]
     public class DevToolsController : ControllerBase
@@ -24,6 +25,7 @@ namespace KryvnoqAPI.Controllers
             _env = env;
         }
 
+        // Counts are diagnostic only; avoid using this endpoint to drive user-facing data decisions.
         [HttpGet("counts")]
         public IActionResult GetCounts()
         {
@@ -40,6 +42,7 @@ namespace KryvnoqAPI.Controllers
             }
         }
 
+        // EnsureDeleted is intentionally available only to developers because it destroys local database content.
         [HttpPost("reset")]
         public async Task<IActionResult> ResetDatabase()
         {
@@ -61,6 +64,7 @@ namespace KryvnoqAPI.Controllers
             }
         }
 
+        // Sample rows are opt-in so automated startup never pollutes a real analyst's imported scan data.
         [HttpPost("seed")]
         public async Task<IActionResult> SeedSampleData()
         {
