@@ -1,0 +1,101 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Kryvnoq.Desktop.ViewModels"
+             xmlns:m="using:Kryvnoq.Desktop.Models"
+             x:Class="Kryvnoq.Desktop.Views.InformationPage"
+             x:DataType="vm:InfomationPageViewModel">
+
+
+     <!-- Selection, focus, and content surfaces use shared semantic brushes in both themes. -->
+     <UserControl.Styles>
+        <Style Selector="Border.panel">
+            <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
+        <Style Selector="Border.pill">
+            <Setter Property="Background" Value="{DynamicResource AppInsetBrush}"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="24,8"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.owasp">
+            <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="16,12"/>
+        </Style>
+     </UserControl.Styles>
+
+     <UserControl.Resources>
+    <!-- Shared item template used by both columns -->
+    <DataTemplate x:Key="OwaspTemplate" x:DataType="m:OWASPItem">
+      <Border Classes="owasp" Margin="4">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="4">
+            <TextBlock Text="{Binding Code}" FontSize="17" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="1" Text=" - " FontSize="17"/>
+            <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="17"
+                       FontWeight="SemiBold" TextWrapping="Wrap"/>
+          </Grid>
+          <TextBlock Text="{Binding Description}" FontSize="15" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <ScrollViewer>
+    <StackPanel Margin="24,8,24,24" Spacing="20">
+
+      <!-- Reference material stays on this page; tutorials live with exercises. -->
+      <Border Classes="panel">
+        <StackPanel Spacing="16">
+          <Border Classes="pill">
+            <TextBlock Text="OWASP Top 10:2025 List" FontSize="40" FontWeight="SemiBold"/>
+          </Border>
+
+          <ItemsControl ItemsSource="{Binding OWASPGridOrder}"
+              ItemTemplate="{StaticResource OwaspTemplate}"
+              Margin="-4,0">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="2"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <TextBlock Text="SOC analyst reference links" FontSize="20" FontWeight="SemiBold"/>
+          <TextBlock Text="Use these primary sources to research vulnerabilities, attacker behavior, and response guidance."
+                     Classes="muted" TextWrapping="Wrap"/>
+          <HyperlinkButton Content="OWASP Top 10 — web application risks"
+                           NavigateUri="https://owasp.org/www-project-top-ten/"
+                           AutomationProperties.Name="Open the official OWASP Top 10 website"/>
+          <HyperlinkButton Content="CISA Known Exploited Vulnerabilities Catalog"
+                           NavigateUri="https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+                           AutomationProperties.Name="Open the CISA Known Exploited Vulnerabilities Catalog"/>
+          <HyperlinkButton Content="NIST National Vulnerability Database"
+                           NavigateUri="https://nvd.nist.gov/"
+                           AutomationProperties.Name="Open the NIST National Vulnerability Database"/>
+          <HyperlinkButton Content="CVE Program — vulnerability identifiers"
+                           NavigateUri="https://www.cve.org/"
+                           AutomationProperties.Name="Open the CVE Program website"/>
+          <HyperlinkButton Content="MITRE ATT&amp;CK — adversary tactics and techniques"
+                           NavigateUri="https://attack.mitre.org/"
+                           AutomationProperties.Name="Open the MITRE ATT&amp;CK website"/>
+          <HyperlinkButton Content="NIST Cybersecurity Framework"
+                           NavigateUri="https://www.nist.gov/cyberframework"
+                           AutomationProperties.Name="Open the NIST Cybersecurity Framework website"/>
+          <HyperlinkButton Content="FIRST CVSS — vulnerability severity scoring"
+                           NavigateUri="https://www.first.org/cvss/"
+                           AutomationProperties.Name="Open the FIRST CVSS website"/>
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

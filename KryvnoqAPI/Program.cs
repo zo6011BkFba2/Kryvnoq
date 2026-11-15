@@ -11,9 +11,11 @@ public partial class Program
         // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
         builder.Services.AddOpenApi();
 
-        // Configure Entity Framework Core DbContext (use SQLite by default).
-        // Ensure Microsoft.EntityFrameworkCore and provider packages are referenced in the project file.
-        var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=app.db";
+        // An explicit connection string remains supported for deployments; local defaults belong in user data, not the working directory.
+        var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ??
+            KryvnoqAPI.Data.SqliteDatabaseLocation.ResolveDefaultConnectionString(
+                builder.Environment.ContentRootPath,
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         builder.Services.AddDbContext<KryvnoqAPI.Data.AppDbContext>(options => options.UseSqlite(connectionString));
 
         // Register application services

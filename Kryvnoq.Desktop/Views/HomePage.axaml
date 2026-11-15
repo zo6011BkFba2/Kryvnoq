@@ -1,0 +1,525 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Kryvnoq.Desktop.ViewModels"
+             xmlns:m="using:Kryvnoq.Desktop.Models"
+             x:Class="Kryvnoq.Desktop.Views.HomePage"
+             x:DataType="vm:HomePageViewModel">
+
+  <!-- Theme, selection, and focus styles use semantic brushes so state remains legible in either palette. -->
+  <UserControl.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="18,14"/>
+    </Style>
+    <Style Selector="Border.badge">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="Padding" Value="8,2"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
+    </Style>
+    <Style Selector="Border.divider">
+      <Setter Property="Height" Value="1"/>
+      <Setter Property="Background" Value="{DynamicResource AppSubtleBorderBrush}"/>
+      <Setter Property="Margin" Value="0,8"/>
+    </Style>
+
+    <!-- Smaller toolbar buttons -->
+    <Style Selector="Button.small">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Padding" Value="10,3"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.tableHeader">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="ListBox.selectionList ListBoxItem">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="ListBox.selectionList ListBoxItem:selected">
+      <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="ListBox.selectionList ListBoxItem:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="ListBox.selectionList ListBoxItem:pointerover Border.selectionRow">
+      <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
+    </Style>
+    <Style Selector="ListBox.selectionList ListBoxItem:selected Border.selectionRow">
+      <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="ListBox.selectionList ListBoxItem:focus-visible Border.selectionRow">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+
+      <!-- Chat Panel -->
+      <Style Selector="Border.chatPanel">
+        <Setter Property="Width" Value="360"/>
+        <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1,0,0,0"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="Transitions">
+            <Transitions>
+              <DoubleTransition Property="Width" Duration="0:0:0.2"/>
+            </Transitions>
+        </Setter>
+      </Style>
+      <Style Selector="Border.chatPanel.collapsed">
+        <Setter Property="Width" Value="48"/>
+      </Style>
+    <Style Selector="Border.inspectorDrawer">
+      <Setter Property="Width" Value="360"/>
+      <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1,0,0,0"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="ClipToBounds" Value="True"/>
+      <Setter Property="BoxShadow" Value="0 2 14 0 #44000000"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Width" Duration="0:0:0.18"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.inspectorDrawer.collapsed">
+      <Setter Property="Width" Value="0"/>
+    </Style>
+    <Style Selector="RadioButton.sidebarTab">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="MinWidth" Value="68"/>
+      <Setter Property="MinHeight" Value="44"/>
+      <Setter Property="Padding" Value="4"/>
+    </Style>
+    <Style Selector="RadioButton.sidebarTab:checked">
+      <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+    </Style>
+    <Style Selector="RadioButton.sidebarTab:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+
+      <!-- Text Bubbles -->
+      <Style Selector="Border.bubble">
+          <Setter Property="Background" Value="{DynamicResource AppChatBubbleBrush}"/>
+          <Setter Property="CornerRadius" Value="14"/>
+          <Setter Property="Padding" Value="12,8"/>
+          <Setter Property="Margin" Value="0,4"/>
+          <Setter Property="MaxWidth" Value="280"/>
+          <Setter Property="HorizontalAlignment" Value="Left"/>
+       </Style>
+       <Style Selector="Border.bubble TextBlock">
+          <Setter Property="Foreground" Value="{DynamicResource AppChatBubbleTextBrush}"/>
+       </Style>
+       <Style Selector="Border.bubble[Tag=user]">
+          <Setter Property="Background" Value="{DynamicResource AppChatUserBubbleBrush}"/>
+          <Setter Property="HorizontalAlignment" Value="Right"/>
+       </Style>
+       <Style Selector="Border.bubble[Tag=user] TextBlock">
+          <Setter Property="Foreground" Value="{DynamicResource AppChatUserTextBrush}"/>
+       </Style>
+
+  </UserControl.Styles>
+
+    <!-- Triage workspace: summary, import feedback, filters, and the finding queue remain the primary column. -->
+    <Grid ColumnDefinitions="*,Auto">
+   <ScrollViewer x:Name="DashboardContent" Grid.Column="0">
+    <StackPanel Margin="24,8,24,24" Spacing="16">
+
+      <!-- Stat cards -->
+        <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="12">
+          <Border Grid.Column="0" Classes="card">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Total" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+              <TextBlock Text="{Binding TotalCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Classes="card">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Critical" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityCriticalBrush}"/>
+              <TextBlock Text="{Binding SevereCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityCriticalBrush}"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2" Classes="card">
+          <StackPanel Spacing="6">
+            <TextBlock Text="High" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityHighBrush}"/>
+            <TextBlock Text="{Binding HighCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityHighBrush}"/>
+          </StackPanel>
+          </Border>
+          <Border Grid.Column="3" Classes="card">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Medium" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityMediumBrush}"/>
+            <TextBlock Text="{Binding MediumCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityMediumBrush}"/>
+          </StackPanel>
+          </Border>
+          <Border Grid.Column="4" Classes="card">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Low" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityLowBrush}"/>
+              <TextBlock Text="{Binding LowCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityLowBrush}"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+      <Border Background="{DynamicResource AppWarningBrush}" BorderBrush="{DynamicResource AppWarningBorderBrush}"
+        BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,40">
+        <TextBlock Text="Educational use only. Perform all remediation exercises in an isolated training sandbox. Kryvnoq does not make changes to target systems."
+                   TextWrapping="Wrap"/>
+      </Border>
+
+      <Border Classes="divider"/>
+
+      <!-- Section heading -->
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+        <TextBlock Text="Vulnerabilities" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Classes="small" Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanInteract}"/>
+        <Button Grid.Column="2" Classes="small" Content="Finding details" x:Name="InspectorToggleButton"
+                Click="OnInspectorToggleClick" AutomationProperties.Name="Open selected finding details"/>
+        <Button Grid.Column="3" Classes="small" Content="Import and Preview scan..." Click="OnUploadScanClick" IsEnabled="{Binding CanInteract}"/>
+      </Grid>
+      <TextBlock Text="{Binding ImportPreviewMessage}" TextWrapping="Wrap" IsVisible="{Binding HasImportPreview}"
+                 AutomationProperties.Name="Scan import preview status"/>
+      <Button Content="Confirm import" Command="{Binding ConfirmImportCommand}"
+              IsVisible="{Binding HasImportPreview}" IsEnabled="{Binding CanInteract}" HorizontalAlignment="Left"/>
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4"
+                   AutomationProperties.Name="Dashboard loading"/>
+      <TextBlock Text="{Binding StatusMessage}" Classes="muted" AutomationProperties.Name="Dashboard status"/>
+      <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap"
+                 AutomationProperties.Name="Dashboard error"/>
+      <Border Classes="divider"/>
+
+      <!-- Search / filter / view toggle -->
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,12,0,0">
+        <TextBox Grid.Column="0" PlaceholderText="Search vulnerabilities..."
+                 Text="{Binding SearchText, Mode=TwoWay}"
+                 AutomationProperties.Name="Search vulnerabilities"/>
+        
+        <!-- Filter dropdown -->
+        <Button Grid.Column="1" Classes="small" Content="Filter" VerticalAlignment="Center"
+                AutomationProperties.Name="Filter vulnerabilities">
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+
+              <MenuItem Header="Priority">
+                <MenuItem Header="All"    Command="{Binding SetPriorityCommand}" CommandParameter="All"/>
+                <MenuItem Header="High"   Command="{Binding SetPriorityCommand}" CommandParameter="High"/>
+                <MenuItem Header="Medium" Command="{Binding SetPriorityCommand}" CommandParameter="Medium"/>
+                <MenuItem Header="Low"    Command="{Binding SetPriorityCommand}" CommandParameter="Low"/>
+                <MenuItem Header="Severe / Critical" Command="{Binding SetPriorityCommand}" CommandParameter="Severe"/>
+                <MenuItem Header="Info" Command="{Binding SetPriorityCommand}" CommandParameter="Info"/>
+                <MenuItem Header="Unknown" Command="{Binding SetPriorityCommand}" CommandParameter="Unknown"/>
+              </MenuItem>
+
+              <MenuItem Header="Status">
+                <MenuItem Header="Active" Command="{Binding SetStatusFilterCommand}" CommandParameter="Active"/>
+                <MenuItem Header="Remediated" Command="{Binding SetStatusFilterCommand}" CommandParameter="Remediated"/>
+                <MenuItem Header="False Positive" Command="{Binding SetStatusFilterCommand}" CommandParameter="False Positive"/>
+                <MenuItem Header="Accepted Risk" Command="{Binding SetStatusFilterCommand}" CommandParameter="Accepted Risk"/>
+                <MenuItem Header="Resolved" Command="{Binding SetStatusFilterCommand}" CommandParameter="Resolved"/>
+                <MenuItem Header="All" Command="{Binding SetStatusFilterCommand}" CommandParameter="All"/>
+              </MenuItem>
+
+              <MenuItem Header="Title">
+                <MenuItem Header="A to Z" Command="{Binding SetSortCommand}" CommandParameter="TitleAsc"/>
+                <MenuItem Header="Z to A" Command="{Binding SetSortCommand}" CommandParameter="TitleDesc"/>
+              </MenuItem>
+
+              <MenuItem Header="Host">
+                <MenuItem Header="A to Z" Command="{Binding SetSortCommand}" CommandParameter="HostAsc"/>
+                <MenuItem Header="Z to A" Command="{Binding SetSortCommand}" CommandParameter="HostDesc"/>
+              </MenuItem>
+
+              <Separator/>
+              <MenuItem Header="Reset" Command="{Binding ResetFiltersCommand}"/>
+
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <Button Classes="small" Content="List" Command="{Binding SetViewModeCommand}" CommandParameter="List"
+                  AutomationProperties.Name="Switch to list view"/>
+          <Button Classes="small" Content="Grid" Command="{Binding SetViewModeCommand}" CommandParameter="Grid"
+                  AutomationProperties.Name="Switch to grid view"/>
+        </StackPanel>
+      </Grid>
+
+      <!-- Table header -->
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,*" ColumnSpacing="12" Margin="0,8,0,0" IsVisible="{Binding IsListView}">
+        <Button Grid.Column="0" Classes="tableHeader" Content="{Binding IdSortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="Id" IsEnabled="{Binding CanInteract}"/>
+        <Button Grid.Column="1" Classes="tableHeader" Content="{Binding VulnerabilitySortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="Name" IsEnabled="{Binding CanInteract}"/>
+        <Button Grid.Column="2" Classes="tableHeader" Content="{Binding SeveritySortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="Severity" IsEnabled="{Binding CanInteract}"/>
+        <Button Grid.Column="3" Classes="tableHeader" Content="{Binding StatusSortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="Status" IsEnabled="{Binding CanInteract}"/>
+        <Button Grid.Column="4" Classes="tableHeader" Content="{Binding HostSortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="Host" IsEnabled="{Binding CanInteract}"/>
+      </Grid>
+
+      <!-- Table rows -->
+      <ListBox Classes="selectionList" ItemsSource="{Binding Tickets}"
+               SelectedItem="{Binding SelectedTicket, Mode=TwoWay}"
+               Background="Transparent" BorderThickness="0" IsVisible="{Binding IsListView}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="m:Ticket">
+              <Border Classes="selectionRow" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
+                      BorderThickness="0,1,0,0" Padding="0,12">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto,*" ColumnSpacing="12">
+                  <TextBlock Grid.Column="0" Text="{Binding Id}" Classes="muted"
+                             VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Title}"
+                             VerticalAlignment="Center"/>
+                  <Border Grid.Column="2" Classes="badge" VerticalAlignment="Center"
+                          Tag="{Binding Priority}">
+                    <TextBlock Text="{Binding Priority}" FontSize="11" FontWeight="SemiBold"/>
+                  </Border>
+                  <TextBlock Grid.Column="3" Text="{Binding Status}" Classes="muted"
+                             VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="4" Text="{Binding Host}" Classes="muted"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </Grid>
+              </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <ListBox Classes="selectionList" ItemsSource="{Binding Tickets}" SelectedItem="{Binding SelectedTicket, Mode=TwoWay}"
+               Background="Transparent" BorderThickness="0" IsVisible="{Binding IsGridView}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="2"/>
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="m:Ticket">
+            <Border Classes="card selectionRow" Margin="4">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Host}" Classes="muted" TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border Classes="badge" Tag="{Binding Priority}">
+                    <TextBlock Text="{Binding Priority}" FontSize="11" FontWeight="SemiBold"/>
+                  </Border>
+                  <TextBlock Text="{Binding Status}" Classes="muted" VerticalAlignment="Center"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <TextBlock Text="No vulnerabilities match the current search and filters." Classes="muted"
+                 IsVisible="{Binding IsEmpty}"/>
+
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" HorizontalAlignment="Center">
+        <Button Content="Previous" Command="{Binding PreviousPageCommand}"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <TextBlock Text="Page"/>
+          <TextBlock Text="{Binding Page}"/>
+          <TextBlock Text="of"/>
+          <TextBlock Text="{Binding PageCount}"/>
+        </StackPanel>
+        <Button Grid.Column="2" Content="Next" Command="{Binding NextPageCommand}"/>
+      </Grid>
+      <Border Classes="divider"/>
+
+    </StackPanel>
+  </ScrollViewer>
+
+  <!-- The dashboard keeps its own column; the persistent rail switches one shared details pane. -->
+  <Grid Grid.Column="1" ColumnDefinitions="Auto,80">
+    <Border Grid.Column="1" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1,0,0,0"
+            Background="{DynamicResource AppPanelBrush}" Padding="4,12">
+      <StackPanel Spacing="8">
+        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" Content="AI"
+                     IsVisible="{Binding IsChatVisible}"
+                     IsChecked="{Binding IsChatExpanded, Mode=OneWay}"
+                     Command="{Binding ToggleChatCommand}"
+                     AutomationProperties.Name="Show AI tutor"/>
+        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" Content="Notes"
+                     IsChecked="{Binding IsGlobalNotesOpen, Mode=OneWay}"
+                     Command="{Binding ToggleGlobalNotesCommand}"
+                     AutomationProperties.Name="Open global security notes"/>
+        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" Content="Find"
+                     IsChecked="{Binding IsInspectorOpen, Mode=OneWay}"
+                     Command="{Binding ToggleInspectorCommand}"
+                     IsEnabled="{Binding HasSelectedTicket}"
+                     AutomationProperties.Name="Show selected vulnerability details"/>
+      </StackPanel>
+    </Border>
+
+    <Grid Grid.Column="0" Width="{Binding SidePanelWidth}">
+      <!-- Finding details and AI share this column, so neither can cover the dashboard or each other. -->
+      <Border x:Name="InspectorDrawer" Classes="inspectorDrawer"
+              IsVisible="{Binding IsInspectorOpen}" Focusable="True"
+              AutomationProperties.Name="Selected vulnerability details">
+        <Grid RowDefinitions="Auto,*">
+          <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,0,0,1" Padding="12,10">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Text="Selected vulnerability" FontSize="17" FontWeight="SemiBold"
+                           VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <Button Grid.Column="1" Content="Close" Click="OnInspectorToggleClick"
+                        AutomationProperties.Name="Close finding details"/>
+              </Grid>
+              <Button Content="View related tutorials" Command="{Binding ViewRelatedTutorialsCommand}"
+                      IsEnabled="{Binding HasSelectedTicket}" HorizontalAlignment="Left"
+                      AutomationProperties.Name="View tutorials related to this finding"/>
+            </StackPanel>
+          </Border>
+
+          <ScrollViewer Grid.Row="1" Padding="16,12">
+            <StackPanel Spacing="16">
+              <TextBlock Text="Select a finding in the list to inspect it." Classes="muted"
+                         IsVisible="{Binding NoSelectedTicket}"/>
+              <StackPanel Spacing="6" IsVisible="{Binding HasSelectedTicket}">
+                <TextBlock Text="Summary &amp; severity" FontSize="16" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding SelectedTicket.Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding SelectedTicket.Host}" Classes="muted" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding SelectedTicket.Priority}" FontWeight="SemiBold"/>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Text="Plugin ID:" Classes="muted"/>
+                  <TextBlock Text="{Binding SelectedTicket.PluginId}" Classes="muted"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Text="CVE:" Classes="muted"/>
+                  <TextBlock Text="{Binding SelectedTicket.Cve}" Classes="muted"/>
+                </StackPanel>
+                <TextBlock Text="{Binding SelectedDescription}" TextWrapping="Wrap"/>
+              </StackPanel>
+              <StackPanel Spacing="6" IsVisible="{Binding HasSelectedTicket}">
+                <TextBlock Text="Remediation steps" FontSize="16" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding SelectedRemediation}" TextWrapping="Wrap"/>
+              </StackPanel>
+              <Expander Header="Technical evidence" IsExpanded="False"
+                        AutomationProperties.Name="Expand technical scan evidence">
+                <Border Background="{DynamicResource AppChatBubbleBrush}" CornerRadius="6" Padding="10" Margin="0,8,0,0">
+                  <TextBlock Text="{Binding SelectedEvidence}" TextWrapping="Wrap"/>
+                </Border>
+              </Expander>
+              <StackPanel Spacing="8" IsVisible="{Binding HasSelectedTicket}">
+                <TextBlock Text="Triage disposition &amp; notes" FontSize="16" FontWeight="SemiBold"/>
+                <ComboBox ItemsSource="{Binding Dispositions}"
+                          SelectedItem="{Binding SelectedDisposition, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch" IsEnabled="{Binding HasSelectedTicket}"
+                          AutomationProperties.Name="Vulnerability disposition"/>
+                <TextBox Text="{Binding TriageNote, Mode=TwoWay}"
+                         PlaceholderText="Explain why this disposition was chosen."
+                         AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
+                         IsEnabled="{Binding HasSelectedTicket}"
+                         AutomationProperties.Name="Triage note"/>
+                <Button Content="Save triage update" Command="{Binding SaveTriageCommand}"
+                        IsEnabled="{Binding HasSelectedTicket}" HorizontalAlignment="Left"/>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+
+      <Border Classes="inspectorDrawer" IsVisible="{Binding IsGlobalNotesOpen}"
+              AutomationProperties.Name="Global security notes">
+        <StackPanel Margin="16" Spacing="12">
+          <TextBlock Text="Global notes" FontSize="20" FontWeight="SemiBold"/>
+          <TextBlock Text="Notes are saved automatically on this computer."
+                     Classes="muted" TextWrapping="Wrap"/>
+          <TextBox Text="{Binding GlobalNotesViewModel.Notes, Mode=TwoWay}"
+                   PlaceholderText="Write notes for yourself or your team..."
+                   AcceptsReturn="True" TextWrapping="Wrap" MinHeight="220"
+                   AutomationProperties.Name="Global security notes editor"/>
+          <TextBlock Text="{Binding GlobalNotesViewModel.NotesSaveStatus}" Classes="muted"
+                     AutomationProperties.Name="Global notes autosave status"/>
+        </StackPanel>
+      </Border>
+
+      <!-- Tutor content is shown only when enabled and selected from the sidebar. -->
+      <Border Classes="chatPanel" IsVisible="{Binding IsChatExpanded}">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <Border Grid.Row="0" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
+                  BorderThickness="0,0,0,1" Padding="12,10">
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Text="AI Tutor" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" Classes="small" Content="Close" Command="{Binding ToggleChatCommand}"
+                        AutomationProperties.Name="Close AI tutor"/>
+              </Grid>
+              <TextBlock Text="{Binding TutorContextStatusText}" Classes="muted"
+                         AutomationProperties.Name="Selected vulnerability prompt context"/>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Classes="small" Content="Clear" Command="{Binding ClearChatCommand}"/>
+                <Button Classes="small" Content="Defaults" Command="{Binding ResetTutorDefaultsCommand}"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <ScrollViewer Grid.Row="1" Padding="16,8">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Educational guidance only. Perform remediation only in an isolated training sandbox."
+                         Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+              <TextBlock Text="No messages yet. Ask about the selected vulnerability." Classes="muted"
+                         TextWrapping="Wrap" IsVisible="{Binding IsChatEmpty}"/>
+              <ItemsControl ItemsSource="{Binding ChatMessages}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:ChatMessage">
+                    <Border Classes="bubble" Tag="{Binding Role}">
+                      <TextBlock Text="{Binding Content}" TextWrapping="Wrap"/>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsChatBusy}" Height="4"/>
+              <TextBlock Text="{Binding ChatStatusMessage}" Classes="muted" TextWrapping="Wrap"
+                         AutomationProperties.Name="AI tutor status"/>
+              <TextBlock Text="{Binding ChatErrorMessage}" Foreground="{DynamicResource AppErrorBrush}"
+                         TextWrapping="Wrap" AutomationProperties.Name="AI tutor error"/>
+            </StackPanel>
+          </ScrollViewer>
+
+          <Border Grid.Row="2" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
+                  BorderThickness="0,1,0,0" Padding="12">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+              <TextBox Text="{Binding ChatInput, Mode=TwoWay}" PlaceholderText="Enter your message"
+                       AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="120"
+                       CornerRadius="8" AutomationProperties.Name="AI tutor message"/>
+              <Button Grid.Column="1" Content="Send" Command="{Binding SendChatCommand}"
+                      IsEnabled="{Binding CanSendChat}" VerticalAlignment="Bottom"/>
+              <Button Grid.Column="2" Content="Stop" Command="{Binding StopChatCommand}"
+                      IsVisible="{Binding IsChatBusy}" VerticalAlignment="Bottom"
+                      AutomationProperties.Name="Stop AI tutor response"/>
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</Grid>
+    
+</UserControl>

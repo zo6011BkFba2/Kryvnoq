@@ -12,12 +12,10 @@ namespace KryvnoqAPI.Controllers;
 public sealed class DataManagementController : ControllerBase
 {
     private readonly AppDbContext _db;
-    private readonly IConfiguration _configuration;
 
-    public DataManagementController(AppDbContext db, IConfiguration configuration)
+    public DataManagementController(AppDbContext db)
     {
         _db = db;
-        _configuration = configuration;
     }
 
     // Quote every field because scanner descriptions and evidence commonly contain commas, quotes, and line breaks.
@@ -50,7 +48,7 @@ public sealed class DataManagementController : ControllerBase
     [HttpGet("backup")]
     public async Task<IActionResult> BackupDatabase(CancellationToken cancellationToken)
     {
-        var connectionString = _configuration.GetConnectionString("DefaultConnection") ?? "Data Source=app.db";
+        var connectionString = _db.Database.GetDbConnection().ConnectionString;
         var tempPath = Path.Combine(Path.GetTempPath(), $"kryvnoq-backup-{Guid.NewGuid():N}.db");
         await using (var source = new SqliteConnection(connectionString))
         await using (var destination = new SqliteConnection(new SqliteConnectionStringBuilder

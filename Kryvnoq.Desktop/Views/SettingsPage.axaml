@@ -1,0 +1,234 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Kryvnoq.Desktop.ViewModels"
+             xmlns:m="using:Kryvnoq.Desktop.Models"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="Kryvnoq.Desktop.Views.SettingsPage"
+             x:DataType="vm:SettingsPageViewModel">
+
+  <Design.DataContext>
+    <vm:SettingsPageViewModel/>
+  </Design.DataContext>
+
+  <!-- Settings surfaces use the same semantic palette as the rest of the app for consistent contrast. -->
+  <UserControl.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="18,14"/>
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="18"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
+      <Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="Width" Value="220"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+    </Style>
+    <Style Selector="ToggleSwitch">
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="OnContent" Value=""/>
+      <Setter Property="OffContent" Value=""/>
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer>
+<StackPanel Margin="24,8,24,24" Spacing="16" MaxWidth="900" HorizontalAlignment="Center">
+      <!-- Appearance and density affect all pages without changing their navigation structure. -->
+      <Border Classes="card">
+        <StackPanel Spacing="15">
+          <TextBlock Classes="section" Text="Appearance"/>
+
+          <Grid ColumnDefinitions="*,220">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Theme"/>
+              <TextBlock Classes="muted" Text="Light, dark, or follow your system"/>
+            </StackPanel>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Theme}"
+                      SelectedItem="{Binding SelectedTheme}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,220">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="List density"/>
+              <TextBlock Classes="muted" Text="Choose compact or comfortable finding rows"/>
+            </StackPanel>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Density}"
+                      SelectedItem="{Binding SelectedDensity}"/>
+          </Grid>
+
+        </StackPanel>
+      </Border>
+
+      <!-- Finding filters are defaults only; analysts can still change them on Home. -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="Ticket list"/>
+
+          <Grid ColumnDefinitions="*,220">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Default sort"/>
+              <TextBlock Classes="muted" Text="Applied when the Home page loads"/>
+            </StackPanel>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Filter}"
+                      SelectedItem="{Binding DefaultSort}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,220">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Default priority filter"/>
+              <TextBlock Classes="muted" Text="Which priorities to show first"/>
+            </StackPanel>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Priority}"
+                      SelectedItem="{Binding DefaultPriorityFilter}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,220">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Default status filter"/>
+              <TextBlock Classes="muted" Text="Which vulnerability states appear on Home"/>
+            </StackPanel>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Status}"
+                      SelectedItem="{Binding DefaultStatusFilter}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Tutor context is opt-in/out and the active attachment state is also shown in the chat header. -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="Chat assistant"/>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Show assistant"/>
+              <TextBlock Classes="muted" Text="Show or hide the chat assistant"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ChatAssistantEnabled}"
+                          AutomationProperties.Name="Show AI tutor assistant"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Include selected vulnerability context"/>
+              <TextBlock Classes="muted" Text="Send the selected row’s CVE, host, severity, and mitigation to the local tutor"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ChatUsesSelectedVulnerability}"
+                          AutomationProperties.Name="Include selected vulnerability context in tutor prompts"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Exercise preferences do not change the stored exercise content. -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="Exercises"/>
+
+          <Grid ColumnDefinitions="*,220" ColumnSpacing="16">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Difficulty"/>
+              <TextBlock Classes="muted" Text="Default level for new exercises"/>
+            </StackPanel>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Difficulty}"
+                      SelectedItem="{Binding SelectedDifficulty}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Show hints"/>
+              <TextBlock Classes="muted" Text="Display hints while working on exercises"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowHints}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Reset progress"/>
+              <TextBlock Classes="muted" Text="Clear all completed exercises"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="Reset" Command="{Binding ResetProgressCommand}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Data-management actions are separated from appearance and practice preferences. -->
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="Data management"/>
+          <TextBlock Classes="muted" Text="Exports and backups are saved to the Kryvnoq folder in Documents." TextWrapping="Wrap"/>
+          <Button Content="Export vulnerabilities to CSV" Command="{Binding ExportVulnerabilitiesCommand}" HorizontalAlignment="Left"/>
+          <Button Content="Back up local database" Command="{Binding BackupDatabaseCommand}" HorizontalAlignment="Left"/>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowClearActions}">
+            <Button Content="Clear vulnerability data..." Command="{Binding RequestClearVulnerabilitiesCommand}"/>
+          </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding IsClearConfirmationPending}">
+            <TextBlock Text="This permanently deletes all imported vulnerability records. Tutorial data is retained." TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Confirm clear" Command="{Binding ConfirmClearVulnerabilitiesCommand}"/>
+              <Button Content="Cancel" Command="{Binding CancelClearVulnerabilitiesCommand}"/>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="section" Text="Recent scan imports"/>
+          <TextBlock Text="No scans imported yet." Classes="muted"
+                     IsVisible="{Binding HomePage.IsImportHistoryEmpty}"/>
+          <ItemsControl ItemsSource="{Binding HomePage.ImportHistory}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="m:ScanImportHistoryEntry">
+                <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}"
+                        BorderThickness="0,1,0,0" Padding="6">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <StackPanel>
+                      <TextBlock Text="{Binding FileName}" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding ImportedAt}" Classes="muted" FontSize="11"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                                VerticalAlignment="Center">
+                      <TextBlock Text="{Binding ImportedRows}"/>
+                      <TextBlock Text="new" Classes="muted"/>
+                      <TextBlock Text="{Binding DuplicateRows}"/>
+                      <TextBlock Text="duplicates" Classes="muted"/>
+                      <TextBlock Text="{Binding SkippedRows}"/>
+                      <TextBlock Text="skipped" Classes="muted"/>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="section" Text="About"/>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Version" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="{Binding AppVersion}" Classes="muted"
+                       VerticalAlignment="Center"/>
+          </Grid>
+
+          <Button Content="Reset to defaults" HorizontalAlignment="Center"
+                  Command="{Binding ResetToDefaultsCommand}"/>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Text="{Binding StatusMessage}" Classes="muted" TextWrapping="Wrap"
+                 AutomationProperties.Name="Settings status"/>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

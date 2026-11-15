@@ -1,0 +1,310 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Kryvnoq.Desktop.Services;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Styling;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Kryvnoq.Desktop.ViewModels
+
+{
+    // Settings are persisted locally, then observed by page view models so user defaults apply consistently across tabs.
+    public partial class SettingsPageViewModel : ViewModelBase
+    {
+        // Keep semantic colors centralized so light, dark, and system palettes preserve readable contrast consistently.
+        private static readonly Dictionary<string, (string Light, string Dark)> ThemePalette = new()
+        {
+            ["AppWindowBrush"] = ("#FAFAFA", "#161616"),
+            ["AppSurfaceBrush"] = ("#FFFFFF", "#202020"),
+            ["AppPanelBrush"] = ("#F2F2F2", "#2B2B2B"),
+            ["AppInsetBrush"] = ("#EAEAEA", "#383838"),
+            ["AppBorderBrush"] = ("#E3E3E3", "#444444"),
+            ["AppSubtleBorderBrush"] = ("#EEEEEE", "#3A3A3A"),
+            ["AppTextBrush"] = ("#1B1B1B", "#F3F3F3"),
+            ["AppMutedTextBrush"] = ("#707070", "#B3B3B3"),
+            ["AppErrorBrush"] = ("#B42318", "#FF8A80"),
+            ["AppSeverityCriticalBrush"] = ("#A61B1B", "#FF8A80"),
+            ["AppSeverityHighBrush"] = ("#9A3412", "#FFAB91"),
+            ["AppSeverityMediumBrush"] = ("#785400", "#FFD166"),
+            ["AppSeverityLowBrush"] = ("#166534", "#81C784"),
+            ["AppFocusBrush"] = ("#005FCC", "#78A9FF"),
+            ["AppSelectionBrush"] = ("#E6F0FF", "#283B56"),
+            ["AppWarningBrush"] = ("#FFF4CE", "#3C341A"),
+            ["AppWarningBorderBrush"] = ("#D6A800", "#8C751E"),
+            ["AppChatBubbleBrush"] = ("#F1F4F8", "#303A48"),
+            ["AppChatBubbleTextBrush"] = ("#26364A", "#E7EDF5"),
+            ["AppChatUserBubbleBrush"] = ("#244B7A", "#315F96"),
+            ["AppChatUserTextBrush"] = ("#FFFFFF", "#FFFFFF"),
+            ["AppAvatarBrush"] = ("#D9D9D9", "#454545")
+        };
+
+        private readonly ApiClient _apiClient;
+        private readonly string _localDataDirectory;
+        // These lists are binding sources; the API still validates server-owned values such as exercise difficulty.
+        public List<string> Theme { get; } = new() { "System", "Light", "Dark" };
+        public List<string> Filter { get; } = new()
+        {
+            "Newest first", "ID low to high", "ID high to low", "Title A to Z", "Title Z to A",
+            "Severity low to high", "Severity high to low", "Status A to Z", "Status Z to A",
+            "Host A to Z", "Host Z to A"
+        };
+        public List<string> Priority { get; } = new() { "All", "Severe", "High", "Medium", "Low", "Info", "Unknown" };
+        public List<string> Status { get; } = new() { "Active", "Remediated", "False Positive", "Accepted Risk", "Resolved", "All" };
+        public List<string> Density { get; } = new() { "Comfortable", "Compact" };
+        public List<string> Difficulty { get; } = new() { "Beginner", "Intermediate", "Advanced" };
+
+        // Appearance
+        [ObservableProperty] private string _selectedTheme = "System";
+        [ObservableProperty] private string _selectedDensity = "Comfortable";
+
+        // Ticket list defaults
+        [ObservableProperty] private string _defaultSort = "Newest first";
+        [ObservableProperty] private string _defaultPriorityFilter = "All";
+        [ObservableProperty] private string _defaultStatusFilter = "Active";
+
+        // Chat assistant
+        [ObservableProperty] private bool _chatAssistantEnabled = true;
+        [ObservableProperty] private bool _chatUsesSelectedVulnerability = true;
+
+        // Exercises
+        [ObservableProperty] private string _selectedDifficulty = "Beginner";
+        [ObservableProperty] private bool _showHints = true;
+
+        [ObservableProperty] private string _statusMessage = "";
+        [ObservableProperty] private bool _isClearConfirmationPending;
+
+        private HomePageViewModel? _homePage;
+        public HomePageViewModel? HomePage
+        {
+            get => _homePage;
+            set => SetProperty(ref _homePage, value);
+        }
+
+        // Hide the initial action while confirmation is open to reduce accidental double-submission.
+        public bool ShowClearActions => !IsClearConfirmationPending;
+        // Pages subscribe to these events rather than making Settings depend on particular view models.
+        public event EventHandler? DataCleared;
+        public event EventHandler? ExerciseProgressResetRequested;
+
+        partial void OnIsClearConfirmationPendingChanged(bool value) => OnPropertyChanged(nameof(ShowClearActions));
+
+        public SettingsPageViewModel() : this(ApiClient.CreateDefault())
+        {
+        }
+
+        // Settings storage remains per-user local state; only destructive data actions call the API.
+        public SettingsPageViewModel(ApiClient apiClient, string? localDataDirectory = null)
+        {
+            _apiClient = apiClient;
+            _localDataDirectory = localDataDirectory ?? Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kryvnoq");
+            LoadSettings();
+            ApplyTheme();
+            if (Application.Current is { } application)
+                application.ActualThemeVariantChanged += OnActualThemeVariantChanged;
+            PropertyChanged += OnSettingChanged;
+        }
+
+        // About
+        public string AppVersion { get; } =
+            Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
+
+        // Exports and backups share one save flow so directory creation and error reporting remain consistent.
+        [RelayCommand]
+        private async Task ExportVulnerabilitiesAsync()
+        {
+            await SaveApiFileAsync("Exporting vulnerability CSV...", "kryvnoq-vulnerabilities.csv",
+                () => _apiClient.ExportVulnerabilitiesAsync());
+        }
+
+        [RelayCommand]
+        private async Task BackupDatabaseAsync()
+        {
+            await SaveApiFileAsync("Creating SQLite backup...", "kryvnoq-backup.db",
+                () => _apiClient.DownloadDatabaseBackupAsync());
+        }
+
+        [RelayCommand]
+        private void RequestClearVulnerabilities() => IsClearConfirmationPending = true;
+
+        [RelayCommand]
+        private void CancelClearVulnerabilities() => IsClearConfirmationPending = false;
+
+        // Notify Home only after the API confirms deletion so a failed request never looks like a successful refresh.
+        [RelayCommand]
+        private async Task ConfirmClearVulnerabilitiesAsync()
+        {
+            StatusMessage = "Clearing vulnerabilities...";
+            try
+            {
+                var count = await _apiClient.ClearVulnerabilitiesAsync();
+                StatusMessage = $"Cleared {count} vulnerabilities.";
+                DataCleared?.Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Could not clear vulnerabilities: {ex.Message}";
+            }
+            finally
+            {
+                IsClearConfirmationPending = false;
+            }
+        }
+
+        private async Task SaveApiFileAsync(string progressMessage, string fileName, Func<Task<byte[]>> download)
+        {
+            StatusMessage = progressMessage;
+            try
+            {
+                var bytes = await download();
+                var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Kryvnoq");
+                Directory.CreateDirectory(directory);
+                var path = Path.Combine(directory, fileName);
+                await File.WriteAllBytesAsync(path, bytes);
+                StatusMessage = $"Saved to {path}";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Could not save {fileName}: {ex.Message}";
+            }
+        }
+
+        [RelayCommand]
+        private void ResetProgress()
+        {
+            ExerciseProgressResetRequested?.Invoke(this, EventArgs.Empty);
+            StatusMessage = "Exercise progress reset.";
+        }
+
+        // Assign through observable properties so active pages and the persisted snapshot update through normal notifications.
+        [RelayCommand]
+        private void ResetToDefaults()
+        {
+            SelectedTheme = "System";
+            SelectedDensity = "Comfortable";
+            DefaultSort = "Newest first";
+            DefaultPriorityFilter = "All";
+            DefaultStatusFilter = "Active";
+            ChatAssistantEnabled = true;
+            ChatUsesSelectedVulnerability = true;
+            SelectedDifficulty = "Beginner";
+            ShowHints = true;
+            StatusMessage = "Settings restored to defaults.";
+        }
+
+        private void OnSettingChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(SelectedTheme))
+                ApplyTheme();
+
+            if (e.PropertyName is nameof(SelectedTheme) or nameof(SelectedDensity) or nameof(DefaultSort) or
+                nameof(DefaultPriorityFilter) or nameof(DefaultStatusFilter) or nameof(ChatAssistantEnabled) or
+                nameof(ChatUsesSelectedVulnerability) or nameof(SelectedDifficulty) or nameof(ShowHints))
+                SaveSettings();
+        }
+
+        private void ApplyTheme()
+        {
+            var theme = SelectedTheme switch
+            {
+                "Light" => ThemeVariant.Light,
+                "Dark" => ThemeVariant.Dark,
+                _ => ThemeVariant.Default
+            };
+            if (Application.Current is { } application)
+            {
+                application.RequestedThemeVariant = theme;
+                var useDarkPalette = SelectedTheme == "Dark" ||
+                                     (SelectedTheme == "System" && application.ActualThemeVariant == ThemeVariant.Dark);
+                ApplyPalette(application, useDarkPalette);
+            }
+        }
+
+        private void OnActualThemeVariantChanged(object? sender, EventArgs e)
+        {
+            if (SelectedTheme == "System" && Application.Current is { } application)
+                ApplyPalette(application, application.ActualThemeVariant == ThemeVariant.Dark);
+        }
+
+        private static void ApplyPalette(Application application, bool useDarkPalette)
+        {
+            foreach (var (key, colors) in ThemePalette)
+            {
+                var color = Color.Parse(useDarkPalette ? colors.Dark : colors.Light);
+                application.Resources[key] = new SolidColorBrush(color);
+            }
+        }
+
+        private void LoadSettings()
+        {
+            try
+            {
+                var path = GetSettingsPath();
+                if (!File.Exists(path))
+                    return;
+
+                var settings = JsonSerializer.Deserialize<SettingsSnapshot>(File.ReadAllText(path));
+                if (settings is null)
+                    return;
+
+                SelectedTheme = settings.SelectedTheme;
+                SelectedDensity = settings.SelectedDensity;
+                DefaultSort = settings.DefaultSort;
+                DefaultPriorityFilter = settings.DefaultPriorityFilter;
+                DefaultStatusFilter = settings.DefaultStatusFilter;
+                ChatAssistantEnabled = settings.ChatAssistantEnabled;
+                ChatUsesSelectedVulnerability = settings.ChatUsesSelectedVulnerability;
+                SelectedDifficulty = settings.SelectedDifficulty;
+                ShowHints = settings.ShowHints;
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Could not load saved settings: {ex.Message}";
+            }
+        }
+
+        private void SaveSettings()
+        {
+            try
+            {
+                var path = GetSettingsPath();
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                var settings = new SettingsSnapshot(
+                    SelectedTheme,
+                    SelectedDensity,
+                    DefaultSort,
+                    DefaultPriorityFilter,
+                    DefaultStatusFilter,
+                    ChatAssistantEnabled,
+                    ChatUsesSelectedVulnerability,
+                    SelectedDifficulty,
+                    ShowHints);
+                File.WriteAllText(path, JsonSerializer.Serialize(settings));
+                StatusMessage = "Settings saved locally.";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Could not save settings: {ex.Message}";
+            }
+        }
+
+        private string GetSettingsPath() => Path.Combine(_localDataDirectory, "settings.json");
+
+        private sealed record SettingsSnapshot(
+            string SelectedTheme,
+            string SelectedDensity,
+            string DefaultSort,
+            string DefaultPriorityFilter,
+            string DefaultStatusFilter,
+            bool ChatAssistantEnabled,
+            bool ChatUsesSelectedVulnerability,
+            string SelectedDifficulty,
+            bool ShowHints);
+    }
+}

@@ -1,2 +1,0 @@
-ollama create gemma4-optimized -f ./Modelfile
-ollama run gemma4-optimized
