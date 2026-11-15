@@ -90,6 +90,23 @@
       <Style Selector="Border.chatPanel.collapsed">
         <Setter Property="Width" Value="48"/>
       </Style>
+    <Style Selector="Border.inspectorDrawer">
+      <Setter Property="Width" Value="360"/>
+      <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1,0,0,0"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="ClipToBounds" Value="True"/>
+      <Setter Property="BoxShadow" Value="0 2 14 0 #44000000"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Width" Duration="0:0:0.18"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.inspectorDrawer.collapsed">
+      <Setter Property="Width" Value="0"/>
+    </Style>
 
       <!-- Text Bubbles -->
       <Style Selector="Border.bubble">
@@ -160,10 +177,12 @@
       <Border Classes="divider"/>
 
       <!-- Section heading -->
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
         <TextBlock Text="Vulnerabilities" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
         <Button Grid.Column="1" Classes="small" Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanInteract}"/>
-        <Button Grid.Column="2" Classes="small" Content="Import and Preview scan..." Click="OnUploadScanClick" IsEnabled="{Binding CanInteract}"/>
+        <Button Grid.Column="2" Classes="small" Content="Finding details" x:Name="InspectorToggleButton"
+                Click="OnInspectorToggleClick" AutomationProperties.Name="Open selected finding details"/>
+        <Button Grid.Column="3" Classes="small" Content="Import and Preview scan..." Click="OnUploadScanClick" IsEnabled="{Binding CanInteract}"/>
       </Grid>
       <TextBlock Text="{Binding ImportPreviewMessage}" TextWrapping="Wrap" IsVisible="{Binding HasImportPreview}"
                  AutomationProperties.Name="Scan import preview status"/>
@@ -337,105 +356,70 @@
       </Grid>
       <Border Classes="divider"/>
 
-      <Border Classes="card" Margin="0,20,0,0">
-        <StackPanel Spacing="8">
-          <TextBlock Text="Selected vulnerability" FontWeight="SemiBold"/>
-          <TextBlock Text="Select a finding to inspect its description, scan evidence, remediation, and triage disposition."
-                     Classes="muted" IsVisible="{Binding NoSelectedTicket}"/>
-          <TextBlock Text="{Binding SelectedTicket.Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
-          <TextBlock Text="{Binding SelectedTicket.Host}" Classes="muted"/>
-          <StackPanel Orientation="Horizontal" Spacing="4">
-            <TextBlock Text="Plugin ID:" Classes="muted"/>
-            <TextBlock Text="{Binding SelectedTicket.PluginId}" Classes="muted"/>
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="4">
-            <TextBlock Text="CVE:" Classes="muted"/>
-            <TextBlock Text="{Binding SelectedTicket.Cve}" Classes="muted"/>
-          </StackPanel>
-          <StackPanel Spacing="4">
-            <TextBlock Text="Description" FontWeight="SemiBold"/>
-            <TextBlock Text="{Binding SelectedDescription}" TextWrapping="Wrap"/>
-          </StackPanel>
-          <StackPanel Spacing="4">
-            <TextBlock Text="Scan evidence" FontWeight="SemiBold"/>
-            <TextBlock Text="{Binding SelectedEvidence}" TextWrapping="Wrap"/>
-          </StackPanel>
-          <StackPanel Spacing="4">
-            <TextBlock Text="Vendor remediation" FontWeight="SemiBold"/>
-            <TextBlock Text="{Binding SelectedRemediation}" TextWrapping="Wrap"/>
-          </StackPanel>
-          <TextBlock Text="Disposition" FontWeight="SemiBold"/>
-          <ComboBox ItemsSource="{Binding Dispositions}"
-                    SelectedItem="{Binding SelectedDisposition, Mode=TwoWay}"
-                    HorizontalAlignment="Left" MinWidth="220" IsEnabled="{Binding HasSelectedTicket}"/>
-          <TextBlock Text="Triage note" FontWeight="SemiBold"/>
-          <TextBox Text="{Binding TriageNote, Mode=TwoWay}"
-                   PlaceholderText="Record why this disposition was chosen..."
-                   AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
-                   IsEnabled="{Binding HasSelectedTicket}"/>
-          <Button Content="Save triage update" Command="{Binding SaveTriageCommand}"
-                  IsEnabled="{Binding HasSelectedTicket}" HorizontalAlignment="Left"/>
-        </StackPanel>
-      </Border>
-
-      <Border Classes="card" Margin="0,20,0,0">
-        <StackPanel Spacing="12">
-          <TextBlock Text="Tutorial Hub" FontSize="18" FontWeight="SemiBold"/>
-          <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
-          <TextBox PlaceholderText="Search tutorials..." Text="{Binding TutorialSearchText, Mode=TwoWay}"
-                   AutomationProperties.Name="Search tutorials"/>
-          <TextBox Grid.Column="1" PlaceholderText="Filter by tag..." Text="{Binding TutorialTagFilter, Mode=TwoWay}"
-                   AutomationProperties.Name="Filter tutorials by tag"/>
-            <Button Grid.Column="2" Content="Sort title" Command="{Binding ToggleTutorialSortCommand}"/>
-          </Grid>
-          <TextBlock Text="{Binding TutorialErrorMessage}" Foreground="{DynamicResource AppErrorBrush}"
-                     TextWrapping="Wrap" AutomationProperties.Name="Tutorial loading error"/>
-          <Border Background="{DynamicResource AppWarningBrush}"
-                  BorderBrush="{DynamicResource AppWarningBorderBrush}"
-                  BorderThickness="1" CornerRadius="6" Padding="10"
-                  IsVisible="{Binding HasTutorialMatchNotice}"
-                  AutomationProperties.Name="Tutorial relevance status">
-            <TextBlock Text="{Binding TutorialMatchNotice}" TextWrapping="Wrap"/>
-          </Border>
-          <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsTutorialLoading}" Height="4"
-                       AutomationProperties.Name="Loading tutorials"/>
-          <TextBlock Text="No tutorials match the current search or tag filter." Classes="muted"
-                     IsVisible="{Binding IsTutorialEmpty}"/>
-          <ListBox Classes="selectionList" ItemsSource="{Binding Tutorials}"
-                   SelectedItem="{Binding SelectedTutorial, Mode=TwoWay}"
-                   Background="Transparent" BorderThickness="0">
-            <ListBox.ItemTemplate>
-              <DataTemplate>
-                  <Border Classes="selectionRow" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
-                          BorderThickness="0,1,0,0" Padding="8">
-                    <StackPanel Spacing="4">
-                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-                      <TextBlock Text="{Binding Description}" Classes="muted" TextWrapping="Wrap"/>
-                      <TextBlock Text="{Binding RelationalTags}" FontSize="11" Classes="muted"/>
-                      <Border Background="{DynamicResource AppInsetBrush}" CornerRadius="4"
-                              Padding="6,2" HorizontalAlignment="Left">
-                        <TextBlock Text="{Binding MatchType}" FontSize="11" FontWeight="SemiBold"/>
-                      </Border>
-                      <TextBlock Text="{Binding MatchReason}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
-                    </StackPanel>
-                  </Border>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-          <Border Background="{DynamicResource AppChatBubbleBrush}" CornerRadius="6" Padding="12"
-                  IsVisible="{Binding HasSelectedTutorial}">
-            <StackPanel Spacing="8">
-              <TextBlock Text="{Binding SelectedTutorial.Title}" FontWeight="SemiBold"/>
-              <TextBlock Text="{Binding SelectedTutorial.Description}" TextWrapping="Wrap"/>
-              <TextBlock Text="{Binding SelectedTutorial.MatchReason}" Classes="muted" TextWrapping="Wrap"/>
-              <TextBlock Text="{Binding SelectedTutorial.StepByStepInstructions}" TextWrapping="Wrap"/>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-      </Border>
-
     </StackPanel>
   </ScrollViewer>
+
+  <Border Grid.Column="0" x:Name="InspectorDrawer" Classes="inspectorDrawer"
+          Classes.collapsed="{Binding !IsInspectorOpen}"
+          IsHitTestVisible="{Binding IsInspectorOpen}" Focusable="True"
+          AutomationProperties.Name="Selected vulnerability details">
+    <Grid RowDefinitions="Auto,*">
+      <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <TextBlock Text="Finding details" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Content="View related tutorials" Command="{Binding ViewRelatedTutorialsCommand}"
+                  IsEnabled="{Binding HasSelectedTicket}" AutomationProperties.Name="View tutorials related to this finding"/>
+          <Button Grid.Column="2" Content="Close" Click="OnInspectorToggleClick"
+                  AutomationProperties.Name="Close finding details"/>
+        </Grid>
+      </Border>
+      <ScrollViewer Grid.Row="1" Padding="16,12">
+        <StackPanel Spacing="16">
+          <TextBlock Text="Select a finding in the list to inspect it." Classes="muted"
+                     IsVisible="{Binding NoSelectedTicket}"/>
+          <StackPanel Spacing="6" IsVisible="{Binding HasSelectedTicket}">
+            <TextBlock Text="Summary &amp; severity" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding SelectedTicket.Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding SelectedTicket.Host}" Classes="muted" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding SelectedTicket.Priority}" FontWeight="SemiBold"/>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <TextBlock Text="Plugin ID:" Classes="muted"/>
+              <TextBlock Text="{Binding SelectedTicket.PluginId}" Classes="muted"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <TextBlock Text="CVE:" Classes="muted"/>
+              <TextBlock Text="{Binding SelectedTicket.Cve}" Classes="muted"/>
+            </StackPanel>
+            <TextBlock Text="{Binding SelectedDescription}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <StackPanel Spacing="6" IsVisible="{Binding HasSelectedTicket}">
+            <TextBlock Text="Remediation steps" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding SelectedRemediation}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <Expander Header="Technical evidence" IsExpanded="False"
+                    AutomationProperties.Name="Expand technical scan evidence">
+            <Border Background="{DynamicResource AppChatBubbleBrush}" CornerRadius="6" Padding="10" Margin="0,8,0,0">
+              <TextBlock Text="{Binding SelectedEvidence}" TextWrapping="Wrap"/>
+            </Border>
+          </Expander>
+          <StackPanel Spacing="8" IsVisible="{Binding HasSelectedTicket}">
+            <TextBlock Text="Triage disposition &amp; notes" FontSize="16" FontWeight="SemiBold"/>
+            <ComboBox ItemsSource="{Binding Dispositions}"
+                      SelectedItem="{Binding SelectedDisposition, Mode=TwoWay}"
+                      HorizontalAlignment="Stretch" IsEnabled="{Binding HasSelectedTicket}"
+                      AutomationProperties.Name="Vulnerability disposition"/>
+            <TextBox Text="{Binding TriageNote, Mode=TwoWay}"
+                     PlaceholderText="Explain why this disposition was chosen."
+                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
+                     IsEnabled="{Binding HasSelectedTicket}"
+                     AutomationProperties.Name="Triage note"/>
+            <Button Content="Save triage update" Command="{Binding SaveTriageCommand}"
+                    IsEnabled="{Binding HasSelectedTicket}" HorizontalAlignment="Left"/>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Border>
   
    <!-- Chat side panel -->
   <Border Grid.Column="1" Classes="chatPanel"

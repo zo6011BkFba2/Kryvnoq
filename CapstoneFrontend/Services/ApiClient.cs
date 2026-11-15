@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using CapstoneFrontend.Models;
 
 namespace CapstoneFrontend.Services;
 
@@ -83,6 +84,50 @@ public sealed class ApiClient
         return await JsonSerializer.DeserializeAsync<TutorialSearchResult>(stream, JsonOptions, cancellationToken)
             ?? throw new InvalidOperationException("The API returned an empty tutorial response.");
     }
+
+    public async Task CreateTutorialAsync(TutorialContentRequest tutorial, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PostAsJsonAsync("api/tutorials", tutorial, JsonOptions, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public Task<int> ImportTutorialsAsync(string filePath, CancellationToken cancellationToken = default) =>
+        UploadContentFileAsync("api/tutorials/import", filePath, cancellationToken);
+
+    public async Task DeleteTutorialAsync(int id, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.DeleteAsync($"api/tutorials/{id}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public Task<byte[]> DownloadTutorialImportTemplateAsync(CancellationToken cancellationToken = default) =>
+        DownloadFileAsync("api/tutorials/import-template", cancellationToken);
+
+    public async Task<List<ExerciseDefinition>> GetExercisesAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.GetAsync("api/exercises", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<ExerciseDefinition>>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("The API returned an empty exercise list.");
+    }
+
+    public async Task CreateExerciseAsync(ExerciseDefinition exercise, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PostAsJsonAsync("api/exercises", exercise, JsonOptions, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public Task<int> ImportExercisesAsync(string filePath, CancellationToken cancellationToken = default) =>
+        UploadContentFileAsync("api/exercises/import", filePath, cancellationToken);
+
+    public async Task DeleteExerciseAsync(string id, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.DeleteAsync($"api/exercises/{Uri.EscapeDataString(id)}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public Task<byte[]> DownloadExerciseImportTemplateAsync(CancellationToken cancellationToken = default) =>
+        DownloadFileAsync("api/exercises/import-template", cancellationToken);
 
     public async IAsyncEnumerable<string> StreamChatAsync(
         IReadOnlyList<ChatTurn> history,
@@ -169,6 +214,23 @@ public sealed class ApiClient
         using var response = await _httpClient.GetAsync(endpoint, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+    }
+
+    private async Task<int> UploadContentFileAsync(
+        string endpoint,
+        string filePath,
+        CancellationToken cancellationToken)
+    {
+        await using var fileStream = File.OpenRead(filePath);
+        using var content = new MultipartFormDataContent();
+        using var fileContent = new StreamContent(fileStream);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        content.Add(fileContent, "file", Path.GetFileName(filePath));
+
+        using var response = await _httpClient.PostAsync(endpoint, content, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var result = await response.Content.ReadFromJsonAsync<ContentImportResult>(JsonOptions, cancellationToken);
+        return result?.Imported ?? throw new InvalidOperationException("The API returned an empty content import result.");
     }
 
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
@@ -261,6 +323,19 @@ public sealed class ApiClient
     {
         public List<TutorialDto> Tutorials { get; set; } = [];
         public string? MatchNotice { get; set; }
+    }
+
+    public sealed class TutorialContentRequest
+    {
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string StepByStepInstructions { get; set; } = "";
+        public string RelationalTags { get; set; } = "";
+    }
+
+    private sealed class ContentImportResult
+    {
+        public int Imported { get; set; }
     }
 
     public sealed class SeverityCounts

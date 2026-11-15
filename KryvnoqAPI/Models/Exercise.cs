@@ -1,0 +1,35 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace KryvnoqAPI.Models;
+
+public sealed class Exercise
+{
+    [Key]
+    [MaxLength(100)]
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
+    [Required]
+    [MaxLength(250)]
+    public string Title { get; set; } = "";
+
+    [Required]
+    [MaxLength(50)]
+    public string Difficulty { get; set; } = "Beginner";
+
+    [Required]
+    public string Scenario { get; set; } = "";
+
+    [Required]
+    public string Question { get; set; } = "";
+
+    [Required]
+    public string OptionsJson { get; set; } = "[]";
+
+    [Required]
+    public string CorrectAnswer { get; set; } = "";
+
+    public string? Hint { get; set; }
+
+    [Required]
+    public string Explanation { get; set; } = "";
+}

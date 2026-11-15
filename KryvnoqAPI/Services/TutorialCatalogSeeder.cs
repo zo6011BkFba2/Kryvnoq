@@ -82,19 +82,10 @@ public static class TutorialCatalogSeeder
 
     public static async Task SeedAsync(AppDbContext database)
     {
-        var existingTitles = await database.Tutorials
-            .Where(tutorial => tutorial.Title != null)
-            .Select(tutorial => tutorial.Title!)
-            .ToListAsync();
-        var titleSet = new HashSet<string>(existingTitles, StringComparer.OrdinalIgnoreCase);
-        var missingTutorials = Tutorials
-            .Where(tutorial => titleSet.Add(tutorial.Title!))
-            .ToArray();
-
-        if (missingTutorials.Length == 0)
+        if (await database.Tutorials.AnyAsync())
             return;
 
-        database.Tutorials.AddRange(missingTutorials);
+        database.Tutorials.AddRange(Tutorials);
         await database.SaveChangesAsync();
     }
 }

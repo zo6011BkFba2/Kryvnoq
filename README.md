@@ -34,6 +34,27 @@ dotnet run --project .\CapstoneFrontend\CapstoneFrontend.csproj
 
 The API uses SQLite (`Data Source=app.db` by default), creates the database and seeds the tutorial catalog at startup. Its startup schema initializer upgrades existing prototype databases. Back up the database before upgrading; if a disposable local database is incompatible, stop the API and remove that specific `app.db` file to let it be recreated. Existing legacy `Mitigation` values are not copied to `Remediation`, because earlier versions could store evidence or descriptions there.
 
+## Add and import training content
+
+Use **Add new** in the Information tab's Tutorial Hub or on the Exercises page to create content. **Import from file** accepts JSON or CSV, up to 5 MB and 500 records per file. Use **Download template** in the app, or request `GET /api/tutorials/import-template` and `GET /api/exercises/import-template` from the API, for ready-to-edit JSON examples. Imports are validated before they are saved.
+
+Tutorial JSON is an array of objects. `title` is required; `description`, `stepByStepInstructions`, and `relationalTags` are optional. Tags are comma-separated values such as `A05,Injection` or a CVE identifier.
+
+```json
+[
+  {
+	"title": "A05: Validate untrusted input",
+	"description": "Recognize how unsafe input handling creates injection risks.",
+	"stepByStepInstructions": "1. Identify the input boundary.\n2. Verify parameterized handling.",
+	"relationalTags": "A05,Injection"
+  }
+]
+```
+
+Exercise JSON is also an array. `title`, `difficulty` (`Beginner`, `Intermediate`, or `Advanced`), `scenario`, `question`, `options`, `correctAnswer`, and `explanation` are required. `options` must contain at least two unique `{ "text": "...", "feedback": "..." }` choices; `correctAnswer` must exactly match one choice's text. `id` and `hint` are optional.
+
+CSV headers are case-insensitive. Tutorial CSV requires `Title`; `Description`, `StepByStepInstructions`, and `RelationalTags` are optional. Exercise CSV requires `Title`, `Difficulty`, `Scenario`, `Question`, `OptionsJson`, `CorrectAnswer`, and `Explanation`; `Id` and `Hint` are optional. `OptionsJson` contains the same JSON option array described above and must be quoted and escaped according to standard CSV rules.
+
 ## Configure Ollama (optional)
 
 Install and start [Ollama](https://ollama.com). The API defaults to `http://localhost:11434` and model `gemma4-optimized:latest`, as set in `KryvnoqAPI\appsettings.json`. The repository `Modelfile` is based on `gemma4:e2b`; obtain that base model and create the configured model tag:

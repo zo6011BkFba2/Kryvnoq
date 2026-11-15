@@ -26,20 +26,16 @@ public partial class HomePageViewModel : ViewModelBase
     private const int PageSize = 50;
     private const int MaxImportHistoryEntries = 3;
     private CancellationTokenSource? _searchDebounce;
-    private CancellationTokenSource? _tutorialSearchDebounce;
     private CancellationTokenSource? _dashboardRefreshCancellation;
-    private CancellationTokenSource? _tutorialLoadCancellation;
     private CancellationTokenSource? _chatCancellationSource;
     private int _independentBusyOperationCount;
-    private List<ApiClient.TutorialDto> _allTutorials = [];
-    private bool _tutorialsAscending = true;
     private string? _selectedScanPath;
 
     public ObservableCollection<Ticket> Tickets { get; } = [];
-    public ObservableCollection<ApiClient.TutorialDto> Tutorials { get; } = [];
     public ObservableCollection<ChatMessage> ChatMessages { get; } = [];
     public ObservableCollection<ScanImportHistoryEntry> ImportHistory { get; } = [];
     public List<string> Dispositions { get; } = ["Active", "Remediated", "False Positive", "Accepted Risk", "Resolved"];
+    public event Action<Ticket>? ViewRelatedTutorialsRequested;
 
     [ObservableProperty]
     private string _searchText = "";
@@ -64,12 +60,6 @@ public partial class HomePageViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool _isEmpty;
-
-    [ObservableProperty]
-    private bool _isTutorialLoading;
-
-    [ObservableProperty]
-    private bool _isTutorialEmpty;
 
     [ObservableProperty]
     private bool _isChatEmpty = true;
@@ -99,6 +89,9 @@ public partial class HomePageViewModel : ViewModelBase
     private Ticket? _selectedTicket;
 
     [ObservableProperty]
+    private bool _isInspectorOpen;
+
+    [ObservableProperty]
     private string _selectedDisposition = "Active";
 
     [ObservableProperty]
@@ -117,8 +110,6 @@ public partial class HomePageViewModel : ViewModelBase
     public bool CanInteract => !IsBusy;
     public bool CanSendChat => !IsChatBusy && !string.IsNullOrWhiteSpace(ChatInput);
     public bool NoSelectedTicket => !HasSelectedTicket;
-    public bool HasSelectedTutorial => SelectedTutorial is not null;
-    public bool HasTutorialMatchNotice => !string.IsNullOrWhiteSpace(TutorialMatchNotice);
     public bool IsVulnerabilityContextAttached =>
         _settings.ChatUsesSelectedVulnerability &&
         SelectedTicket is { } ticket &&
@@ -140,21 +131,6 @@ public partial class HomePageViewModel : ViewModelBase
     public string SeveritySortLabel => GetSortLabel("Severity", "severity");
     public string StatusSortLabel => GetSortLabel("Status", "status");
     public string HostSortLabel => GetSortLabel("Host", "host");
-
-    [ObservableProperty]
-    private string _tutorialSearchText = "";
-
-    [ObservableProperty]
-    private string _tutorialTagFilter = "";
-
-    [ObservableProperty]
-    private ApiClient.TutorialDto? _selectedTutorial;
-
-    [ObservableProperty]
-    private string _tutorialErrorMessage = "";
-
-    [ObservableProperty]
-    private string _tutorialMatchNotice = "";
 
     [ObservableProperty]
     private string _chatInput = "";
@@ -208,19 +184,6 @@ public partial class HomePageViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedRemediation));
         OnPropertyChanged(nameof(IsVulnerabilityContextAttached));
         OnPropertyChanged(nameof(TutorContextStatusText));
-        _tutorialSearchDebounce?.Cancel();
-        _ = LoadTutorialsAsync();
-    }
-    partial void OnSelectedTutorialChanged(ApiClient.TutorialDto? value) => OnPropertyChanged(nameof(HasSelectedTutorial));
-    partial void OnTutorialSearchTextChanged(string value)
-    {
-        _tutorialLoadCancellation?.Cancel();
-        _ = TutorialSearchDebouncedAsync();
-    }
-    partial void OnTutorialTagFilterChanged(string value)
-    {
-        _tutorialLoadCancellation?.Cancel();
-        _ = TutorialSearchDebouncedAsync();
     }
     partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(CanInteract));
     partial void OnIsChatBusyChanged(bool value) => OnPropertyChanged(nameof(CanSendChat));
@@ -396,13 +359,6 @@ public partial class HomePageViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ToggleTutorialSort()
-    {
-        _tutorialsAscending = !_tutorialsAscending;
-        UpdateTutorialsCollection();
-    }
-
-    [RelayCommand]
     private void SetViewMode(string mode)
     {
         IsGridView = string.Equals(mode, "Grid", StringComparison.OrdinalIgnoreCase);
@@ -412,6 +368,16 @@ public partial class HomePageViewModel : ViewModelBase
     private void ToggleChat()
     {
         IsChatExpanded = !IsChatExpanded;
+    }
+
+    [RelayCommand]
+    private void ViewRelatedTutorials()
+    {
+        if (SelectedTicket is not { } ticket)
+            return;
+
+        IsInspectorOpen = false;
+        ViewRelatedTutorialsRequested?.Invoke(ticket);
     }
 
     [RelayCommand]
@@ -679,84 +645,6 @@ public partial class HomePageViewModel : ViewModelBase
         if (selectedTicketId is not null)
             SelectedTicket = Tickets.FirstOrDefault(ticket => ticket.Id == selectedTicketId);
 
-        if (selectedTicketId is null)
-            await LoadTutorialsAsync(cancellationToken);
-    }
-
-    private async Task TutorialSearchDebouncedAsync()
-    {
-        _tutorialSearchDebounce?.Cancel();
-        _tutorialSearchDebounce?.Dispose();
-        var debounce = _tutorialSearchDebounce = new CancellationTokenSource();
-        try
-        {
-            await Task.Delay(250, debounce.Token);
-            await LoadTutorialsAsync();
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
-    private async Task LoadTutorialsAsync(CancellationToken cancellationToken = default)
-    {
-        var request = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var previousRequest = Interlocked.Exchange(ref _tutorialLoadCancellation, request);
-        previousRequest?.Cancel();
-        IsTutorialLoading = true;
-        try
-        {
-            var selectedCve = SelectedTicket?.Cve ?? "";
-            var result = await _apiClient.GetTutorialsAsync(
-                TutorialSearchText,
-                TutorialTagFilter,
-                selectedCve,
-                SelectedTicket?.Priority ?? "",
-                request.Token);
-            request.Token.ThrowIfCancellationRequested();
-            if (!ReferenceEquals(Volatile.Read(ref _tutorialLoadCancellation), request))
-                return;
-
-            _allTutorials = result.Tutorials;
-            TutorialMatchNotice = result.MatchNotice ?? "";
-            OnPropertyChanged(nameof(HasTutorialMatchNotice));
-            TutorialErrorMessage = "";
-            UpdateTutorialsCollection();
-        }
-        catch (OperationCanceledException) when (request.IsCancellationRequested)
-        {
-        }
-        catch (Exception ex) when (ReferenceEquals(Volatile.Read(ref _tutorialLoadCancellation), request))
-        {
-            TutorialErrorMessage = $"Could not load tutorials: {ex.Message}";
-            _allTutorials = [];
-            TutorialMatchNotice = "";
-            OnPropertyChanged(nameof(HasTutorialMatchNotice));
-            UpdateTutorialsCollection();
-        }
-        finally
-        {
-            if (ReferenceEquals(Interlocked.CompareExchange(ref _tutorialLoadCancellation, null, request), request))
-                IsTutorialLoading = false;
-            request.Dispose();
-        }
-    }
-
-    private void UpdateTutorialsCollection()
-    {
-        var selectedId = SelectedTutorial?.Id;
-        var ordered = _tutorialsAscending
-            ? _allTutorials.OrderBy(tutorial => tutorial.Title, StringComparer.OrdinalIgnoreCase)
-            : _allTutorials.OrderByDescending(tutorial => tutorial.Title, StringComparer.OrdinalIgnoreCase);
-
-        Tutorials.Clear();
-        foreach (var tutorial in ordered)
-            Tutorials.Add(tutorial);
-        IsTutorialEmpty = Tutorials.Count == 0;
-
-        SelectedTutorial = selectedId is null
-            ? Tutorials.FirstOrDefault()
-            : Tutorials.FirstOrDefault(tutorial => tutorial.Id == selectedId) ?? Tutorials.FirstOrDefault();
     }
 
     private void LoadChatHistory()

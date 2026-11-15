@@ -29,6 +29,7 @@ public partial class Program
             await db.Database.EnsureCreatedAsync();
             await KryvnoqAPI.Data.DatabaseSchemaInitializer.EnsureCurrentAsync(db);
             await KryvnoqAPI.Services.TutorialCatalogSeeder.SeedAsync(db);
+            await KryvnoqAPI.Services.ExerciseCatalogSeeder.SeedAsync(db);
         }
 
         // Configure the HTTP request pipeline.

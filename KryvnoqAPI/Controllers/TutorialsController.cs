@@ -1,7 +1,10 @@
 using KryvnoqAPI.Data;
 using KryvnoqAPI.Models;
+using KryvnoqAPI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Text;
+using System.Text.Json;
 
 namespace KryvnoqAPI.Controllers;
 
@@ -9,11 +12,105 @@ namespace KryvnoqAPI.Controllers;
 [Route("api/[controller]")]
 public sealed class TutorialsController : ControllerBase
 {
+    private const long MaximumImportBytes = 5 * 1024 * 1024;
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly AppDbContext _db;
 
     public TutorialsController(AppDbContext db)
     {
         _db = db;
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> CreateTutorial(
+        [FromBody] TutorialContentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var validationError = ValidateTutorial(request);
+        if (validationError is not null)
+            return BadRequest(new { error = validationError });
+
+        var tutorial = ToTutorial(request);
+        _db.Tutorials.Add(tutorial);
+        await _db.SaveChangesAsync(cancellationToken);
+        return Created($"/api/tutorials/{tutorial.ID}", tutorial);
+    }
+
+    [HttpGet("import-template")]
+    public IActionResult GetImportTemplate()
+    {
+        const string template = """
+            [
+              {
+                "title": "A05: Example tutorial",
+                "description": "A short learning objective.",
+                "stepByStepInstructions": "1. Review the scenario.\n2. Record a safe remediation step.",
+                "relationalTags": "A05,Injection"
+              }
+            ]
+            """;
+        return File(Encoding.UTF8.GetBytes(template), "application/json", "kryvnoq-tutorial-import-template.json");
+    }
+
+    [HttpPost("import")]
+    [RequestSizeLimit(MaximumImportBytes)]
+    public async Task<IActionResult> ImportTutorials([FromForm] IFormFile? file, CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new { error = "Choose a non-empty .json or .csv tutorial file." });
+        if (file.Length > MaximumImportBytes)
+            return BadRequest(new { error = "Tutorial imports must be 5 MB or smaller." });
+
+        var extension = Path.GetExtension(file.FileName);
+        if (!extension.Equals(".json", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".csv", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { error = "Tutorial imports must use a .json or .csv file." });
+
+        List<TutorialContentRequest> tutorials;
+        try
+        {
+            using var reader = new StreamReader(file.OpenReadStream(), Encoding.UTF8, true);
+            var content = await reader.ReadToEndAsync(cancellationToken);
+            tutorials = extension.Equals(".json", StringComparison.OrdinalIgnoreCase)
+                ? JsonSerializer.Deserialize<List<TutorialContentRequest>>(content, JsonOptions) ?? []
+                : ParseCsv(content);
+        }
+        catch (JsonException ex)
+        {
+            return BadRequest(new { error = $"Tutorial JSON is invalid: {ex.Message}" });
+        }
+        catch (FormatException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+
+        if (tutorials.Count is 0 or > 500)
+            return BadRequest(new { error = "The file must contain between 1 and 500 tutorials." });
+
+        for (var index = 0; index < tutorials.Count; index++)
+        {
+            var error = ValidateTutorial(tutorials[index]);
+            if (error is not null)
+                return BadRequest(new { error = $"Tutorial row {index + 1}: {error}" });
+        }
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        _db.Tutorials.AddRange(tutorials.Select(ToTutorial));
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Ok(new { imported = tutorials.Count });
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> DeleteTutorial(int id, CancellationToken cancellationToken)
+    {
+        var tutorial = await _db.Tutorials.FirstOrDefaultAsync(item => item.ID == id, cancellationToken);
+        if (tutorial is null)
+            return NotFound(new { error = "Tutorial not found." });
+
+        _db.Tutorials.Remove(tutorial);
+        await _db.SaveChangesAsync(cancellationToken);
+        return NoContent();
     }
 
     [HttpGet]
@@ -117,12 +214,89 @@ public sealed class TutorialsController : ControllerBase
         return Ok(new TutorialSearchResult(generalMatches, generalNotice));
     }
 
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<Tutorial>> GetTutorial(int id, CancellationToken cancellationToken)
+    {
+        var tutorial = await _db.Tutorials.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.ID == id, cancellationToken);
+        return tutorial is null ? NotFound(new { error = "Tutorial not found." }) : Ok(tutorial);
+    }
+
     private static string[] SplitTerms(string? value) => (value ?? string.Empty)
         .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static IEnumerable<string> GetTags(Tutorial tutorial) =>
         (tutorial.RelationalTags ?? string.Empty)
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static Tutorial ToTutorial(TutorialContentRequest request) => new()
+    {
+        Title = request.Title!.Trim(),
+        Description = Normalize(request.Description),
+        StepByStepInstructions = Normalize(request.StepByStepInstructions),
+        RelationalTags = Normalize(request.RelationalTags)
+    };
+
+    private static string? ValidateTutorial(TutorialContentRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Title))
+            return "Title is required.";
+        if (request.Title.Trim().Length > 250)
+            return "Title must be 250 characters or fewer.";
+        if (request.Description?.Length > 5000)
+            return "Description must be 5000 characters or fewer.";
+        if (request.StepByStepInstructions?.Length > 30000)
+            return "Step-by-step instructions must be 30000 characters or fewer.";
+        if (request.RelationalTags?.Length > 1000)
+            return "Tags must be 1000 characters or fewer.";
+        return null;
+    }
+
+    private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static List<TutorialContentRequest> ParseCsv(string csv)
+    {
+        var rows = CsvRecordParser.Parse(csv);
+        if (rows.Count < 2)
+            throw new FormatException("Tutorial CSV must include a header and at least one data row.");
+
+        var headers = rows[0].Select((value, index) => (value, index))
+            .Select(item => (value: item.value.Trim(), item.index));
+        if (headers.Select(item => item.value).Distinct(StringComparer.OrdinalIgnoreCase).Count() != rows[0].Count)
+            throw new FormatException("Tutorial CSV contains duplicate column names.");
+        var headerIndexes = headers
+            .ToDictionary(item => item.value.Trim(), item => item.index, StringComparer.OrdinalIgnoreCase);
+        if (!headerIndexes.TryGetValue("Title", out var titleIndex))
+            throw new FormatException("Tutorial CSV needs a Title column.");
+
+        string? Read(IReadOnlyList<string> row, string header) =>
+            headerIndexes.TryGetValue(header, out var index) && index < row.Count ? row[index] : null;
+
+        var tutorials = new List<TutorialContentRequest>();
+        for (var rowIndex = 1; rowIndex < rows.Count; rowIndex++)
+        {
+            var row = rows[rowIndex];
+            if (row.Count != headerIndexes.Count)
+                throw new FormatException($"Tutorial CSV row {rowIndex + 1} has {row.Count} fields; expected {headerIndexes.Count}.");
+
+            tutorials.Add(new TutorialContentRequest
+            {
+                Title = row[titleIndex],
+                Description = Read(row, "Description"),
+                StepByStepInstructions = Read(row, "StepByStepInstructions"),
+                RelationalTags = Read(row, "RelationalTags")
+            });
+        }
+        return tutorials;
+    }
+
+    public sealed class TutorialContentRequest
+    {
+        public string? Title { get; set; }
+        public string? Description { get; set; }
+        public string? StepByStepInstructions { get; set; }
+        public string? RelationalTags { get; set; }
+    }
 
     public sealed record TutorialSearchResult(IReadOnlyList<TutorialMatch> Tutorials, string? MatchNotice);
 

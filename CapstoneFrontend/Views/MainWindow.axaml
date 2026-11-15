@@ -7,10 +7,9 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="CapstoneFrontend.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Icon="/Assets/avalonia-logo.ico"
+        Icon="avares://CapstoneFrontend/Assets/kryvnoq-icon.ico"
         Title="Kryvnoq" Width="1280" Height="800" MinWidth="900" MinHeight="600"
         Background="{DynamicResource AppWindowBrush}" Foreground="{DynamicResource AppTextBrush}">
-        <!-- Icon file above is currently temporary -->
 
 <Window.Styles>
 
@@ -63,9 +62,15 @@
 
 <!-- Tab Viewing -->
 <DockPanel>
-   <Grid DockPanel.Dock="Top" Height="64" Margin="16,0" ColumnDefinitions="Auto,*">
+   <Grid DockPanel.Dock="Top" Height="64" Margin="16,0" ColumnDefinitions="Auto,*" ColumnSpacing="18">
 
-  <Border Grid.Column="0" Classes="segTrack"
+  <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+    <Image Source="avares://CapstoneFrontend/Assets/kryvnoq-icon.png" Width="32" Height="32"
+           AutomationProperties.Name="Kryvnoq Logo"/>
+    <TextBlock Text="Kryvnoq" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+  </StackPanel>
+
+  <Border Grid.Column="1" Classes="segTrack"
           HorizontalAlignment="Left" VerticalAlignment="Center">
     <StackPanel Orientation="Horizontal" Spacing="2">
       <RadioButton Classes="seg" Content="HOME" GroupName="nav"

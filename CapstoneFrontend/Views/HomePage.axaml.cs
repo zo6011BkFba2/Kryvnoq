@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Interactivity;
+using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using CapstoneFrontend.ViewModels;
 
@@ -14,12 +15,36 @@ namespace CapstoneFrontend.Views
         {
             InitializeComponent();
             SizeChanged += OnHomePageSizeChanged;
+            KeyDown += OnHomeKeyDown;
+            Focusable = true;
         }
 
         private void OnHomePageSizeChanged(object? sender, SizeChangedEventArgs e)
         {
             if (e.NewSize.Width <= 1100 && DataContext is HomePageViewModel viewModel)
                 viewModel.IsChatExpanded = false;
+        }
+
+        private void OnInspectorToggleClick(object? sender, RoutedEventArgs e)
+        {
+            if (DataContext is not HomePageViewModel viewModel)
+                return;
+
+            viewModel.IsInspectorOpen = !viewModel.IsInspectorOpen;
+            if (viewModel.IsInspectorOpen)
+                this.FindControl<Border>("InspectorDrawer")?.Focus();
+            else
+                this.FindControl<Button>("InspectorToggleButton")?.Focus();
+        }
+
+        private void OnHomeKeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape || DataContext is not HomePageViewModel { IsInspectorOpen: true } viewModel)
+                return;
+
+            viewModel.IsInspectorOpen = false;
+            this.FindControl<Button>("InspectorToggleButton")?.Focus();
+            e.Handled = true;
         }
 
         private async void OnUploadScanClick(object? sender, RoutedEventArgs e)

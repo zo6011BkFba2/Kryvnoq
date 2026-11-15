@@ -6,10 +6,14 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Collections.ObjectModel;
+using CapstoneFrontend.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace CapstoneFrontend.ViewModels
 {
-    public class InfomationPageViewModel : ViewModelBase
+    public partial class InfomationPageViewModel : ViewModelBase
     {
         private static readonly List<OWASPItem> _owasp = new()
         {
@@ -29,16 +33,292 @@ namespace CapstoneFrontend.ViewModels
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "Kryvnoq", "notes.txt");
 
+        private readonly ApiClient _apiClient;
         private readonly SemaphoreSlim _notesSaveSemaphore = new(1, 1);
+        private CancellationTokenSource? _tutorialRequestCancellation;
+        private CancellationTokenSource? _tutorialSearchDebounce;
+        private bool _suppressTutorialSearchReload;
+        private string? _relatedTutorialNotice;
         private CancellationTokenSource? _notesSaveCancellation;
         private string _notes = LoadNotes();
         private string _notesSaveStatus = "";
 
+        public ObservableCollection<ApiClient.TutorialDto> Tutorials { get; } = [];
         public List<OWASPItem> OWASPTopTen => _owasp;
         public List<OWASPItem> OWASPGridOrder =>
             Enumerable.Range(0, 5)
                 .SelectMany(i => new[] { _owasp[i], _owasp[i + 5] })
                 .ToList();
+
+        [ObservableProperty] private string _tutorialSearchText = "";
+        [ObservableProperty] private string _tutorialCategoryFilter = "";
+        [ObservableProperty] private string _tutorialCveFilter = "";
+        [ObservableProperty] private ApiClient.TutorialDto? _selectedTutorial;
+        [ObservableProperty] private bool _isTutorialLoading;
+        [ObservableProperty] private bool _isTutorialManagementBusy;
+        [ObservableProperty] private bool _isAddTutorialOpen;
+        [ObservableProperty] private bool _isDeleteConfirmationPending;
+        [ObservableProperty] private string _tutorialTitle = "";
+        [ObservableProperty] private string _tutorialDescription = "";
+        [ObservableProperty] private string _tutorialInstructions = "";
+        [ObservableProperty] private string _tutorialTags = "";
+        [ObservableProperty] private string _tutorialStatusMessage = "";
+        [ObservableProperty] private string _tutorialErrorMessage = "";
+        [ObservableProperty] private string _tutorialMatchNotice = "";
+
+        public bool HasTutorials => Tutorials.Count > 0;
+        public bool HasSelectedTutorial => SelectedTutorial is not null;
+        public bool HasTutorialMatchNotice => !string.IsNullOrWhiteSpace(TutorialMatchNotice);
+        public bool CanDeleteTutorial => SelectedTutorial is not null;
+
+        public InfomationPageViewModel() : this(ApiClient.CreateDefault())
+        {
+        }
+
+        public InfomationPageViewModel(ApiClient apiClient)
+        {
+            _apiClient = apiClient;
+            _ = LoadTutorialsAsync();
+        }
+
+        partial void OnTutorialSearchTextChanged(string value) => ScheduleTutorialSearch();
+        partial void OnTutorialCategoryFilterChanged(string value) => ScheduleTutorialSearch();
+        partial void OnTutorialCveFilterChanged(string value) => ScheduleTutorialSearch();
+        partial void OnSelectedTutorialChanged(ApiClient.TutorialDto? value)
+        {
+            OnPropertyChanged(nameof(HasSelectedTutorial));
+            OnPropertyChanged(nameof(CanDeleteTutorial));
+        }
+
+        public void ShowRelatedTutorials(Ticket ticket)
+        {
+            _relatedTutorialNotice = null;
+            _suppressTutorialSearchReload = true;
+            TutorialSearchText = "";
+            TutorialCveFilter = ticket.Cve ?? "";
+            TutorialCategoryFilter = InferOwaspCategory(ticket.Title, ticket.Description, ticket.PluginName);
+            _suppressTutorialSearchReload = false;
+            if (string.IsNullOrWhiteSpace(TutorialCveFilter) && string.IsNullOrWhiteSpace(TutorialCategoryFilter))
+                _relatedTutorialNotice = "No CVE or OWASP category was identified; showing general OWASP guidance.";
+            _ = LoadTutorialsAsync();
+        }
+
+        private void ScheduleTutorialSearch()
+        {
+            if (_suppressTutorialSearchReload)
+                return;
+
+            _tutorialRequestCancellation?.Cancel();
+            _tutorialSearchDebounce?.Cancel();
+            _tutorialSearchDebounce?.Dispose();
+            var debounce = _tutorialSearchDebounce = new CancellationTokenSource();
+            _ = DebounceTutorialSearchAsync(debounce);
+        }
+
+        private async Task DebounceTutorialSearchAsync(CancellationTokenSource debounce)
+        {
+            try
+            {
+                await Task.Delay(250, debounce.Token);
+                await LoadTutorialsAsync();
+            }
+            catch (OperationCanceledException) when (debounce.IsCancellationRequested)
+            {
+            }
+        }
+
+        private async Task LoadTutorialsAsync(CancellationToken cancellationToken = default)
+        {
+            var request = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var previousRequest = Interlocked.Exchange(ref _tutorialRequestCancellation, request);
+            previousRequest?.Cancel();
+            IsTutorialLoading = true;
+            TutorialErrorMessage = "";
+            try
+            {
+                var result = await _apiClient.GetTutorialsAsync(
+                    TutorialSearchText,
+                    TutorialCategoryFilter,
+                    TutorialCveFilter,
+                    cancellationToken: request.Token);
+                request.Token.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(Volatile.Read(ref _tutorialRequestCancellation), request))
+                    return;
+
+                var selectedId = SelectedTutorial?.Id;
+                Tutorials.Clear();
+                foreach (var tutorial in result.Tutorials)
+                    Tutorials.Add(tutorial);
+                SelectedTutorial = selectedId is null
+                    ? Tutorials.FirstOrDefault()
+                    : Tutorials.FirstOrDefault(tutorial => tutorial.Id == selectedId) ?? Tutorials.FirstOrDefault();
+                TutorialMatchNotice = _relatedTutorialNotice ?? result.MatchNotice ?? "";
+                _relatedTutorialNotice = null;
+                OnPropertyChanged(nameof(HasTutorials));
+                OnPropertyChanged(nameof(HasTutorialMatchNotice));
+                TutorialStatusMessage = $"Loaded {Tutorials.Count} tutorials.";
+            }
+            catch (OperationCanceledException) when (request.IsCancellationRequested)
+            {
+            }
+            catch (Exception ex) when (ReferenceEquals(Volatile.Read(ref _tutorialRequestCancellation), request))
+            {
+                Tutorials.Clear();
+                SelectedTutorial = null;
+                TutorialMatchNotice = "";
+                OnPropertyChanged(nameof(HasTutorials));
+                OnPropertyChanged(nameof(HasTutorialMatchNotice));
+                TutorialErrorMessage = $"Could not load tutorials: {ex.Message}";
+                TutorialStatusMessage = "";
+            }
+            finally
+            {
+                if (ReferenceEquals(Interlocked.CompareExchange(ref _tutorialRequestCancellation, null, request), request))
+                    IsTutorialLoading = false;
+                request.Dispose();
+            }
+        }
+
+        [RelayCommand]
+        private void BeginAddTutorial()
+        {
+            TutorialTitle = "";
+            TutorialDescription = "";
+            TutorialInstructions = "";
+            TutorialTags = "";
+            TutorialErrorMessage = "";
+            IsAddTutorialOpen = true;
+        }
+
+        [RelayCommand]
+        private void CancelAddTutorial() => IsAddTutorialOpen = false;
+
+        [RelayCommand]
+        private async Task SaveTutorialAsync()
+        {
+            if (string.IsNullOrWhiteSpace(TutorialTitle))
+            {
+                TutorialErrorMessage = "Enter a title before saving the tutorial.";
+                return;
+            }
+
+            IsTutorialManagementBusy = true;
+            TutorialErrorMessage = "";
+            try
+            {
+                await _apiClient.CreateTutorialAsync(new ApiClient.TutorialContentRequest
+                {
+                    Title = TutorialTitle,
+                    Description = TutorialDescription,
+                    StepByStepInstructions = TutorialInstructions,
+                    RelationalTags = TutorialTags
+                });
+                IsAddTutorialOpen = false;
+                TutorialStatusMessage = "Tutorial added.";
+                await LoadTutorialsAsync();
+            }
+            catch (Exception ex)
+            {
+                TutorialErrorMessage = $"Could not add tutorial: {ex.Message}";
+            }
+            finally
+            {
+                IsTutorialManagementBusy = false;
+            }
+        }
+
+        [RelayCommand]
+        private void RequestDeleteTutorial()
+        {
+            if (SelectedTutorial is not null)
+                IsDeleteConfirmationPending = true;
+        }
+
+        [RelayCommand]
+        private void CancelDeleteTutorial() => IsDeleteConfirmationPending = false;
+
+        [RelayCommand]
+        private async Task ConfirmDeleteTutorialAsync()
+        {
+            if (SelectedTutorial is not { } tutorial)
+                return;
+
+            IsTutorialManagementBusy = true;
+            TutorialErrorMessage = "";
+            try
+            {
+                await _apiClient.DeleteTutorialAsync(tutorial.Id);
+                IsDeleteConfirmationPending = false;
+                SelectedTutorial = null;
+                TutorialStatusMessage = "Tutorial deleted.";
+                await LoadTutorialsAsync();
+            }
+            catch (Exception ex)
+            {
+                TutorialErrorMessage = $"Could not delete tutorial: {ex.Message}";
+            }
+            finally
+            {
+                IsTutorialManagementBusy = false;
+            }
+        }
+
+        public async Task ImportTutorialsAsync(string filePath)
+        {
+            IsTutorialManagementBusy = true;
+            TutorialErrorMessage = "";
+            TutorialStatusMessage = "Importing tutorials...";
+            try
+            {
+                var imported = await _apiClient.ImportTutorialsAsync(filePath);
+                TutorialStatusMessage = $"Imported {imported} tutorials.";
+                await LoadTutorialsAsync();
+            }
+            catch (Exception ex)
+            {
+                TutorialErrorMessage = $"Could not import tutorials: {ex.Message}";
+                TutorialStatusMessage = "";
+            }
+            finally
+            {
+                IsTutorialManagementBusy = false;
+            }
+        }
+
+        public Task<byte[]> DownloadTutorialImportTemplateAsync() => _apiClient.DownloadTutorialImportTemplateAsync();
+
+        [RelayCommand]
+        private void ClearTutorialFilters()
+        {
+            _relatedTutorialNotice = null;
+            _suppressTutorialSearchReload = true;
+            TutorialSearchText = "";
+            TutorialCategoryFilter = "";
+            TutorialCveFilter = "";
+            _suppressTutorialSearchReload = false;
+            _ = LoadTutorialsAsync();
+        }
+
+        private static string InferOwaspCategory(params string?[] values)
+        {
+            var text = string.Join(' ', values.Where(value => !string.IsNullOrWhiteSpace(value))).ToLowerInvariant();
+            var categories = new (string Tag, string[] Keywords)[]
+            {
+                ("A01", ["access control", "authorization", "privilege", "permission", "idor"]),
+                ("A02", ["misconfig", "configuration", "default setting", "hardening"]),
+                ("A03", ["supply chain", "dependency", "third-party component", "outdated library"]),
+                ("A04", ["crypt", "encryption", "certificate", "tls", "sensitive data"]),
+                ("A05", ["injection", "sql", "command execution", "cross-site scripting", "input validation"]),
+                ("A06", ["insecure design", "security design", "trust boundary"]),
+                ("A07", ["authentication", "credential", "login", "session management"]),
+                ("A08", ["integrity", "signature", "software update", "deserialization"]),
+                ("A09", ["logging", "monitoring", "audit trail"]),
+                ("A10", ["exception", "error handling", "failure condition"])
+            };
+
+            return categories.FirstOrDefault(category => category.Keywords.Any(keyword =>
+                text.Contains(keyword, StringComparison.Ordinal))).Tag ?? "";
+        }
 
         public string Notes
         {

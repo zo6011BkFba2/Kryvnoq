@@ -5,7 +5,10 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using CapstoneFrontend.Models;
+using CapstoneFrontend.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -13,15 +16,18 @@ namespace CapstoneFrontend.ViewModels;
 
 public partial class ExercisesPageViewModel : ViewModelBase
 {
+    private readonly ApiClient _apiClient;
     private readonly SettingsPageViewModel _settings;
     private readonly HashSet<string> _completedExerciseIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _previousCorrectOptionIndexes = new(StringComparer.OrdinalIgnoreCase);
+    private List<ExerciseDefinition> _allExercises = [];
+    private CancellationTokenSource? _exerciseLoadCancellation;
 
     public List<string> DifficultyLevels => _settings.Difficulty;
     public ObservableCollection<ExerciseDefinition> Exercises { get; } = [];
     public ObservableCollection<ExerciseOption> AttemptOptions { get; } = [];
     public bool IsExercisesEmpty => Exercises.Count == 0;
-    public string ProgressText => $"Completed {_completedExerciseIds.Count} of {ExerciseCatalog.All.Count} exercises.";
+    public string ProgressText => $"Completed {_completedExerciseIds.Count} of {_allExercises.Count} exercises.";
     public bool ShowHints => _settings.ShowHints;
     public string HintText => SelectedExercise?.Hint ?? string.Empty;
     public bool HasSelectedExercise => SelectedExercise is not null;
@@ -29,6 +35,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
     public bool CanCheckAnswer => SelectedExercise is not null && !IsSelectedExerciseCompleted && SelectedAnswer is not null;
     public bool CanRetryAnswer => _isAnswerIncorrect && !IsSelectedExerciseCompleted;
     public string CompletionText => IsSelectedExerciseCompleted ? "Completed" : "Not completed";
+    public bool CanDeleteExercise => SelectedExercise is not null;
 
     [ObservableProperty]
     private string _selectedDifficulty = "Beginner";
@@ -48,14 +55,38 @@ public partial class ExercisesPageViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isAnswerIncorrect;
 
-    public ExercisesPageViewModel(SettingsPageViewModel settings)
+    [ObservableProperty] private bool _isLoading;
+    [ObservableProperty] private bool _isManagementBusy;
+    [ObservableProperty] private bool _isAddExerciseOpen;
+    [ObservableProperty] private bool _isDeleteConfirmationPending;
+    [ObservableProperty] private string _errorMessage = "";
+    [ObservableProperty] private string _newExerciseTitle = "";
+    [ObservableProperty] private string _newExerciseDifficulty = "Beginner";
+    [ObservableProperty] private string _newExerciseScenario = "";
+    [ObservableProperty] private string _newExerciseQuestion = "";
+    [ObservableProperty] private string _newOptionOne = "";
+    [ObservableProperty] private string _newOptionOneFeedback = "";
+    [ObservableProperty] private string _newOptionTwo = "";
+    [ObservableProperty] private string _newOptionTwoFeedback = "";
+    [ObservableProperty] private string _newOptionThree = "";
+    [ObservableProperty] private string _newOptionThreeFeedback = "";
+    [ObservableProperty] private string _newCorrectAnswer = "";
+    [ObservableProperty] private string _newExerciseHint = "";
+    [ObservableProperty] private string _newExerciseExplanation = "";
+
+    public ExercisesPageViewModel(SettingsPageViewModel settings) : this(ApiClient.CreateDefault(), settings)
     {
+    }
+
+    public ExercisesPageViewModel(ApiClient apiClient, SettingsPageViewModel settings)
+    {
+        _apiClient = apiClient;
         _settings = settings;
         _selectedDifficulty = settings.SelectedDifficulty;
         LoadProgress();
         settings.PropertyChanged += OnSettingsChanged;
         settings.ExerciseProgressResetRequested += (_, _) => ResetCompletedExercises();
-        RefreshExercises();
+        _ = LoadExercisesAsync();
     }
 
     partial void OnSelectedDifficultyChanged(string value)
@@ -77,6 +108,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
         OnPropertyChanged(nameof(CompletionText));
         OnPropertyChanged(nameof(CanCheckAnswer));
         OnPropertyChanged(nameof(CanRetryAnswer));
+        OnPropertyChanged(nameof(CanDeleteExercise));
     }
 
     partial void OnSelectedAnswerChanged(ExerciseOption? value) => OnPropertyChanged(nameof(CanCheckAnswer));
@@ -138,6 +170,178 @@ public partial class ExercisesPageViewModel : ViewModelBase
         ProgressMessage = "Exercise progress reset.";
     }
 
+    [RelayCommand]
+    private void BeginAddExercise()
+    {
+        NewExerciseTitle = "";
+        NewExerciseDifficulty = SelectedDifficulty;
+        NewExerciseScenario = "";
+        NewExerciseQuestion = "";
+        NewOptionOne = "";
+        NewOptionOneFeedback = "";
+        NewOptionTwo = "";
+        NewOptionTwoFeedback = "";
+        NewOptionThree = "";
+        NewOptionThreeFeedback = "";
+        NewCorrectAnswer = "";
+        NewExerciseHint = "";
+        NewExerciseExplanation = "";
+        ErrorMessage = "";
+        IsAddExerciseOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelAddExercise() => IsAddExerciseOpen = false;
+
+    [RelayCommand]
+    private async Task SaveExerciseAsync()
+    {
+        var options = new[]
+        {
+            new ExerciseOption(NewOptionOne.Trim(), NewOptionOneFeedback.Trim()),
+            new ExerciseOption(NewOptionTwo.Trim(), NewOptionTwoFeedback.Trim()),
+            new ExerciseOption(NewOptionThree.Trim(), NewOptionThreeFeedback.Trim())
+        }.Where(option => !string.IsNullOrWhiteSpace(option.Text)).ToArray();
+
+        if (string.IsNullOrWhiteSpace(NewExerciseTitle) || string.IsNullOrWhiteSpace(NewExerciseScenario) ||
+            string.IsNullOrWhiteSpace(NewExerciseQuestion) || string.IsNullOrWhiteSpace(NewCorrectAnswer) ||
+            string.IsNullOrWhiteSpace(NewExerciseExplanation) || options.Length < 2 ||
+            options.Any(option => string.IsNullOrWhiteSpace(option.Feedback)) ||
+            !options.Any(option => string.Equals(option.Text, NewCorrectAnswer.Trim(), StringComparison.Ordinal)))
+        {
+            ErrorMessage = "Complete the title, scenario, question, explanation, at least two options with feedback, and choose a correct answer that exactly matches one option.";
+            return;
+        }
+
+        IsManagementBusy = true;
+        ErrorMessage = "";
+        try
+        {
+            var exercise = new ExerciseDefinition(
+                Guid.NewGuid().ToString("N"),
+                NewExerciseTitle.Trim(),
+                NewExerciseDifficulty,
+                NewExerciseScenario.Trim(),
+                NewExerciseQuestion.Trim(),
+                options,
+                NewCorrectAnswer.Trim(),
+                NewExerciseHint.Trim(),
+                NewExerciseExplanation.Trim());
+            await _apiClient.CreateExerciseAsync(exercise);
+            IsAddExerciseOpen = false;
+            await LoadExercisesAsync();
+            ProgressMessage = "Exercise added.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not add exercise: {ex.Message}";
+        }
+        finally
+        {
+            IsManagementBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void RequestDeleteExercise()
+    {
+        if (SelectedExercise is not null)
+            IsDeleteConfirmationPending = true;
+    }
+
+    [RelayCommand]
+    private void CancelDeleteExercise() => IsDeleteConfirmationPending = false;
+
+    [RelayCommand]
+    private async Task ConfirmDeleteExerciseAsync()
+    {
+        if (SelectedExercise is not { } exercise)
+            return;
+
+        IsManagementBusy = true;
+        ErrorMessage = "";
+        try
+        {
+            await _apiClient.DeleteExerciseAsync(exercise.Id);
+            _completedExerciseIds.Remove(exercise.Id);
+            SaveProgress();
+            IsDeleteConfirmationPending = false;
+            SelectedExercise = null;
+            await LoadExercisesAsync();
+            ProgressMessage = "Exercise deleted.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not delete exercise: {ex.Message}";
+        }
+        finally
+        {
+            IsManagementBusy = false;
+        }
+    }
+
+    public async Task ImportExercisesAsync(string filePath)
+    {
+        IsManagementBusy = true;
+        ErrorMessage = "";
+        ProgressMessage = "Importing exercises...";
+        try
+        {
+            var imported = await _apiClient.ImportExercisesAsync(filePath);
+            await LoadExercisesAsync();
+            ProgressMessage = $"Imported {imported} exercises.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not import exercises: {ex.Message}";
+            ProgressMessage = "";
+        }
+        finally
+        {
+            IsManagementBusy = false;
+        }
+    }
+
+    public Task<byte[]> DownloadExerciseImportTemplateAsync() => _apiClient.DownloadExerciseImportTemplateAsync();
+
+    private async Task LoadExercisesAsync()
+    {
+        var request = new CancellationTokenSource();
+        var previousRequest = Interlocked.Exchange(ref _exerciseLoadCancellation, request);
+        previousRequest?.Cancel();
+        IsLoading = true;
+        ErrorMessage = "";
+        try
+        {
+            var exercises = await _apiClient.GetExercisesAsync(request.Token);
+            request.Token.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(Volatile.Read(ref _exerciseLoadCancellation), request))
+                return;
+
+            _allExercises = exercises;
+            _completedExerciseIds.IntersectWith(_allExercises.Select(exercise => exercise.Id));
+            RefreshExercises();
+            OnPropertyChanged(nameof(ProgressText));
+            ProgressMessage = $"Loaded {_allExercises.Count} exercises.";
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex) when (ReferenceEquals(Volatile.Read(ref _exerciseLoadCancellation), request))
+        {
+            _allExercises = [];
+            RefreshExercises();
+            ErrorMessage = $"Could not load exercises: {ex.Message}";
+            ProgressMessage = "";
+        }
+        finally
+        {
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _exerciseLoadCancellation, null, request), request))
+                IsLoading = false;
+            request.Dispose();
+        }
+    }
+
     private void ShuffleOptions(ExerciseDefinition? exercise)
     {
         AttemptOptions.Clear();
@@ -172,7 +376,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
     private void RefreshExercises()
     {
         var previousId = SelectedExercise?.Id;
-        var filteredExercises = ExerciseCatalog.All
+        var filteredExercises = _allExercises
             .Where(exercise => string.Equals(exercise.Difficulty, SelectedDifficulty, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
@@ -180,6 +384,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
         foreach (var exercise in filteredExercises)
             Exercises.Add(exercise);
         OnPropertyChanged(nameof(IsExercisesEmpty));
+        OnPropertyChanged(nameof(ProgressText));
 
         SelectedExercise = previousId is null
             ? Exercises.FirstOrDefault()
@@ -207,8 +412,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
                 return;
 
             var savedIds = JsonSerializer.Deserialize<List<string>>(File.ReadAllText(path)) ?? [];
-            var knownIds = ExerciseCatalog.All.Select(exercise => exercise.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var id in savedIds.Where(knownIds.Contains))
+            foreach (var id in savedIds.Where(id => !string.IsNullOrWhiteSpace(id)))
                 _completedExerciseIds.Add(id);
             OnPropertyChanged(nameof(ProgressText));
         }

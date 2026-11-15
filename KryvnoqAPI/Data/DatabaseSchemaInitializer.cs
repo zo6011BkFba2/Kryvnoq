@@ -55,6 +55,24 @@ public static class DatabaseSchemaInitializer
                 command.CommandText = "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Vulnerabilities_DeduplicationKey\" ON \"Vulnerabilities\" (\"DeduplicationKey\");";
                 await command.ExecuteNonQueryAsync(cancellationToken);
             }
+
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = """
+                    CREATE TABLE IF NOT EXISTS "Exercises" (
+                        "Id" TEXT NOT NULL CONSTRAINT "PK_Exercises" PRIMARY KEY,
+                        "Title" TEXT NOT NULL,
+                        "Difficulty" TEXT NOT NULL,
+                        "Scenario" TEXT NOT NULL,
+                        "Question" TEXT NOT NULL,
+                        "OptionsJson" TEXT NOT NULL,
+                        "CorrectAnswer" TEXT NOT NULL,
+                        "Hint" TEXT NULL,
+                        "Explanation" TEXT NOT NULL
+                    );
+                    """;
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            }
         }
         finally
         {

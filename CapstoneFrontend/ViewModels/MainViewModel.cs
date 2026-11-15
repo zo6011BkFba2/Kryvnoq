@@ -7,7 +7,7 @@ namespace CapstoneFrontend.ViewModels;
 public partial class MainViewModel : ViewModelBase
 {
     public HomePageViewModel HomeVm { get; }
-    public InfomationPageViewModel InformationVm { get; } = new();
+    public InfomationPageViewModel InformationVm { get; }
     public ExercisesPageViewModel ExercisesVm { get; }
     public SettingsPageViewModel SettingsVm { get; }
 
@@ -19,7 +19,13 @@ public partial class MainViewModel : ViewModelBase
     {
         SettingsVm = new SettingsPageViewModel(apiClient);
         HomeVm = new HomePageViewModel(apiClient, SettingsVm);
-        ExercisesVm = new ExercisesPageViewModel(SettingsVm);
+        InformationVm = new InfomationPageViewModel(apiClient);
+        ExercisesVm = new ExercisesPageViewModel(apiClient, SettingsVm);
+        HomeVm.ViewRelatedTutorialsRequested += ticket =>
+        {
+            InformationVm.ShowRelatedTutorials(ticket);
+            CurrentPage = "Information";
+        };
     }
 
     [ObservableProperty]
