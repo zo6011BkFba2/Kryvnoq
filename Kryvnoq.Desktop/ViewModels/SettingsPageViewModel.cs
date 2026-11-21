@@ -21,28 +21,28 @@ namespace Kryvnoq.Desktop.ViewModels
         // Keep semantic colors centralized so light, dark, and system palettes preserve readable contrast consistently.
         private static readonly Dictionary<string, (string Light, string Dark)> ThemePalette = new()
         {
-            ["AppWindowBrush"] = ("#FAFAFA", "#161616"),
-            ["AppSurfaceBrush"] = ("#FFFFFF", "#202020"),
-            ["AppPanelBrush"] = ("#F2F2F2", "#2B2B2B"),
-            ["AppInsetBrush"] = ("#EAEAEA", "#383838"),
-            ["AppBorderBrush"] = ("#E3E3E3", "#444444"),
-            ["AppSubtleBorderBrush"] = ("#EEEEEE", "#3A3A3A"),
-            ["AppTextBrush"] = ("#1B1B1B", "#F3F3F3"),
-            ["AppMutedTextBrush"] = ("#707070", "#B3B3B3"),
-            ["AppErrorBrush"] = ("#B42318", "#FF8A80"),
-            ["AppSeverityCriticalBrush"] = ("#A61B1B", "#FF8A80"),
-            ["AppSeverityHighBrush"] = ("#9A3412", "#FFAB91"),
-            ["AppSeverityMediumBrush"] = ("#785400", "#FFD166"),
-            ["AppSeverityLowBrush"] = ("#166534", "#81C784"),
-            ["AppFocusBrush"] = ("#005FCC", "#78A9FF"),
-            ["AppSelectionBrush"] = ("#E6F0FF", "#283B56"),
-            ["AppWarningBrush"] = ("#FFF4CE", "#3C341A"),
-            ["AppWarningBorderBrush"] = ("#D6A800", "#8C751E"),
-            ["AppChatBubbleBrush"] = ("#F1F4F8", "#303A48"),
-            ["AppChatBubbleTextBrush"] = ("#26364A", "#E7EDF5"),
-            ["AppChatUserBubbleBrush"] = ("#244B7A", "#315F96"),
+            ["AppWindowBrush"] = ("#F4F6FB", "#0B0F19"),
+            ["AppSurfaceBrush"] = ("#FFFFFF", "#111827"),
+            ["AppPanelBrush"] = ("#EEF2F7", "#0F172A"),
+            ["AppInsetBrush"] = ("#E2E8F0", "#1E293B"),
+            ["AppBorderBrush"] = ("#CBD5E1", "#263244"),
+            ["AppSubtleBorderBrush"] = ("#E2E8F0", "#1E293B"),
+            ["AppTextBrush"] = ("#0F172A", "#F8FAFC"),
+            ["AppMutedTextBrush"] = ("#475569", "#94A3B8"),
+            ["AppErrorBrush"] = ("#B42318", "#FDA4AF"),
+            ["AppSeverityCriticalBrush"] = ("#B91C1C", "#F87171"),
+            ["AppSeverityHighBrush"] = ("#C2410C", "#FB923C"),
+            ["AppSeverityMediumBrush"] = ("#854D0E", "#FACC15"),
+            ["AppSeverityLowBrush"] = ("#15803D", "#4ADE80"),
+            ["AppFocusBrush"] = ("#2563EB", "#38BDF8"),
+            ["AppSelectionBrush"] = ("#DBEAFE", "#1E3A5F"),
+            ["AppWarningBrush"] = ("#FEF3C7", "#3C341A"),
+            ["AppWarningBorderBrush"] = ("#D97706", "#8C751E"),
+            ["AppChatBubbleBrush"] = ("#E2E8F0", "#1E293B"),
+            ["AppChatBubbleTextBrush"] = ("#0F172A", "#E2E8F0"),
+            ["AppChatUserBubbleBrush"] = ("#2563EB", "#2563EB"),
             ["AppChatUserTextBrush"] = ("#FFFFFF", "#FFFFFF"),
-            ["AppAvatarBrush"] = ("#D9D9D9", "#454545")
+            ["AppAvatarBrush"] = ("#CBD5E1", "#334155")
         };
 
         private readonly ApiClient _apiClient;
@@ -84,6 +84,9 @@ namespace Kryvnoq.Desktop.ViewModels
         [ObservableProperty] private bool _isDeveloperToolsVisible;
         [ObservableProperty] private bool _isDeveloperActionBusy;
         [ObservableProperty] private string _developerDataStatus = "";
+        public bool IsStatusMessageVisible => !string.IsNullOrWhiteSpace(StatusMessage);
+        public bool IsDeveloperDataStatusVisible => !string.IsNullOrWhiteSpace(DeveloperDataStatus);
+        public bool IsDeveloperDataStatusOutsideVisible => IsDeveloperDataStatusVisible && !IsDeveloperToolsVisible;
 
         private HomePageViewModel? _homePage;
         public HomePageViewModel? HomePage
@@ -111,6 +114,13 @@ namespace Kryvnoq.Desktop.ViewModels
         public event EventHandler? DeveloperDataChanged;
 
         partial void OnIsClearConfirmationPendingChanged(bool value) => OnPropertyChanged(nameof(ShowClearActions));
+        partial void OnStatusMessageChanged(string value) => OnPropertyChanged(nameof(IsStatusMessageVisible));
+        partial void OnDeveloperDataStatusChanged(string value)
+        {
+            OnPropertyChanged(nameof(IsDeveloperDataStatusVisible));
+            OnPropertyChanged(nameof(IsDeveloperDataStatusOutsideVisible));
+        }
+        partial void OnIsDeveloperToolsVisibleChanged(bool value) => OnPropertyChanged(nameof(IsDeveloperDataStatusOutsideVisible));
 
         public bool ShowClearPracticeModulesActions => !IsClearPracticeModulesConfirmationPending;
 
@@ -152,6 +162,7 @@ namespace Kryvnoq.Desktop.ViewModels
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kryvnoq");
             LoadSettings();
             ApplyTheme();
+            ApplyDensity();
             if (Application.Current is { } application)
                 application.ActualThemeVariantChanged += OnActualThemeVariantChanged;
             PropertyChanged += OnSettingChanged;
@@ -312,11 +323,34 @@ namespace Kryvnoq.Desktop.ViewModels
         {
             if (e.PropertyName == nameof(SelectedTheme))
                 ApplyTheme();
+            else if (e.PropertyName == nameof(SelectedDensity))
+                ApplyDensity();
 
             if (e.PropertyName is nameof(SelectedTheme) or nameof(SelectedDensity) or nameof(DefaultSort) or
                 nameof(DefaultPriorityFilter) or nameof(DefaultStatusFilter) or nameof(ChatAssistantEnabled) or
                 nameof(ChatUsesSelectedVulnerability) or nameof(SelectedDifficulty) or nameof(ShowHints))
                 SaveSettings();
+        }
+
+        private void ApplyDensity()
+        {
+            if (!Dispatcher.UIThread.CheckAccess())
+            {
+                Dispatcher.UIThread.Post(ApplyDensity);
+                return;
+            }
+
+            if (Application.Current is not { } application)
+                return;
+
+            var compact = SelectedDensity == "Compact";
+            application.Resources["AppCardPadding"] = compact ? new Thickness(12, 8) : new Thickness(18, 14);
+            application.Resources["AppTicketRowPadding"] = compact ? new Thickness(8, 4) : new Thickness(10, 11);
+            application.Resources["AppBadgePadding"] = compact ? new Thickness(6, 1) : new Thickness(8, 3);
+            application.Resources["AppModuleItemPadding"] = compact ? new Thickness(8, 5) : new Thickness(10, 9);
+            application.Resources["AppGridCardMargin"] = compact ? new Thickness(2) : new Thickness(4);
+            application.Resources["AppRowFontSize"] = compact ? 12d : 13.5d;
+            application.Resources["AppBadgeFontSize"] = compact ? 11d : 12d;
         }
 
         private void ApplyTheme()

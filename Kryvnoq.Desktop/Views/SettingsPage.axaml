@@ -18,8 +18,14 @@
       <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="18,14"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="{DynamicResource AppCardPadding}"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15"/>
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+        </Transitions>
+      </Setter>
     </Style>
     <Style Selector="TextBlock.section">
       <Setter Property="FontSize" Value="18"/>
@@ -201,11 +207,12 @@
             </Button>
           </StackPanel>
           <TextBlock Text="{Binding DeveloperDataStatus}" Classes="muted" TextWrapping="Wrap"
+                     IsVisible="{Binding IsDeveloperDataStatusVisible}"
                      AutomationProperties.Name="Developer data status"/>
         </StackPanel>
       </Border>
       <TextBlock Text="{Binding DeveloperDataStatus}" Classes="muted" TextWrapping="Wrap"
-                 IsVisible="{Binding !IsDeveloperToolsVisible}"
+                 IsVisible="{Binding IsDeveloperDataStatusOutsideVisible}"
                  AutomationProperties.Name="Developer data tools status"/>
 
       <!-- Data-management actions are separated from appearance and practice preferences. -->
@@ -287,6 +294,7 @@
       </Border>
 
       <TextBlock Text="{Binding StatusMessage}" Classes="muted" TextWrapping="Wrap"
+                 IsVisible="{Binding IsStatusMessageVisible}"
                  AutomationProperties.Name="Settings status"/>
 
     </StackPanel>

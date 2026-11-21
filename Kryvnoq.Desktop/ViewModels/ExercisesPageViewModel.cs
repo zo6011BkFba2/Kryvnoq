@@ -62,6 +62,13 @@ public partial class ExercisesPageViewModel : ViewModelBase
     public bool HasTutorialMatchNotice => TutorialCatalog.HasTutorialMatchNotice;
     public string TutorialManagementStatus => TutorialCatalog.TutorialStatusMessage;
     public string TutorialManagementError => TutorialCatalog.TutorialErrorMessage;
+    public bool HasTutorialManagementStatus => !string.IsNullOrWhiteSpace(TutorialManagementStatus);
+    public bool HasTutorialManagementError => !string.IsNullOrWhiteSpace(TutorialManagementError);
+    public bool HasErrorMessage => !string.IsNullOrWhiteSpace(ErrorMessage);
+    public bool HasModuleStatusContent =>
+        !string.IsNullOrWhiteSpace(TutorialManagementStatus) ||
+        !string.IsNullOrWhiteSpace(TutorialManagementError) ||
+        !string.IsNullOrWhiteSpace(ErrorMessage);
     public bool IsTutorialManagementBusy => TutorialCatalog.IsTutorialManagementBusy;
 
     [ObservableProperty]
@@ -800,9 +807,18 @@ public partial class ExercisesPageViewModel : ViewModelBase
         {
             OnPropertyChanged(nameof(TutorialManagementStatus));
             OnPropertyChanged(nameof(TutorialManagementError));
+            OnPropertyChanged(nameof(HasTutorialManagementStatus));
+            OnPropertyChanged(nameof(HasTutorialManagementError));
+            OnPropertyChanged(nameof(HasModuleStatusContent));
             OnPropertyChanged(nameof(IsTutorialManagementBusy));
             OnPropertyChanged(nameof(HasTutorialMatchNotice));
         }
+    }
+
+    partial void OnErrorMessageChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasErrorMessage));
+        OnPropertyChanged(nameof(HasModuleStatusContent));
     }
 
     private void LoadProgress()

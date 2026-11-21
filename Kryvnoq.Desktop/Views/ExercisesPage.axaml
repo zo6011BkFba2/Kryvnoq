@@ -9,8 +9,14 @@
 	  <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
 	  <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
 	  <Setter Property="BorderThickness" Value="1"/>
-	  <Setter Property="CornerRadius" Value="8"/>
-	  <Setter Property="Padding" Value="16"/>
+	  <Setter Property="CornerRadius" Value="10"/>
+	  <Setter Property="Padding" Value="{DynamicResource AppCardPadding}"/>
+	  <Setter Property="Transitions">
+		<Transitions>
+		  <BrushTransition Property="Background" Duration="0:0:0.15"/>
+		  <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+		</Transitions>
+	  </Setter>
 	</Style>
 	<Style Selector="Button.moduleSort">
 	  <Setter Property="Background" Value="Transparent"/>
@@ -32,12 +38,31 @@
 	<Style Selector="Border.badge">
 	  <Setter Property="Background" Value="{DynamicResource AppInsetBrush}"/>
 	  <Setter Property="CornerRadius" Value="5"/>
-	  <Setter Property="Padding" Value="7,3"/>
+	  <Setter Property="Padding" Value="{DynamicResource AppBadgePadding}"/>
+	</Style>
+	<Style Selector="ListBox.moduleList ListBoxItem:pointerover Border.moduleRow">
+	  <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
+	</Style>
+	<Style Selector="Border.moduleRow">
+	  <Setter Property="Transitions">
+		<Transitions>
+		  <BrushTransition Property="Background" Duration="0:0:0.15"/>
+		  <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+		</Transitions>
+	  </Setter>
 	</Style>
 	<Style Selector="ListBox.moduleList ListBoxItem">
 	  <Setter Property="Padding" Value="0"/>
 	  <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
 	  <Setter Property="Background" Value="Transparent"/>
+	</Style>
+	<Style Selector="RadioButton.practiceChoice">
+	  <Setter Property="Transitions">
+		<Transitions>
+		  <BrushTransition Property="Background" Duration="0:0:0.15"/>
+		  <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+		</Transitions>
+	  </Setter>
 	</Style>
 	<Style Selector="ListBox.moduleList ListBoxItem:selected Border.moduleRow">
 	  <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
@@ -82,7 +107,7 @@
 		</Button.Flyout>
 		</Button>
 	  </Grid>
-	  <Grid Grid.Row="1" ColumnDefinitions="130,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+	  <Grid Grid.Row="1" ColumnDefinitions="130,*" ColumnSpacing="10" VerticalAlignment="Center">
 		<ComboBox ItemsSource="{Binding DifficultyFilters}"
 				SelectedItem="{Binding SelectedDifficulty, Mode=TwoWay}"
 				AutomationProperties.Name="Filter learning modules by exercise difficulty"/>
@@ -91,16 +116,11 @@
 			   MinWidth="100" MaxWidth="560" Height="34" Padding="9,5"
 			   HorizontalAlignment="Stretch"
 			   AutomationProperties.Name="Search all learning guides and practice exercises"/>
-		<StackPanel Grid.Column="2" Width="170" Spacing="3" VerticalAlignment="Center">
-		<TextBlock Text="{Binding ProgressText}" Classes="muted" FontSize="12"/>
-		<ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}"
-					 AutomationProperties.Name="Exercise completion progress"/>
-		</StackPanel>
 	</Grid>
 
 	<Grid Grid.Row="2" ColumnDefinitions="300,*" ColumnSpacing="14">
 	  <Border Classes="card">
-		<Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+		<Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10">
 		  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
 			<TextBlock Text="Training modules" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
 			<Button Grid.Column="1" Classes="moduleSort" ToolTip.Tip="Sort training modules by name"
@@ -109,15 +129,23 @@
 			  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M8,4 L8,20 M5,7 L8,4 L11,7 M16,20 L16,4 M13,17 L16,20 L19,17" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="{Binding ModuleSortButtonText}"/></StackPanel>
 			</Button>
 		  </Grid>
-		  <StackPanel Grid.Row="1" Spacing="4">
+		  <StackPanel Grid.Row="1" Spacing="3">
+			<TextBlock Text="{Binding ProgressText}" Classes="muted" FontSize="12"/>
+			<ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}"
+						 AutomationProperties.Name="Exercise completion progress"/>
+		  </StackPanel>
+		  <StackPanel Grid.Row="2" Spacing="4" IsVisible="{Binding HasModuleStatusContent}">
 			<TextBlock Text="{Binding TutorialManagementStatus}" Classes="muted" FontSize="12"
+					   IsVisible="{Binding HasTutorialManagementStatus}"
 					   AutomationProperties.Name="Tutorial content status"/>
 			<TextBlock Text="{Binding TutorialManagementError}" Foreground="{DynamicResource AppErrorBrush}"
-					   TextWrapping="Wrap" FontSize="12" AutomationProperties.Name="Tutorial content error"/>
+					   TextWrapping="Wrap" FontSize="12" IsVisible="{Binding HasTutorialManagementError}"
+					   AutomationProperties.Name="Tutorial content error"/>
 			<TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource AppErrorBrush}"
-					   TextWrapping="Wrap" FontSize="12" AutomationProperties.Name="Exercise content error"/>
+					   TextWrapping="Wrap" FontSize="12" IsVisible="{Binding HasErrorMessage}"
+					   AutomationProperties.Name="Exercise content error"/>
 		  </StackPanel>
-		  <Grid Grid.Row="2">
+		  <Grid Grid.Row="3">
 			<TextBlock Text="No modules match these filters." Classes="muted" TextWrapping="Wrap"
 					   IsVisible="{Binding IsExercisesEmpty}" VerticalAlignment="Top" Margin="4,8"/>
 			<ListBox Classes="moduleList" ItemsSource="{Binding TrainingModules}"
@@ -127,19 +155,21 @@
 			  <ListBox.ItemTemplate>
 				<DataTemplate x:DataType="models:TrainingModule">
 				  <Border Classes="moduleRow" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
-						  BorderThickness="0,0,0,1" CornerRadius="5" Padding="9" Margin="0,2">
+						  BorderThickness="0,0,0,1" CornerRadius="7"
+						  Padding="{DynamicResource AppModuleItemPadding}" Margin="0,2">
 					<Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="7" RowSpacing="5">
 					  <TextBlock Grid.RowSpan="2" Text="{Binding CompletionMarker}" Foreground="{DynamicResource AppSeverityLowBrush}"
 								 FontSize="18" FontWeight="Bold" VerticalAlignment="Center" Width="22"
 								 AutomationProperties.Name="Module completion status"/>
 					  <TextBlock Grid.Column="1" Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold"
+								 FontSize="{DynamicResource AppRowFontSize}"
 								 AutomationProperties.Name="Training module title"/>
 					  <Border Grid.Column="2" Classes="badge" VerticalAlignment="Top">
-						<TextBlock Text="{Binding Difficulty}" FontSize="11"/>
+								<TextBlock Text="{Binding Difficulty}" FontSize="{DynamicResource AppBadgeFontSize}"/>
 					  </Border>
 					  <Border Grid.Row="1" Grid.Column="1" Classes="badge" HorizontalAlignment="Left"
 							  IsVisible="{Binding HasMatchBadge}">
-						<TextBlock Text="{Binding MatchBadge}" FontSize="11" FontWeight="SemiBold"/>
+							<TextBlock Text="{Binding MatchBadge}" FontSize="{DynamicResource AppBadgeFontSize}" FontWeight="SemiBold"/>
 					  </Border>
 					</Grid>
 				  </Border>
@@ -248,10 +278,8 @@
 
 		  <Border Classes="card" IsVisible="{Binding HasSelectedModule}">
 			<StackPanel Spacing="10">
-			  <Grid ColumnDefinitions="*" ColumnSpacing="8">
-				<TextBlock Text="1. Learn — Reference Guide" FontSize="18" FontWeight="SemiBold"
-						   AutomationProperties.Name="Learn reference guide"/>
-			  </Grid>
+			  <TextBlock Text="1. Learn — Reference Guide" FontSize="18" FontWeight="SemiBold"
+						 AutomationProperties.Name="Learn reference guide"/>
 			  <TextBlock Text="{Binding SelectedModule.TutorialTitle}" FontSize="17" FontWeight="SemiBold"
 						 TextWrapping="Wrap" IsVisible="{Binding SelectedModule.HasTutorial}"/>
 			  <Border Classes="badge" HorizontalAlignment="Left" IsVisible="{Binding SelectedModule.HasMatchBadge}">
@@ -310,7 +338,10 @@
 					   AutomationProperties.Name="Shuffled practice answer options">
 				<ListBox.ItemTemplate>
 				  <DataTemplate x:DataType="models:ExerciseOption">
-					<Border Padding="7"><TextBlock Text="{Binding Text}" TextWrapping="Wrap"/></Border>
+					<Border Padding="{DynamicResource AppModuleItemPadding}">
+					  <TextBlock Classes="practiceOption" Text="{Binding Text}"
+								 FontSize="{DynamicResource AppRowFontSize}" TextWrapping="Wrap"/>
+					</Border>
 				  </DataTemplate>
 				</ListBox.ItemTemplate>
 			  </ListBox>

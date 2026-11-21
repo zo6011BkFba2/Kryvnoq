@@ -11,14 +11,40 @@
       <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="18,14"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="{DynamicResource AppCardPadding}"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15"/>
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.kpiTotal">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+      <Setter Property="BorderThickness" Value="3,0,0,0"/>
+    </Style>
+    <Style Selector="Border.kpiCritical">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppSeverityCriticalBrush}"/>
+      <Setter Property="BorderThickness" Value="3,0,0,0"/>
+    </Style>
+    <Style Selector="Border.kpiHigh">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppSeverityHighBrush}"/>
+      <Setter Property="BorderThickness" Value="3,0,0,0"/>
+    </Style>
+    <Style Selector="Border.kpiMedium">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppSeverityMediumBrush}"/>
+      <Setter Property="BorderThickness" Value="3,0,0,0"/>
+    </Style>
+    <Style Selector="Border.kpiLow">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppSeverityLowBrush}"/>
+      <Setter Property="BorderThickness" Value="3,0,0,0"/>
     </Style>
     <Style Selector="Border.badge">
       <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="5"/>
-      <Setter Property="Padding" Value="8,2"/>
+      <Setter Property="Padding" Value="{DynamicResource AppBadgePadding}"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
     </Style>
     <Style Selector="Border.severityBadge[Tag=Critical] TextBlock, Border.severityBadge[Tag=Severe] TextBlock">
@@ -36,10 +62,24 @@
     <Style Selector="TextBlock.muted">
       <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
     </Style>
-    <Style Selector="Border.divider">
-      <Setter Property="Height" Value="1"/>
-      <Setter Property="Background" Value="{DynamicResource AppSubtleBorderBrush}"/>
-      <Setter Property="Margin" Value="0,8"/>
+    <Style Selector="Button">
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15"/>
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.selectionRow">
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15"/>
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="TextBlock.ticketRowText">
+      <Setter Property="FontSize" Value="{DynamicResource AppRowFontSize}"/>
     </Style>
 
     <!-- Smaller toolbar buttons -->
@@ -147,6 +187,25 @@
           <Setter Property="Margin" Value="0,4"/>
           <Setter Property="MaxWidth" Value="280"/>
           <Setter Property="HorizontalAlignment" Value="Left"/>
+          <Setter Property="RenderTransform" Value="translate(0px, 0px)"/>
+          <Setter Property="Transitions">
+            <Transitions>
+              <BrushTransition Property="Background" Duration="0:0:0.15"/>
+              <DoubleTransition Property="Opacity" Duration="0:0:0.18"/>
+            </Transitions>
+          </Setter>
+          <Style.Animations>
+            <Animation Duration="0:0:0.18">
+              <KeyFrame Cue="0%">
+                <Setter Property="Opacity" Value="0"/>
+                <Setter Property="TranslateTransform.Y" Value="8"/>
+              </KeyFrame>
+              <KeyFrame Cue="100%">
+                <Setter Property="Opacity" Value="1"/>
+                <Setter Property="TranslateTransform.Y" Value="0"/>
+              </KeyFrame>
+            </Animation>
+          </Style.Animations>
        </Style>
        <Style Selector="Border.bubble TextBlock">
           <Setter Property="Foreground" Value="{DynamicResource AppChatBubbleTextBrush}"/>
@@ -163,36 +222,36 @@
 
     <!-- Triage workspace: summary, import feedback, filters, and the finding queue remain the primary column. -->
     <Grid ColumnDefinitions="*,Auto">
-   <ScrollViewer x:Name="DashboardContent" Grid.Column="0">
+   <ScrollViewer x:Name="DashboardContent" Grid.Column="0" Focusable="True">
     <StackPanel Margin="24,8,24,24" Spacing="16">
 
       <!-- Stat cards -->
         <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="12">
-          <Border Grid.Column="0" Classes="card">
+          <Border Grid.Column="0" Classes="card kpiTotal">
             <StackPanel Spacing="6">
               <TextBlock Text="Total" FontWeight="SemiBold" HorizontalAlignment="Center"/>
               <TextBlock Text="{Binding TotalCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center"/>
             </StackPanel>
           </Border>
-          <Border Grid.Column="1" Classes="card">
+          <Border Grid.Column="1" Classes="card kpiCritical">
             <StackPanel Spacing="6">
               <TextBlock Text="Critical" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityCriticalBrush}"/>
               <TextBlock Text="{Binding SevereCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityCriticalBrush}"/>
             </StackPanel>
           </Border>
-          <Border Grid.Column="2" Classes="card">
+          <Border Grid.Column="2" Classes="card kpiHigh">
           <StackPanel Spacing="6">
             <TextBlock Text="High" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityHighBrush}"/>
             <TextBlock Text="{Binding HighCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityHighBrush}"/>
           </StackPanel>
           </Border>
-          <Border Grid.Column="3" Classes="card">
+          <Border Grid.Column="3" Classes="card kpiMedium">
           <StackPanel Spacing="6">
             <TextBlock Text="Medium" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityMediumBrush}"/>
             <TextBlock Text="{Binding MediumCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityMediumBrush}"/>
           </StackPanel>
           </Border>
-          <Border Grid.Column="4" Classes="card">
+          <Border Grid.Column="4" Classes="card kpiLow">
             <StackPanel Spacing="6">
               <TextBlock Text="Low" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityLowBrush}"/>
               <TextBlock Text="{Binding LowCount}" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource AppSeverityLowBrush}"/>
@@ -201,25 +260,19 @@
         </Grid>
 
       <Border Background="{DynamicResource AppWarningBrush}" BorderBrush="{DynamicResource AppWarningBorderBrush}"
-        BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,40">
+        BorderThickness="1" CornerRadius="8" Padding="8,6">
         <TextBlock Text="Educational use only. Perform all remediation exercises in an isolated training sandbox. Kryvnoq does not make changes to target systems."
                    TextWrapping="Wrap"/>
       </Border>
 
-      <Border Classes="divider"/>
-
       <!-- Section heading -->
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
         <TextBlock Text="Vulnerabilities" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
         <Button Grid.Column="1" Classes="small" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanInteract}"
                 ToolTip.Tip="Refresh the vulnerability queue">
           <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M17.65,6.35 A8,8 0 1 0 19.8,14 L17.65,13.3 A5.8,5.8 0 1 1 16.1,7.9 L13,11 L21,11 L21,3 Z" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Refresh"/></StackPanel>
         </Button>
-        <Button Grid.Column="2" Classes="small" x:Name="InspectorToggleButton" Click="OnInspectorToggleClick"
-                ToolTip.Tip="Open details for the selected finding" AutomationProperties.Name="Open selected finding details">
-          <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M4,4 L20,4 L20,20 L4,20 Z M8,8 L16,8 M8,12 L16,12 M8,16 L13,16" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Finding details"/></StackPanel>
-        </Button>
-        <Button Grid.Column="3" Classes="small" Click="OnUploadScanClick" IsEnabled="{Binding CanInteract}"
+        <Button Grid.Column="2" Classes="small" Click="OnUploadScanClick" IsEnabled="{Binding CanInteract}"
                 ToolTip.Tip="Select a Nessus scan and preview its findings">
           <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M12,16 L12,3 M8,7 L12,3 L16,7 M4,14 L4,20 L20,20 L20,14" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Import and Preview scan..."/></StackPanel>
         </Button>
@@ -235,8 +288,6 @@
       <TextBlock Text="{Binding StatusMessage}" Classes="muted" AutomationProperties.Name="Dashboard status"/>
       <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap"
                  AutomationProperties.Name="Dashboard error"/>
-      <Border Classes="divider"/>
-
       <!-- Search / filter / view toggle -->
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,12,0,0">
         <TextBox Grid.Column="0" PlaceholderText="Search vulnerabilities..."
@@ -269,24 +320,15 @@
                 <MenuItem Header="All" Command="{Binding SetStatusFilterCommand}" CommandParameter="All"/>
               </MenuItem>
 
-              <MenuItem Header="Title">
-                <MenuItem Header="A to Z" Command="{Binding SetSortCommand}" CommandParameter="TitleAsc"/>
-                <MenuItem Header="Z to A" Command="{Binding SetSortCommand}" CommandParameter="TitleDesc"/>
-              </MenuItem>
-
-              <MenuItem Header="Host">
-                <MenuItem Header="A to Z" Command="{Binding SetSortCommand}" CommandParameter="HostAsc"/>
-                <MenuItem Header="Z to A" Command="{Binding SetSortCommand}" CommandParameter="HostDesc"/>
-              </MenuItem>
-
-              <MenuItem Header="CVE">
-                <MenuItem Header="A to Z" Command="{Binding SetSortCommand}" CommandParameter="CveAsc"/>
-                <MenuItem Header="Z to A" Command="{Binding SetSortCommand}" CommandParameter="CveDesc"/>
-              </MenuItem>
-
-              <MenuItem Header="Plugin ID">
-                <MenuItem Header="Low to high" Command="{Binding SetSortCommand}" CommandParameter="PluginAsc"/>
-                <MenuItem Header="High to low" Command="{Binding SetSortCommand}" CommandParameter="PluginDesc"/>
+              <MenuItem Header="Sort (Grid view only)" IsVisible="{Binding IsGridView}">
+                <MenuItem Header="Title A to Z" Command="{Binding SetSortCommand}" CommandParameter="TitleAsc"/>
+                <MenuItem Header="Title Z to A" Command="{Binding SetSortCommand}" CommandParameter="TitleDesc"/>
+                <MenuItem Header="Host A to Z" Command="{Binding SetSortCommand}" CommandParameter="HostAsc"/>
+                <MenuItem Header="Host Z to A" Command="{Binding SetSortCommand}" CommandParameter="HostDesc"/>
+                <MenuItem Header="CVE A to Z" Command="{Binding SetSortCommand}" CommandParameter="CveAsc"/>
+                <MenuItem Header="CVE Z to A" Command="{Binding SetSortCommand}" CommandParameter="CveDesc"/>
+                <MenuItem Header="Plugin ID low to high" Command="{Binding SetSortCommand}" CommandParameter="PluginAsc"/>
+                <MenuItem Header="Plugin ID high to low" Command="{Binding SetSortCommand}" CommandParameter="PluginDesc"/>
               </MenuItem>
 
               <Separator/>
@@ -331,7 +373,7 @@
       </Grid>
 
       <!-- Table rows -->
-      <ListBox Classes="selectionList" ItemsSource="{Binding Tickets}"
+      <ListBox x:Name="VulnerabilityList" Classes="selectionList" ItemsSource="{Binding Tickets}"
                SelectedItem="{Binding SelectedTicket, Mode=TwoWay}"
                Background="Transparent" BorderThickness="0" IsVisible="{Binding IsListView}">
         <ListBox.ItemTemplate>
@@ -341,18 +383,18 @@
                 <Grid ColumnDefinitions="92,*,140,86,150,132" ColumnSpacing="12">
                   <Border Grid.Column="0" Classes="badge severityBadge" VerticalAlignment="Center"
                           Tag="{Binding Priority}">
-                    <TextBlock Text="{Binding Priority}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Priority}" FontSize="{DynamicResource AppBadgeFontSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                   </Border>
-                  <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"
+                  <TextBlock Grid.Column="1" Classes="ticketRowText" Text="{Binding Title}" VerticalAlignment="Center"
                              TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}"/>
-                  <TextBlock Grid.Column="2" Text="{Binding Cve, TargetNullValue=—, FallbackValue=—}" Classes="muted"
+                  <TextBlock Grid.Column="2" Classes="muted ticketRowText" Text="{Binding Cve, TargetNullValue=—, FallbackValue=—}"
                              VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Cve}"/>
                   <TextBlock Grid.Column="3" Text="{Binding PluginId, TargetNullValue=—, FallbackValue=—}"
-                             Classes="muted" FontFamily="Cascadia Mono, Consolas, monospace"
+                             Classes="muted ticketRowText" FontFamily="Cascadia Mono, Consolas, monospace"
                              VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PluginId}"/>
-                  <TextBlock Grid.Column="4" Text="{Binding Host}" Classes="muted"
+                  <TextBlock Grid.Column="4" Text="{Binding Host}" Classes="muted ticketRowText"
                              VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Host}"/>
-                  <TextBlock Grid.Column="5" Text="{Binding Status}" Classes="muted"
+                  <TextBlock Grid.Column="5" Text="{Binding Status}" Classes="muted ticketRowText"
                              VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </Grid>
               </Border>
@@ -369,13 +411,16 @@
         </ItemsControl.ItemsPanel>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="m:Ticket">
-            <Border Classes="card selectionRow" Margin="4">
+            <Border Classes="card selectionRow" Margin="{DynamicResource AppGridCardMargin}"
+                    Padding="{DynamicResource AppCardPadding}">
               <StackPanel Spacing="6">
-                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding Host}" Classes="muted" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Title}" FontSize="{DynamicResource AppRowFontSize}"
+                           FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Host}" Classes="muted" FontSize="{DynamicResource AppRowFontSize}"
+                           TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Border Classes="badge" Tag="{Binding Priority}">
-                    <TextBlock Text="{Binding Priority}" FontSize="11" FontWeight="SemiBold"/>
+                  <Border Classes="badge" Tag="{Binding Priority}" Padding="{DynamicResource AppBadgePadding}">
+                    <TextBlock Text="{Binding Priority}" FontSize="{DynamicResource AppBadgeFontSize}" FontWeight="SemiBold"/>
                   </Border>
                   <TextBlock Text="{Binding Status}" Classes="muted" VerticalAlignment="Center"/>
                 </StackPanel>
@@ -402,8 +447,6 @@
           <StackPanel Orientation="Horizontal" Spacing="5"><TextBlock Text="Next"/><PathIcon Data="M5,12 L19,12 M13,6 L19,12 L13,18" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/></StackPanel>
         </Button>
       </Grid>
-      <Border Classes="divider"/>
-
     </StackPanel>
   </ScrollViewer>
 
@@ -567,12 +610,14 @@
               </Grid>
               <TextBlock Text="{Binding TutorContextStatusText}" Classes="muted"
                          AutomationProperties.Name="Selected vulnerability prompt context"/>
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Classes="small" Command="{Binding ClearChatCommand}" ToolTip.Tip="Clear the local conversation">
-                  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M5,7 L19,7 M10,11 L10,17 M14,11 L14,17 M6,7 L7,20 L17,20 L18,7 M9,7 L9,4 L15,4 L15,7" Width="13" Height="13" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Clear"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Classes="small" Command="{Binding ClearChatCommand}" ToolTip.Tip="Clear the local conversation"
+                        AutomationProperties.Name="Clear AI tutor conversation">
+                  <PathIcon Data="M5,7 L19,7 M10,11 L10,17 M14,11 L14,17 M6,7 L7,20 L17,20 L18,7 M9,7 L9,4 L15,4 L15,7" Width="13" Height="13" Foreground="{DynamicResource AppTextBrush}"/>
                 </Button>
-                <Button Classes="small" Command="{Binding ResetTutorDefaultsCommand}" ToolTip.Tip="Restore assistant preferences">
-                  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M12,4 A8,8 0 1 0 20,12 M20,4 L20,10 L14,10" Width="13" Height="13" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Defaults"/></StackPanel>
+                <Button Classes="small" Command="{Binding ResetTutorDefaultsCommand}" ToolTip.Tip="Restore assistant preferences"
+                        AutomationProperties.Name="Restore AI tutor defaults">
+                  <PathIcon Data="M12,4 A8,8 0 1 0 20,12 M20,4 L20,10 L14,10" Width="13" Height="13" Foreground="{DynamicResource AppTextBrush}"/>
                 </Button>
               </StackPanel>
             </StackPanel>

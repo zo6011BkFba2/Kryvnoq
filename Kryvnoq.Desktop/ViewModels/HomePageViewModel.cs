@@ -868,8 +868,8 @@ public partial class HomePageViewModel : ViewModelBase
 
     // Centralize row sizing so list and card presentations use the same density preference.
     public Thickness GetTicketRowPadding() => _settings.SelectedDensity == "Compact"
-        ? new Thickness(0, 5)
-        : new Thickness(0, 12);
+        ? new Thickness(8, 4)
+        : new Thickness(10, 11);
 
     private void OnSettingsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {

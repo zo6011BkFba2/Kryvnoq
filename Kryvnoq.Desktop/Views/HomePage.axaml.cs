@@ -34,7 +34,7 @@ namespace Kryvnoq.Desktop.Views
             if (viewModel.IsInspectorOpen)
                 this.FindControl<Border>("InspectorDrawer")?.Focus();
             else
-                this.FindControl<Button>("InspectorToggleButton")?.Focus();
+                this.FindControl<ScrollViewer>("DashboardContent")?.Focus();
         }
 
         private void OnHomeKeyDown(object? sender, KeyEventArgs e)
@@ -51,7 +51,7 @@ namespace Kryvnoq.Desktop.Views
             else
                 return;
 
-            this.FindControl<Button>("InspectorToggleButton")?.Focus();
+            this.FindControl<ScrollViewer>("DashboardContent")?.Focus();
             e.Handled = true;
         }
 
