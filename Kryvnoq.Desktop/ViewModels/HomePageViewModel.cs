@@ -35,6 +35,7 @@ public partial class HomePageViewModel : ViewModelBase
     private string? _selectedScanPath;
     private bool _isRefreshingTickets;
     private bool _isPersistingSortMode;
+    private Ticket? _lastSelectedTicket;
 
     // Keep only the active page in the bound collection; the API owns filtering and paging over large scans.
     public ObservableCollection<Ticket> Tickets { get; } = [];
@@ -131,32 +132,49 @@ public partial class HomePageViewModel : ViewModelBase
 
     // The view binds the inverse of IsGridView so there is one source of truth for the two layouts.
     public bool IsListView => !IsGridView;
-    public double SidePanelWidth => IsInspectorOpen || IsGlobalNotesOpen || IsChatExpanded ? 360 : 0;
+    public double SidePanelWidth => IsInspectorOpen || IsGlobalNotesOpen || IsChatExpanded ? 380 : 0;
     // This also disables conflicting actions while dashboard refreshes or scan uploads are active.
     public bool CanInteract => !IsBusy;
     // Avoid submitting blank text or starting a second stream while one is already active.
     public bool CanSendChat => !IsChatBusy && !string.IsNullOrWhiteSpace(ChatInput);
     public bool NoSelectedTicket => !HasSelectedTicket;
+    public Ticket? InspectedTicket => SelectedTicket ?? _lastSelectedTicket;
+    public bool UseSelectedVulnerabilityContext
+    {
+        get => _settings.ChatUsesSelectedVulnerability;
+        set
+        {
+            if (_settings.ChatUsesSelectedVulnerability == value)
+                return;
+
+            _settings.ChatUsesSelectedVulnerability = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsVulnerabilityContextAttached));
+            OnPropertyChanged(nameof(TutorContextStatusText));
+        }
+    }
     // This reflects both the user preference and a valid persisted finding ID, not merely row selection.
     public bool IsVulnerabilityContextAttached =>
         _settings.ChatUsesSelectedVulnerability &&
-        SelectedTicket is { } ticket &&
+        InspectedTicket is { } ticket &&
         int.TryParse(ticket.Id, out _);
+    public bool IsGeneralTutorMode => !_settings.ChatUsesSelectedVulnerability;
+    public bool IsTutorContextUnavailable => _settings.ChatUsesSelectedVulnerability && !IsVulnerabilityContextAttached;
     public string TutorContextStatusText => IsVulnerabilityContextAttached
-        ? "Finding context attached"
-        : "No finding context";
+        ? "CONTEXT ATTACHED"
+        : IsGeneralTutorMode ? "General mode — no finding attached" : "Select a finding to attach context";
     // Explicit empty-state text distinguishes a missing scanner description from an empty UI binding.
-    public string SelectedDescription => string.IsNullOrWhiteSpace(SelectedTicket?.Description)
+    public string SelectedDescription => string.IsNullOrWhiteSpace(InspectedTicket?.Description)
         ? "No description supplied."
-        : SelectedTicket.Description;
+        : InspectedTicket.Description;
     // Evidence explains what the scan observed; it is deliberately not reused as a suggested fix.
-    public string SelectedEvidence => string.IsNullOrWhiteSpace(SelectedTicket?.Evidence)
+    public string SelectedEvidence => string.IsNullOrWhiteSpace(InspectedTicket?.Evidence)
         ? "No scan evidence supplied."
-        : SelectedTicket.Evidence;
+        : InspectedTicket.Evidence;
     // Never invent remediation when the vendor supplied no solution field.
-    public string SelectedRemediation => string.IsNullOrWhiteSpace(SelectedTicket?.Remediation)
+    public string SelectedRemediation => string.IsNullOrWhiteSpace(InspectedTicket?.Remediation)
         ? "No vendor remediation supplied"
-        : SelectedTicket.Remediation;
+        : InspectedTicket.Remediation;
     public bool HasRelatedLearningPreview => RelatedLearningTutorial is not null;
     public string RelatedLearningExerciseTitle => RelatedLearningTutorial?.LinkedExercises.FirstOrDefault()?.Title
         ?? "No connected exercise yet";
@@ -217,17 +235,33 @@ public partial class HomePageViewModel : ViewModelBase
     partial void OnSearchTextChanged(string value) => _ = SearchDebouncedAsync();
     partial void OnSelectedTicketChanged(Ticket? value)
     {
+        if (value is not null)
+            _lastSelectedTicket = value;
+        else if (!_isRefreshingTickets)
+            _lastSelectedTicket = null;
+
+        OnPropertyChanged(nameof(InspectedTicket));
+        OnPropertyChanged(nameof(SelectedDescription));
+        OnPropertyChanged(nameof(SelectedEvidence));
+        OnPropertyChanged(nameof(SelectedRemediation));
+        OnPropertyChanged(nameof(IsVulnerabilityContextAttached));
+        OnPropertyChanged(nameof(IsTutorContextUnavailable));
+        OnPropertyChanged(nameof(TutorContextStatusText));
+
         if (value is null && _isRefreshingTickets)
             return;
 
-        HasSelectedTicket = value is not null;
-        if (!_isRefreshingTickets)
+        if (value is null)
         {
-            IsInspectorOpen = value is not null;
-            IsGlobalNotesOpen = false;
-            if (value is not null)
-                IsChatExpanded = false;
+            HasSelectedTicket = false;
+            IsInspectorOpen = false;
+            SelectedDisposition = "Active";
+            TriageNote = "";
+            _ = LoadRelatedLearningPreviewAsync(null);
+            return;
         }
+
+        HasSelectedTicket = true;
         SelectedDisposition = value?.Status switch
         {
             null or "Open" => "Active",
@@ -239,11 +273,25 @@ public partial class HomePageViewModel : ViewModelBase
             _ => "Active"
         };
         TriageNote = value?.TriageNote ?? "";
-        OnPropertyChanged(nameof(SelectedDescription));
-        OnPropertyChanged(nameof(SelectedEvidence));
-        OnPropertyChanged(nameof(SelectedRemediation));
-        OnPropertyChanged(nameof(IsVulnerabilityContextAttached));
-        OnPropertyChanged(nameof(TutorContextStatusText));
+
+        if (!_isRefreshingTickets)
+        {
+            var isAnyPanelOpen = IsInspectorOpen || IsGlobalNotesOpen || IsChatExpanded;
+            if (isAnyPanelOpen)
+            {
+                if (!IsInspectorOpen && _settings.SwitchToInspectorTabOnSelect)
+                {
+                    IsInspectorOpen = true;
+                    IsChatExpanded = false;
+                    IsGlobalNotesOpen = false;
+                }
+            }
+            else if (_settings.AutoOpenInspectorOnSelect)
+            {
+                IsInspectorOpen = true;
+            }
+        }
+
         _ = LoadRelatedLearningPreviewAsync(value);
     }
     partial void OnRelatedLearningTutorialChanged(ApiClient.TutorialDto? value)
@@ -258,6 +306,18 @@ public partial class HomePageViewModel : ViewModelBase
 
     private void OnDataCleared(object? sender, EventArgs e)
     {
+        _lastSelectedTicket = null;
+        SelectedTicket = null;
+        HasSelectedTicket = false;
+        IsInspectorOpen = false;
+        TriageNote = "";
+        OnPropertyChanged(nameof(InspectedTicket));
+        OnPropertyChanged(nameof(SelectedDescription));
+        OnPropertyChanged(nameof(SelectedEvidence));
+        OnPropertyChanged(nameof(SelectedRemediation));
+        OnPropertyChanged(nameof(IsVulnerabilityContextAttached));
+        OnPropertyChanged(nameof(IsTutorContextUnavailable));
+        OnPropertyChanged(nameof(TutorContextStatusText));
         Page = 1;
         _ = RefreshAsync();
     }
@@ -471,7 +531,7 @@ public partial class HomePageViewModel : ViewModelBase
     [RelayCommand]
     private void ViewRelatedTutorials()
     {
-        if (SelectedTicket is not { } ticket)
+        if (InspectedTicket is not { } ticket)
             return;
 
         IsInspectorOpen = false;
@@ -549,7 +609,7 @@ public partial class HomePageViewModel : ViewModelBase
         try
         {
             int? vulnerabilityId = _settings.ChatUsesSelectedVulnerability &&
-                                   int.TryParse(SelectedTicket?.Id, out var id) ? id : null;
+                                   int.TryParse(InspectedTicket?.Id, out var id) ? id : null;
             var response = new StringBuilder();
             await foreach (var token in _apiClient.StreamChatAsync(history, prompt, vulnerabilityId, cancellationSource.Token))
             {
@@ -702,7 +762,7 @@ public partial class HomePageViewModel : ViewModelBase
     [RelayCommand]
     private async Task SaveTriageAsync()
     {
-        if (SelectedTicket is null || !int.TryParse(SelectedTicket.Id, out var id))
+        if (InspectedTicket is null || !int.TryParse(InspectedTicket.Id, out var id))
             return;
 
         BeginIndependentBusyOperation();
@@ -710,6 +770,15 @@ public partial class HomePageViewModel : ViewModelBase
         try
         {
             await _apiClient.UpdateVulnerabilityStatusAsync(id, SelectedDisposition, TriageNote);
+            if (InspectedTicket is { } inspectedTicket)
+            {
+                _lastSelectedTicket = inspectedTicket with
+                {
+                    Status = SelectedDisposition,
+                    TriageNote = TriageNote
+                };
+                OnPropertyChanged(nameof(InspectedTicket));
+            }
             var keepFindingVisible = string.Equals(_statusFilter, "Active", StringComparison.OrdinalIgnoreCase) &&
                                      !string.Equals(SelectedDisposition, "Active", StringComparison.OrdinalIgnoreCase);
             if (keepFindingVisible)
@@ -799,7 +868,7 @@ public partial class HomePageViewModel : ViewModelBase
             v.TriageNote,
             GetTicketRowPadding())).ToList();
 
-        var selectedTicketId = SelectedTicket?.Id;
+        var selectedTicketId = SelectedTicket?.Id ?? _lastSelectedTicket?.Id;
         _isRefreshingTickets = true;
         try
         {
@@ -816,15 +885,32 @@ public partial class HomePageViewModel : ViewModelBase
         }
         IsEmpty = Tickets.Count == 0;
 
-        if (selectedTicketId is not null && SelectedTicket is null)
+        if (selectedTicketId is not null && SelectedTicket is null && _lastSelectedTicket is not null)
         {
+            HasSelectedTicket = _lastSelectedTicket is not null;
+            IsInspectorOpen = _lastSelectedTicket is not null;
+            OnPropertyChanged(nameof(InspectedTicket));
+            OnPropertyChanged(nameof(SelectedDescription));
+            OnPropertyChanged(nameof(SelectedEvidence));
+            OnPropertyChanged(nameof(SelectedRemediation));
+            OnPropertyChanged(nameof(IsVulnerabilityContextAttached));
+            OnPropertyChanged(nameof(IsTutorContextUnavailable));
+            OnPropertyChanged(nameof(TutorContextStatusText));
+        }
+        else if (selectedTicketId is not null && SelectedTicket is null)
+        {
+            _lastSelectedTicket = null;
             HasSelectedTicket = false;
             IsInspectorOpen = false;
             IsGlobalNotesOpen = false;
             TriageNote = "";
+            OnPropertyChanged(nameof(InspectedTicket));
             OnPropertyChanged(nameof(SelectedDescription));
             OnPropertyChanged(nameof(SelectedEvidence));
             OnPropertyChanged(nameof(SelectedRemediation));
+            OnPropertyChanged(nameof(IsVulnerabilityContextAttached));
+            OnPropertyChanged(nameof(IsTutorContextUnavailable));
+            OnPropertyChanged(nameof(TutorContextStatusText));
         }
 
     }
@@ -912,7 +998,10 @@ public partial class HomePageViewModel : ViewModelBase
                 }
                 break;
             case nameof(SettingsPageViewModel.ChatUsesSelectedVulnerability):
+                OnPropertyChanged(nameof(UseSelectedVulnerabilityContext));
                 OnPropertyChanged(nameof(IsVulnerabilityContextAttached));
+                OnPropertyChanged(nameof(IsGeneralTutorMode));
+                OnPropertyChanged(nameof(IsTutorContextUnavailable));
                 OnPropertyChanged(nameof(TutorContextStatusText));
                 break;
         }

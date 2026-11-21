@@ -69,6 +69,8 @@ namespace Kryvnoq.Desktop.ViewModels
         [ObservableProperty] private string _defaultSort = "Newest first";
         [ObservableProperty] private string _defaultPriorityFilter = "All";
         [ObservableProperty] private string _defaultStatusFilter = "All";
+        [ObservableProperty] private bool _autoOpenInspectorOnSelect = true;
+        [ObservableProperty] private bool _switchToInspectorTabOnSelect;
 
         // Chat assistant
         [ObservableProperty] private bool _chatAssistantEnabled = true;
@@ -312,6 +314,8 @@ namespace Kryvnoq.Desktop.ViewModels
             DefaultSort = "Newest first";
             DefaultPriorityFilter = "All";
             DefaultStatusFilter = "All";
+            AutoOpenInspectorOnSelect = true;
+            SwitchToInspectorTabOnSelect = false;
             ChatAssistantEnabled = true;
             ChatUsesSelectedVulnerability = true;
             SelectedDifficulty = "Beginner";
@@ -327,7 +331,8 @@ namespace Kryvnoq.Desktop.ViewModels
                 ApplyDensity();
 
             if (e.PropertyName is nameof(SelectedTheme) or nameof(SelectedDensity) or nameof(DefaultSort) or
-                nameof(DefaultPriorityFilter) or nameof(DefaultStatusFilter) or nameof(ChatAssistantEnabled) or
+                nameof(DefaultPriorityFilter) or nameof(DefaultStatusFilter) or nameof(AutoOpenInspectorOnSelect) or
+                nameof(SwitchToInspectorTabOnSelect) or nameof(ChatAssistantEnabled) or
                 nameof(ChatUsesSelectedVulnerability) or nameof(SelectedDifficulty) or nameof(ShowHints))
                 SaveSettings();
         }
@@ -408,6 +413,8 @@ namespace Kryvnoq.Desktop.ViewModels
                 DefaultSort = settings.DefaultSort;
                 DefaultPriorityFilter = settings.DefaultPriorityFilter;
                 DefaultStatusFilter = settings.DefaultStatusFilter;
+                AutoOpenInspectorOnSelect = settings.AutoOpenInspectorOnSelect ?? true;
+                SwitchToInspectorTabOnSelect = settings.SwitchToInspectorTabOnSelect ?? false;
                 ChatAssistantEnabled = settings.ChatAssistantEnabled;
                 ChatUsesSelectedVulnerability = settings.ChatUsesSelectedVulnerability;
                 SelectedDifficulty = settings.SelectedDifficulty;
@@ -431,6 +438,8 @@ namespace Kryvnoq.Desktop.ViewModels
                     DefaultSort,
                     DefaultPriorityFilter,
                     DefaultStatusFilter,
+                    AutoOpenInspectorOnSelect,
+                    SwitchToInspectorTabOnSelect,
                     ChatAssistantEnabled,
                     ChatUsesSelectedVulnerability,
                     SelectedDifficulty,
@@ -452,6 +461,8 @@ namespace Kryvnoq.Desktop.ViewModels
             string DefaultSort,
             string DefaultPriorityFilter,
             string DefaultStatusFilter,
+            bool? AutoOpenInspectorOnSelect,
+            bool? SwitchToInspectorTabOnSelect,
             bool ChatAssistantEnabled,
             bool ChatUsesSelectedVulnerability,
             string SelectedDifficulty,

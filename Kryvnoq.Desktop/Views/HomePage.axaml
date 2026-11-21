@@ -129,7 +129,7 @@
 
       <!-- Chat Panel -->
       <Style Selector="Border.chatPanel">
-        <Setter Property="Width" Value="360"/>
+        <Setter Property="Width" Value="380"/>
         <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1,0,0,0"/>
@@ -144,7 +144,7 @@
         <Setter Property="Width" Value="48"/>
       </Style>
     <Style Selector="Border.inspectorDrawer">
-      <Setter Property="Width" Value="360"/>
+      <Setter Property="Width" Value="380"/>
       <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
       <Setter Property="BorderThickness" Value="1,0,0,0"/>
@@ -165,18 +165,90 @@
       <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="MinWidth" Value="68"/>
-      <Setter Property="MinHeight" Value="44"/>
-      <Setter Property="Padding" Value="4"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Width" Value="52"/>
+      <Setter Property="Height" Value="56"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="RenderTransform" Value="scale(1)"/>
+      <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid>
+            <Border x:Name="Pill" Width="50" Height="54" CornerRadius="12"
+                    Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                    Cursor="Hand" RenderTransform="scale(1)">
+              <Border.Transitions>
+                <Transitions>
+                  <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                  <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+                  <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.1"/>
+                </Transitions>
+              </Border.Transitions>
+              <ContentPresenter Content="{TemplateBinding Content}"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"/>
+            </Border>
+            <Border x:Name="ActiveIndicator" Width="3" Height="24" CornerRadius="2"
+                    Background="{DynamicResource AppFocusBrush}" HorizontalAlignment="Left"
+                    VerticalAlignment="Center" IsVisible="False"/>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15"/>
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.1"/>
+        </Transitions>
+      </Setter>
     </Style>
-    <Style Selector="RadioButton.sidebarTab:checked">
+    <Style Selector="RadioButton.sidebarTab:pointerover /template/ Border#Pill">
+      <Setter Property="Background" Value="{DynamicResource AppInsetBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+    </Style>
+    <Style Selector="RadioButton.sidebarTab:checked /template/ Border#Pill">
       <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
     </Style>
-    <Style Selector="RadioButton.sidebarTab:focus-visible">
+    <Style Selector="RadioButton.sidebarTab:checked /template/ Border#ActiveIndicator">
+      <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="RadioButton.sidebarTab:checked PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource AppFocusBrush}"/>
+    </Style>
+    <Style Selector="RadioButton.sidebarTab PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}"/>
+    </Style>
+    <Style Selector="RadioButton.sidebarTab:disabled">
+      <Setter Property="Opacity" Value="0.38"/>
+      <Setter Property="Cursor" Value="Arrow"/>
+    </Style>
+    <Style Selector="RadioButton.sidebarTab:disabled /template/ Border#Pill">
+      <Setter Property="Cursor" Value="Arrow"/>
+    </Style>
+    <Style Selector="RadioButton.sidebarTab:focus-visible /template/ Border#Pill">
       <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
       <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="RadioButton.sidebarTab:pressed /template/ Border#Pill">
+      <Setter Property="RenderTransform" Value="scale(0.96)"/>
+    </Style>
+    <Style Selector="Border.drawerSection">
+      <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="12"/>
+    </Style>
+    <Style Selector="Button.drawerClose">
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="CornerRadius" Value="16"/>
+      <Setter Property="Background" Value="{DynamicResource AppInsetBrush}"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
 
       <!-- Text Bubbles -->
@@ -451,29 +523,38 @@
   </ScrollViewer>
 
   <!-- The dashboard keeps its own column; the persistent rail switches one shared details pane. -->
-  <Grid Grid.Column="1" ColumnDefinitions="Auto,80">
+  <Grid Grid.Column="1" ColumnDefinitions="Auto,66">
     <Border Grid.Column="1" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1,0,0,0"
-            Background="{DynamicResource AppPanelBrush}" Padding="4,12">
+            Background="{DynamicResource AppPanelBrush}" Padding="8,14">
       <StackPanel Spacing="8">
         <RadioButton Classes="sidebarTab" GroupName="RightSidebar" ToolTip.Tip="Open the local AI tutor"
                      IsVisible="{Binding IsChatVisible}"
                      IsChecked="{Binding IsChatExpanded, Mode=OneWay}"
                      Command="{Binding ToggleChatCommand}"
                      AutomationProperties.Name="Show AI tutor">
-          <StackPanel Spacing="3" HorizontalAlignment="Center"><PathIcon Data="M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 M9,9 A3,3 0 0 1 15,9 C15,11 12,12 12,14 M12,17 L12,17.1" Width="17" Height="17" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="AI" HorizontalAlignment="Center"/></StackPanel>
+          <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <PathIcon Data="M4,5 L20,5 L20,16 L13,16 L9,20 L9,16 L4,16 Z M8,10 L8,10.1 M12,10 L12,10.1 M16,10 L16,10.1 M17,2 L18,4 L20,5 L18,6 L17,8 L16,6 L14,5 L16,4 Z" Width="18" Height="18"/>
+              <TextBlock Text="AI" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            </StackPanel>
         </RadioButton>
         <RadioButton Classes="sidebarTab" GroupName="RightSidebar" ToolTip.Tip="Open your saved security notes"
                      IsChecked="{Binding IsGlobalNotesOpen, Mode=OneWay}"
                      Command="{Binding ToggleGlobalNotesCommand}"
                      AutomationProperties.Name="Open global security notes">
-          <StackPanel Spacing="3" HorizontalAlignment="Center"><PathIcon Data="M5,3 L15,3 L19,7 L19,21 L5,21 Z M14,3 L14,8 L19,8 M8,12 L16,12 M8,16 L16,16" Width="17" Height="17" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Notes" HorizontalAlignment="Center"/></StackPanel>
+          <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <PathIcon Data="M5,3 L15,3 L19,7 L19,21 L5,21 Z M14,3 L14,8 L19,8 M8,12 L16,12 M8,16 L16,16 M8,8 L11,8" Width="18" Height="18"/>
+              <TextBlock Text="Notes" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            </StackPanel>
         </RadioButton>
         <RadioButton Classes="sidebarTab" GroupName="RightSidebar" ToolTip.Tip="Inspect the selected vulnerability"
                      IsChecked="{Binding IsInspectorOpen, Mode=OneWay}"
                      Command="{Binding ToggleInspectorCommand}"
                      IsEnabled="{Binding HasSelectedTicket}"
                      AutomationProperties.Name="Show selected vulnerability details">
-          <StackPanel Spacing="3" HorizontalAlignment="Center"><PathIcon Data="M3,12 C5,7 8,5 12,5 C16,5 19,7 21,12 C19,17 16,19 12,19 C8,19 5,17 3,12 Z M12,9 A3,3 0 1 0 12,15 A3,3 0 1 0 12,9" Width="17" Height="17" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Find" HorizontalAlignment="Center"/></StackPanel>
+          <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <PathIcon Data="M12,2 L20,5 L20,11 C20,16 16.5,20 12,22 C7.5,20 4,16 4,11 L4,5 Z M8,12 L11,15 L16,9" Width="18" Height="18"/>
+              <TextBlock Text="Finding" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            </StackPanel>
         </RadioButton>
       </StackPanel>
     </Border>
@@ -484,67 +565,75 @@
               IsVisible="{Binding IsInspectorOpen}" Focusable="True"
               AutomationProperties.Name="Selected vulnerability details">
         <Grid RowDefinitions="Auto,*">
-          <Border BorderBrush="{DynamicResource AppSubtleBorderBrush}" BorderThickness="0,0,0,1" Padding="12,10">
-            <StackPanel Spacing="8">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBlock Text="Selected vulnerability" FontSize="17" FontWeight="SemiBold"
-                           VerticalAlignment="Center" TextWrapping="Wrap"/>
-                <Button Grid.Column="1" Click="OnInspectorToggleClick" ToolTip.Tip="Close the finding details panel"
-                        AutomationProperties.Name="Close finding details">
-                  <PathIcon Data="M6,6 L18,18 M18,6 L6,18" Width="15" Height="15" Foreground="{DynamicResource AppTextBrush}"/>
-                </Button>
-              </Grid>
-            </StackPanel>
+          <Border Grid.Row="0" Background="{DynamicResource AppPanelBrush}"
+                  BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="Finding inspector" FontSize="17" FontWeight="SemiBold"/>
+                <TextBlock Text="REVIEW · TRIAGE · LEARN" Classes="muted" FontSize="10" FontWeight="SemiBold"/>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="drawerClose" Click="OnInspectorToggleClick"
+                      ToolTip.Tip="Close the finding details panel"
+                      AutomationProperties.Name="Close finding details">
+                <TextBlock Text="×" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+              </Button>
+            </Grid>
           </Border>
 
           <ScrollViewer Grid.Row="1" Padding="16,12">
             <StackPanel Spacing="16">
               <TextBlock Text="Select a finding in the list to inspect it." Classes="muted"
                          IsVisible="{Binding NoSelectedTicket}"/>
-              <StackPanel Spacing="6" IsVisible="{Binding HasSelectedTicket}">
-                <TextBlock Text="Summary &amp; severity" FontSize="16" FontWeight="SemiBold"/>
-                <TextBlock Text="{Binding SelectedTicket.Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding SelectedTicket.Host}" Classes="muted" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding SelectedTicket.Priority}" FontWeight="SemiBold"/>
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                  <TextBlock Text="Plugin ID:" Classes="muted"/>
-                  <TextBlock Text="{Binding SelectedTicket.PluginId}" Classes="muted"/>
+              <Border Classes="drawerSection" IsVisible="{Binding HasSelectedTicket}">
+                <StackPanel Spacing="7">
+                  <TextBlock Text="Summary &amp; severity" FontSize="15" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding InspectedTicket.Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding InspectedTicket.Host}" Classes="muted" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding InspectedTicket.Priority}" FontWeight="SemiBold"/>
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="Plugin ID:" Classes="muted"/>
+                    <TextBlock Text="{Binding InspectedTicket.PluginId}" Classes="muted"/>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="CVE:" Classes="muted"/>
+                    <TextBlock Text="{Binding InspectedTicket.Cve}" Classes="muted"/>
+                  </StackPanel>
+                  <TextBlock Text="{Binding SelectedDescription}" TextWrapping="Wrap"/>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                  <TextBlock Text="CVE:" Classes="muted"/>
-                  <TextBlock Text="{Binding SelectedTicket.Cve}" Classes="muted"/>
+              </Border>
+              <Border Classes="drawerSection" IsVisible="{Binding HasSelectedTicket}">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="Remediation steps" FontSize="15" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding SelectedRemediation}" TextWrapping="Wrap"/>
                 </StackPanel>
-                <TextBlock Text="{Binding SelectedDescription}" TextWrapping="Wrap"/>
-              </StackPanel>
-              <StackPanel Spacing="6" IsVisible="{Binding HasSelectedTicket}">
-                <TextBlock Text="Remediation steps" FontSize="16" FontWeight="SemiBold"/>
-                <TextBlock Text="{Binding SelectedRemediation}" TextWrapping="Wrap"/>
-              </StackPanel>
-              <Expander Header="Technical evidence" IsExpanded="False"
-                        AutomationProperties.Name="Expand technical scan evidence">
-                <Border Background="{DynamicResource AppChatBubbleBrush}" CornerRadius="6" Padding="10" Margin="0,8,0,0">
-                  <TextBlock Text="{Binding SelectedEvidence}" TextWrapping="Wrap"/>
-                </Border>
-              </Expander>
-              <StackPanel Spacing="8" IsVisible="{Binding HasSelectedTicket}">
-                <TextBlock Text="Triage disposition &amp; notes" FontSize="16" FontWeight="SemiBold"/>
-                <ComboBox ItemsSource="{Binding Dispositions}"
-                          SelectedItem="{Binding SelectedDisposition, Mode=TwoWay}"
-                          HorizontalAlignment="Stretch" IsEnabled="{Binding HasSelectedTicket}"
-                          AutomationProperties.Name="Vulnerability disposition"/>
-                <TextBox Text="{Binding TriageNote, Mode=TwoWay}"
-                         PlaceholderText="Explain why this disposition was chosen."
-                         AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
-                         IsEnabled="{Binding HasSelectedTicket}"
-                         AutomationProperties.Name="Triage note"/>
-                <Button Command="{Binding SaveTriageCommand}" IsEnabled="{Binding HasSelectedTicket}"
-                        HorizontalAlignment="Left" ToolTip.Tip="Save the selected finding's disposition and triage note">
-                  <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="M5,3 L17,3 L21,7 L21,21 L3,21 L3,3 Z M7,3 L7,9 L16,9 L16,3 M7,21 L7,13 L17,13 L17,21" Width="15" Height="15" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Save triage update"/></StackPanel>
-                </Button>
-              </StackPanel>
-              <Border Background="{DynamicResource AppPanelBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
-                      BorderThickness="1" CornerRadius="7" Padding="10"
-                      IsVisible="{Binding HasSelectedTicket}"
+              </Border>
+              <Border Classes="drawerSection" IsVisible="{Binding HasSelectedTicket}">
+                <Expander Header="Technical evidence" IsExpanded="False"
+                          AutomationProperties.Name="Expand technical scan evidence">
+                  <Border Background="{DynamicResource AppInsetBrush}" CornerRadius="6" Padding="10" Margin="0,8,0,0">
+                    <TextBlock Text="{Binding SelectedEvidence}" TextWrapping="Wrap"/>
+                  </Border>
+                </Expander>
+              </Border>
+              <Border Classes="drawerSection" IsVisible="{Binding HasSelectedTicket}">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Triage disposition &amp; notes" FontSize="15" FontWeight="SemiBold"/>
+                  <ComboBox ItemsSource="{Binding Dispositions}"
+                            SelectedItem="{Binding SelectedDisposition, Mode=TwoWay}"
+                            HorizontalAlignment="Stretch" IsEnabled="{Binding HasSelectedTicket}"
+                            AutomationProperties.Name="Vulnerability disposition"/>
+                  <TextBox Text="{Binding TriageNote, Mode=TwoWay}"
+                           PlaceholderText="Explain why this disposition was chosen."
+                           AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
+                           IsEnabled="{Binding HasSelectedTicket}"
+                           AutomationProperties.Name="Triage note"/>
+                  <Button Command="{Binding SaveTriageCommand}" IsEnabled="{Binding HasSelectedTicket}"
+                          HorizontalAlignment="Left" ToolTip.Tip="Save the selected finding's disposition and triage note">
+                    <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="M5,3 L17,3 L21,7 L21,21 L3,21 L3,3 Z M7,3 L7,9 L16,9 L16,3 M7,21 L7,13 L17,13 L17,21" Width="15" Height="15" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Save triage update"/></StackPanel>
+                  </Button>
+                </StackPanel>
+              </Border>
+              <Border Classes="drawerSection" IsVisible="{Binding HasSelectedTicket}"
                       AutomationProperties.Name="Related learning preview">
                 <StackPanel Spacing="7">
                   <TextBlock Text="Related Learning" FontWeight="SemiBold"/>
@@ -582,44 +671,100 @@
 
       <Border Classes="inspectorDrawer" IsVisible="{Binding IsGlobalNotesOpen}"
               AutomationProperties.Name="Global security notes">
-        <StackPanel Margin="16" Spacing="12">
-          <TextBlock Text="Global notes" FontSize="20" FontWeight="SemiBold"/>
-          <TextBlock Text="Notes are saved automatically on this computer."
-                     Classes="muted" TextWrapping="Wrap"/>
-          <TextBox Text="{Binding GlobalNotesViewModel.Notes, Mode=TwoWay}"
-                   PlaceholderText="Write notes for yourself or your team..."
-                   AcceptsReturn="True" TextWrapping="Wrap" MinHeight="220"
-                   AutomationProperties.Name="Global security notes editor"/>
-          <TextBlock Text="{Binding GlobalNotesViewModel.NotesSaveStatus}" Classes="muted"
-                     AutomationProperties.Name="Global notes autosave status"/>
-        </StackPanel>
+        <Grid RowDefinitions="Auto,*">
+          <Border Grid.Row="0" Background="{DynamicResource AppPanelBrush}"
+                  BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="Global notes" FontSize="17" FontWeight="SemiBold"/>
+                <TextBlock Text="PRIVATE · SAVED ON THIS DEVICE" Classes="muted" FontSize="10" FontWeight="SemiBold"/>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="drawerClose" Command="{Binding ToggleGlobalNotesCommand}"
+                      ToolTip.Tip="Close global notes" AutomationProperties.Name="Close global security notes">
+                <TextBlock Text="×" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+              </Button>
+            </Grid>
+          </Border>
+          <ScrollViewer Grid.Row="1" Padding="16,12">
+            <StackPanel Spacing="12">
+              <TextBlock Text="Notes are saved automatically on this computer."
+                         Classes="muted" TextWrapping="Wrap"/>
+              <TextBox Text="{Binding GlobalNotesViewModel.Notes, Mode=TwoWay}"
+                       PlaceholderText="Write notes for yourself or your team..."
+                       AcceptsReturn="True" TextWrapping="Wrap" MinHeight="220"
+                       AutomationProperties.Name="Global security notes editor"/>
+              <TextBlock Text="{Binding GlobalNotesViewModel.NotesSaveStatus}" Classes="muted"
+                         AutomationProperties.Name="Global notes autosave status"/>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
       </Border>
 
       <!-- Tutor content is shown only when enabled and selected from the sidebar. -->
       <Border Classes="chatPanel" IsVisible="{Binding IsChatExpanded}">
         <Grid RowDefinitions="Auto,*,Auto">
-          <Border Grid.Row="0" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
-                  BorderThickness="0,0,0,1" Padding="12,10">
-            <StackPanel Spacing="6">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBlock Text="AI Tutor" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <Button Grid.Column="1" Classes="small" Command="{Binding ToggleChatCommand}"
-                        ToolTip.Tip="Close the AI tutor panel" AutomationProperties.Name="Close AI tutor">
-                  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M6,6 L18,18 M18,6 L6,18" Width="13" Height="13" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Close"/></StackPanel>
-                </Button>
+          <Border Grid.Row="0" Background="{DynamicResource AppPanelBrush}"
+                  BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+            <StackPanel Spacing="9">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                  <TextBlock Text="AI Tutor" FontSize="17" FontWeight="SemiBold"/>
+                  <TextBlock Text="LOCAL · OLLAMA ASSISTANT" Classes="muted" FontSize="10" FontWeight="SemiBold"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <Button Classes="small" Command="{Binding ClearChatCommand}" ToolTip.Tip="Clear the local conversation"
+                          AutomationProperties.Name="Clear AI tutor conversation">
+                    <PathIcon Data="M5,7 L19,7 M10,11 L10,17 M14,11 L14,17 M6,7 L7,20 L17,20 L18,7 M9,7 L9,4 L15,4 L15,7" Width="13" Height="13" Foreground="{DynamicResource AppTextBrush}"/>
+                  </Button>
+                  <Button Classes="small" Command="{Binding ResetTutorDefaultsCommand}" ToolTip.Tip="Restore assistant preferences"
+                          AutomationProperties.Name="Restore AI tutor defaults">
+                    <PathIcon Data="M12,4 A8,8 0 1 0 20,12 M20,4 L20,10 L14,10" Width="13" Height="13" Foreground="{DynamicResource AppTextBrush}"/>
+                  </Button>
+                  <Button Classes="drawerClose" Command="{Binding ToggleChatCommand}"
+                          ToolTip.Tip="Close the AI tutor panel" AutomationProperties.Name="Close AI tutor">
+                    <TextBlock Text="×" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                  </Button>
+                </StackPanel>
               </Grid>
-              <TextBlock Text="{Binding TutorContextStatusText}" Classes="muted"
-                         AutomationProperties.Name="Selected vulnerability prompt context"/>
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <Button Classes="small" Command="{Binding ClearChatCommand}" ToolTip.Tip="Clear the local conversation"
-                        AutomationProperties.Name="Clear AI tutor conversation">
-                  <PathIcon Data="M5,7 L19,7 M10,11 L10,17 M14,11 L14,17 M6,7 L7,20 L17,20 L18,7 M9,7 L9,4 L15,4 L15,7" Width="13" Height="13" Foreground="{DynamicResource AppTextBrush}"/>
-                </Button>
-                <Button Classes="small" Command="{Binding ResetTutorDefaultsCommand}" ToolTip.Tip="Restore assistant preferences"
-                        AutomationProperties.Name="Restore AI tutor defaults">
-                  <PathIcon Data="M12,4 A8,8 0 1 0 20,12 M20,4 L20,10 L14,10" Width="13" Height="13" Foreground="{DynamicResource AppTextBrush}"/>
-                </Button>
-              </StackPanel>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Text="Include selected finding" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding UseSelectedVulnerabilityContext, Mode=TwoWay}"
+                              OnContent="" OffContent=""
+                              AutomationProperties.Name="Toggle selected vulnerability context for AI tutor"/>
+              </Grid>
+              <Border Background="{DynamicResource AppSelectionBrush}" BorderBrush="{DynamicResource AppFocusBrush}"
+                      BorderThickness="1" CornerRadius="8" Padding="10"
+                      IsVisible="{Binding IsVulnerabilityContextAttached}"
+                      AutomationProperties.Name="AI tutor active vulnerability context">
+                <StackPanel Spacing="5">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="M12,2 L20,5 L20,11 C20,16 16.5,20 12,22 C7.5,20 4,16 4,11 L4,5 Z M8,12 L11,15 L16,9"
+                              Width="16" Height="16" Foreground="{DynamicResource AppFocusBrush}"/>
+                    <TextBlock Text="{Binding TutorContextStatusText}" FontSize="11" FontWeight="Bold"
+                               Foreground="{DynamicResource AppFocusBrush}"
+                               AutomationProperties.Name="Selected vulnerability prompt context"/>
+                  </StackPanel>
+                  <TextBlock Text="{Binding InspectedTicket.Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{Binding InspectedTicket.Priority}" FontSize="11" FontWeight="SemiBold"/>
+                    <TextBlock Text="·" Classes="muted"/>
+                    <TextBlock Text="{Binding InspectedTicket.Cve, TargetNullValue=—}" Classes="muted" FontSize="11"/>
+                    <TextBlock Text="·" Classes="muted"/>
+                    <TextBlock Text="Plugin:" Classes="muted" FontSize="11"/>
+                    <TextBlock Text="{Binding InspectedTicket.PluginId, TargetNullValue=—}" Classes="muted" FontSize="11"/>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <Border Background="{DynamicResource AppInsetBrush}" CornerRadius="8" Padding="9"
+                      IsVisible="{Binding IsGeneralTutorMode}"
+                      AutomationProperties.Name="AI tutor general mode">
+                <TextBlock Text="General mode — no finding attached" Classes="muted" FontSize="12"/>
+              </Border>
+              <Border Background="{DynamicResource AppInsetBrush}" CornerRadius="8" Padding="9"
+                      IsVisible="{Binding IsTutorContextUnavailable}"
+                      AutomationProperties.Name="AI tutor waiting for a finding">
+                <TextBlock Text="Select a finding to attach context" Classes="muted" FontSize="12"/>
+              </Border>
             </StackPanel>
           </Border>
 

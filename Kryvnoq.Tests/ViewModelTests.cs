@@ -57,6 +57,7 @@ public sealed class ViewModelTests
         var viewModel = new HomePageViewModel(api, settings, localDataDirectory: userData.Root);
         await WaitUntilAsync(() => !viewModel.IsBusy && viewModel.Tickets.Count == 1);
 
+        viewModel.IsChatExpanded = false;
         viewModel.SelectedTicket = viewModel.Tickets[0];
         viewModel.SelectedDisposition = "Remediated";
         await viewModel.SaveTriageCommand.ExecuteAsync(null);
@@ -71,6 +72,141 @@ public sealed class ViewModelTests
         Assert.Equal(viewModel.Tickets[0].Id, viewModel.SelectedTicket?.Id);
         Assert.True(viewModel.IsInspectorOpen);
         Assert.Contains("filter changed to All", viewModel.StatusMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task NextPageKeepsInspectedFindingAndTriageNoteOpen()
+    {
+        using var userData = new TemporaryUserData();
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/api/dashboard/summary" => FakeApiHandler.JsonResponse(
+                    request.RequestUri.Query.Contains("page=2", StringComparison.Ordinal)
+                        ? DashboardPageTwo
+                        : DashboardPageOne),
+                "/api/tutorials" => FakeApiHandler.JsonResponse("{\"tutorials\":[],\"matchNotice\":null}"),
+                _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+            }));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        var viewModel = new HomePageViewModel(api, settings, localDataDirectory: userData.Root);
+        await WaitUntilAsync(() => !viewModel.IsBusy && viewModel.Tickets.Count == 1 && viewModel.PageCount == 2);
+
+        viewModel.IsChatExpanded = false;
+        viewModel.SelectedTicket = viewModel.Tickets[0];
+        Assert.True(viewModel.IsInspectorOpen);
+        viewModel.TriageNote = "Keep this investigation note visible.";
+
+        await viewModel.NextPageCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, viewModel.Page);
+        Assert.Equal("2", viewModel.Tickets.Single().Id);
+        Assert.True(viewModel.IsInspectorOpen);
+        Assert.True(viewModel.HasSelectedTicket);
+        Assert.Null(viewModel.SelectedTicket);
+        Assert.Equal("1", viewModel.InspectedTicket?.Id);
+        Assert.Equal("SQL injection finding", viewModel.InspectedTicket?.Title);
+        Assert.Equal("Keep this investigation note visible.", viewModel.TriageNote);
+    }
+
+    [Fact]
+    public async Task SelectingFindingWhileTutorIsOpenUpdatesContextWithoutSwitchingByDefault()
+    {
+        using var userData = new TemporaryUserData();
+        var (api, settings) = CreateEmptyApiAndSettings(userData.Root);
+        var viewModel = new HomePageViewModel(api, settings, localDataDirectory: userData.Root);
+        await WaitUntilAsync(() => !viewModel.IsBusy);
+
+        viewModel.SelectedTicket = CreateFindingTicket();
+
+        Assert.True(viewModel.IsChatExpanded);
+        Assert.False(viewModel.IsInspectorOpen);
+        Assert.Equal("1", viewModel.InspectedTicket?.Id);
+        Assert.True(viewModel.HasSelectedTicket);
+        Assert.True(viewModel.IsVulnerabilityContextAttached);
+    }
+
+    [Fact]
+    public async Task SelectingFindingSwitchesFromTutorWhenPreferenceIsEnabled()
+    {
+        using var userData = new TemporaryUserData();
+        var (api, settings) = CreateEmptyApiAndSettings(userData.Root);
+        settings.SwitchToInspectorTabOnSelect = true;
+        var viewModel = new HomePageViewModel(api, settings, localDataDirectory: userData.Root);
+        await WaitUntilAsync(() => !viewModel.IsBusy);
+
+        viewModel.SelectedTicket = CreateFindingTicket();
+
+        Assert.False(viewModel.IsChatExpanded);
+        Assert.False(viewModel.IsGlobalNotesOpen);
+        Assert.True(viewModel.IsInspectorOpen);
+        Assert.Equal("1", viewModel.InspectedTicket?.Id);
+    }
+
+    [Fact]
+    public async Task SelectingFindingKeepsPanelsClosedWhenAutoOpenIsDisabled()
+    {
+        using var userData = new TemporaryUserData();
+        var (api, settings) = CreateEmptyApiAndSettings(userData.Root);
+        settings.AutoOpenInspectorOnSelect = false;
+        var viewModel = new HomePageViewModel(api, settings, localDataDirectory: userData.Root)
+        {
+            IsChatExpanded = false
+        };
+        await WaitUntilAsync(() => !viewModel.IsBusy);
+
+        viewModel.SelectedTicket = CreateFindingTicket();
+
+        Assert.False(viewModel.IsInspectorOpen);
+        Assert.False(viewModel.IsChatExpanded);
+        Assert.False(viewModel.IsGlobalNotesOpen);
+        Assert.True(viewModel.HasSelectedTicket);
+        Assert.Equal("1", viewModel.InspectedTicket?.Id);
+    }
+
+    [Fact]
+    public void DrawerSelectionPreferencesPersistAndResetToDefaults()
+    {
+        using var userData = new TemporaryUserData();
+        var api = CreateApiClient(new FakeApiHandler((_, _, _) => Task.FromResult(
+            FakeApiHandler.JsonResponse(EmptyDashboard))));
+        var settings = new SettingsPageViewModel(api, userData.Root);
+
+        settings.AutoOpenInspectorOnSelect = false;
+        settings.SwitchToInspectorTabOnSelect = true;
+
+        var settingsJson = File.ReadAllText(Path.Combine(userData.Root, "settings.json"));
+        Assert.Contains("\"AutoOpenInspectorOnSelect\":false", settingsJson, StringComparison.Ordinal);
+        Assert.Contains("\"SwitchToInspectorTabOnSelect\":true", settingsJson, StringComparison.Ordinal);
+
+        var reloaded = new SettingsPageViewModel(api, userData.Root);
+        Assert.False(reloaded.AutoOpenInspectorOnSelect);
+        Assert.True(reloaded.SwitchToInspectorTabOnSelect);
+
+        reloaded.ResetToDefaultsCommand.Execute(null);
+        Assert.True(reloaded.AutoOpenInspectorOnSelect);
+        Assert.False(reloaded.SwitchToInspectorTabOnSelect);
+    }
+
+    [Fact]
+    public async Task SelectingFindingWhileGlobalNotesAreOpenDoesNotSwitchByDefault()
+    {
+        using var userData = new TemporaryUserData();
+        var (api, settings) = CreateEmptyApiAndSettings(userData.Root);
+        var viewModel = new HomePageViewModel(api, settings, localDataDirectory: userData.Root)
+        {
+            IsChatExpanded = false,
+            IsGlobalNotesOpen = true
+        };
+        await WaitUntilAsync(() => !viewModel.IsBusy);
+
+        viewModel.SelectedTicket = CreateFindingTicket();
+
+        Assert.True(viewModel.IsGlobalNotesOpen);
+        Assert.False(viewModel.IsInspectorOpen);
+        Assert.Equal("1", viewModel.InspectedTicket?.Id);
+        Assert.True(viewModel.IsVulnerabilityContextAttached);
     }
 
     [Fact]
@@ -349,6 +485,18 @@ public sealed class ViewModelTests
         Assert.Equal("A05: Injection guide", main.ExercisesVm.SelectedModule.TutorialTitle);
     }
 
+    private static (ApiClient Api, SettingsPageViewModel Settings) CreateEmptyApiAndSettings(string localDataDirectory)
+    {
+        var api = CreateApiClient(new FakeApiHandler((_, _, _) => Task.FromResult(
+            FakeApiHandler.JsonResponse(EmptyDashboard))));
+        return (api, new SettingsPageViewModel(api, localDataDirectory));
+    }
+
+    private static Ticket CreateFindingTicket() => new(
+        "1", "SQL injection finding", "42", "SQL injection finding", "CVE-2026-1234",
+        "High", "Active", "training-host", "Description", "Evidence", "Remediation", "Note",
+        new Thickness(0));
+
     private static ApiClient CreateApiClient(HttpMessageHandler handler) => new(new HttpClient(handler)
     {
         BaseAddress = new Uri("http://localhost/")
@@ -362,6 +510,14 @@ public sealed class ViewModelTests
 
     private static string DashboardWithFinding(string status) => $$"""
         {"vulnerabilities":[{"id":1,"pluginId":"42","pluginName":"SQL injection","cve":"CVE-2026-1234","severity":"High","status":"{{status}}","host":"training-host"}],"counts":{"severe":0,"high":1,"medium":0,"low":0,"info":0,"unknown":0,"total":1},"page":1,"pageSize":50,"filteredCount":1}
+        """;
+
+    private const string DashboardPageOne = """
+        {"vulnerabilities":[{"id":1,"pluginId":"42","pluginName":"SQL injection finding","cve":"CVE-2026-1234","severity":"High","status":"Active","host":"training-host","triageNote":"Original note"}],"counts":{"severe":0,"high":1,"medium":0,"low":0,"info":0,"unknown":0,"total":51},"page":1,"pageSize":50,"filteredCount":51}
+        """;
+
+    private const string DashboardPageTwo = """
+        {"vulnerabilities":[{"id":2,"pluginId":"43","pluginName":"Second finding","cve":"CVE-2026-1235","severity":"Medium","status":"Active","host":"training-host-2"}],"counts":{"severe":0,"high":1,"medium":1,"low":0,"info":0,"unknown":0,"total":51},"page":2,"pageSize":50,"filteredCount":51}
         """;
 
     private static async Task WaitUntilAsync(Func<bool> condition)

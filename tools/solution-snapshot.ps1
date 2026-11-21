@@ -112,7 +112,7 @@ function Process-File {
 # ================================
 
 $excludedDirectories = @(
-    'bin', 'obj', 'lib', 'node_modules', 'packages', 'dist', 'out', 'output',
+    'bin', 'obj', 'lib', 'node_modules', 'packages', 'dist', 'out', 'output', 'artifacts',
     '.vs', '.idea', '.vscode'
 )
 

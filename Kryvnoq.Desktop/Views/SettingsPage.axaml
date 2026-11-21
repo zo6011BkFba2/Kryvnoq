@@ -105,6 +105,24 @@
             <ComboBox Grid.Column="1" ItemsSource="{Binding Status}"
                       SelectedItem="{Binding DefaultStatusFilter}"/>
           </Grid>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Automatically open finding details on select"/>
+              <TextBlock Classes="muted" Text="Open the side drawer when you click a vulnerability if no side panel is currently open" TextWrapping="Wrap"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoOpenInspectorOnSelect}"
+                          AutomationProperties.Name="Automatically open finding details when selecting a vulnerability"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Switch to Finding tab when another panel is open"/>
+              <TextBlock Classes="muted" Text="When AI Tutor or Global Notes is already open, switch to Finding details upon selecting a row" TextWrapping="Wrap"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding SwitchToInspectorTabOnSelect}"
+                          AutomationProperties.Name="Switch to finding details tab when another side panel is already open"/>
+          </Grid>
         </StackPanel>
       </Border>
 
