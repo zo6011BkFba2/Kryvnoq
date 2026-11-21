@@ -46,11 +46,13 @@ try {
 		Copy-Item -Path (Join-Path (Join-Path $stagingDirectory $name) '*') -Destination $destination -Recurse
 	}
 
-	$launcher = Join-Path $stagingDirectory 'launcher\Kryvnoq.Launcher.exe'
+	$launcherDirectory = Join-Path $stagingDirectory 'launcher'
+	$launcher = Join-Path $launcherDirectory 'Kryvnoq.Launcher.exe'
 	if (-not (Test-Path -LiteralPath $launcher)) {
 		throw 'The launcher executable was not produced by publish.'
 	}
-	Copy-Item -LiteralPath $launcher -Destination (Join-Path $packageDirectory 'Kryvnoq.exe')
+	Copy-Item -Path (Join-Path $launcherDirectory '*') -Destination $packageDirectory -Recurse
+	Rename-Item -LiteralPath (Join-Path $packageDirectory 'Kryvnoq.Launcher.exe') -NewName 'Kryvnoq.exe'
 
 	$developmentSettings = Join-Path $packageDirectory 'api\appsettings.Development.json'
 	if (Test-Path -LiteralPath $developmentSettings) {
