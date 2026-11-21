@@ -163,6 +163,8 @@ public partial class HomePageViewModel : ViewModelBase
     public string IdSortLabel => GetSortLabel("ID", "id");
     public string VulnerabilitySortLabel => GetSortLabel("Vulnerability", "title");
     public string SeveritySortLabel => GetSortLabel("Severity", "severity");
+    public string CveSortLabel => GetSortLabel("CVE", "cve");
+    public string PluginSortLabel => GetSortLabel("Plugin ID", "plugin");
     public string StatusSortLabel => GetSortLabel("Status", "status");
     public string HostSortLabel => GetSortLabel("Host", "host");
 
@@ -620,6 +622,10 @@ public partial class HomePageViewModel : ViewModelBase
             "TitleDesc" => "title-desc",
             "SeverityAsc" => "severity-asc",
             "SeverityDesc" => "severity-desc",
+            "CveAsc" => "cve-asc",
+            "CveDesc" => "cve-desc",
+            "PluginAsc" => "plugin-asc",
+            "PluginDesc" => "plugin-desc",
             "StatusAsc" => "status-asc",
             "StatusDesc" => "status-desc",
             "HostAsc" => "host-asc",
@@ -638,6 +644,8 @@ public partial class HomePageViewModel : ViewModelBase
             "id" => "id",
             "name" => "title",
             "severity" => "severity",
+            "cve" => "cve",
+            "plugin" => "plugin",
             "status" => "status",
             "host" => "host",
             _ => null
@@ -656,6 +664,8 @@ public partial class HomePageViewModel : ViewModelBase
         OnPropertyChanged(nameof(IdSortLabel));
         OnPropertyChanged(nameof(VulnerabilitySortLabel));
         OnPropertyChanged(nameof(SeveritySortLabel));
+        OnPropertyChanged(nameof(CveSortLabel));
+        OnPropertyChanged(nameof(PluginSortLabel));
         OnPropertyChanged(nameof(StatusSortLabel));
         OnPropertyChanged(nameof(HostSortLabel));
         Page = 1;
@@ -679,6 +689,8 @@ public partial class HomePageViewModel : ViewModelBase
         OnPropertyChanged(nameof(IdSortLabel));
         OnPropertyChanged(nameof(VulnerabilitySortLabel));
         OnPropertyChanged(nameof(SeveritySortLabel));
+        OnPropertyChanged(nameof(CveSortLabel));
+        OnPropertyChanged(nameof(PluginSortLabel));
         OnPropertyChanged(nameof(StatusSortLabel));
         OnPropertyChanged(nameof(HostSortLabel));
         _statusFilter = _settings.DefaultStatusFilter;
@@ -698,8 +710,14 @@ public partial class HomePageViewModel : ViewModelBase
         try
         {
             await _apiClient.UpdateVulnerabilityStatusAsync(id, SelectedDisposition, TriageNote);
+            var keepFindingVisible = string.Equals(_statusFilter, "Active", StringComparison.OrdinalIgnoreCase) &&
+                                     !string.Equals(SelectedDisposition, "Active", StringComparison.OrdinalIgnoreCase);
+            if (keepFindingVisible)
+                _statusFilter = "All";
             await RefreshAsync();
-            StatusMessage = "Triage disposition and note saved.";
+            StatusMessage = keepFindingVisible
+                ? $"Saved as {SelectedDisposition}. Status filter changed to All to keep this finding visible."
+                : "Triage disposition and note saved.";
         }
         catch (Exception ex)
         {
@@ -868,6 +886,8 @@ public partial class HomePageViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IdSortLabel));
                 OnPropertyChanged(nameof(VulnerabilitySortLabel));
                 OnPropertyChanged(nameof(SeveritySortLabel));
+                OnPropertyChanged(nameof(CveSortLabel));
+                OnPropertyChanged(nameof(PluginSortLabel));
                 OnPropertyChanged(nameof(StatusSortLabel));
                 OnPropertyChanged(nameof(HostSortLabel));
                 Page = 1;
@@ -906,6 +926,10 @@ public partial class HomePageViewModel : ViewModelBase
         "Title Z to A" => "title-desc",
         "Severity low to high" => "severity-asc",
         "Severity high to low" => "severity-desc",
+        "CVE A to Z" => "cve-asc",
+        "CVE Z to A" => "cve-desc",
+        "Plugin ID low to high" => "plugin-asc",
+        "Plugin ID high to low" => "plugin-desc",
         "Status A to Z" => "status-asc",
         "Status Z to A" => "status-desc",
         "Host A to Z" => "host-asc",
@@ -923,6 +947,10 @@ public partial class HomePageViewModel : ViewModelBase
             "title-desc" => "Title Z to A",
             "severity-asc" => "Severity low to high",
             "severity-desc" => "Severity high to low",
+            "cve-asc" => "CVE A to Z",
+            "cve-desc" => "CVE Z to A",
+            "plugin-asc" => "Plugin ID low to high",
+            "plugin-desc" => "Plugin ID high to low",
             "status-asc" => "Status A to Z",
             "status-desc" => "Status Z to A",
             "host-asc" => "Host A to Z",

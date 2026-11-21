@@ -21,6 +21,18 @@
       <Setter Property="Padding" Value="8,2"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
     </Style>
+    <Style Selector="Border.severityBadge[Tag=Critical] TextBlock, Border.severityBadge[Tag=Severe] TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AppSeverityCriticalBrush}"/>
+    </Style>
+    <Style Selector="Border.severityBadge[Tag=High] TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AppSeverityHighBrush}"/>
+    </Style>
+    <Style Selector="Border.severityBadge[Tag=Medium] TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AppSeverityMediumBrush}"/>
+    </Style>
+    <Style Selector="Border.severityBadge[Tag=Low] TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AppSeverityLowBrush}"/>
+    </Style>
     <Style Selector="TextBlock.muted">
       <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
     </Style>
@@ -199,15 +211,25 @@
       <!-- Section heading -->
       <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
         <TextBlock Text="Vulnerabilities" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
-        <Button Grid.Column="1" Classes="small" Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanInteract}"/>
-        <Button Grid.Column="2" Classes="small" Content="Finding details" x:Name="InspectorToggleButton"
-                Click="OnInspectorToggleClick" AutomationProperties.Name="Open selected finding details"/>
-        <Button Grid.Column="3" Classes="small" Content="Import and Preview scan..." Click="OnUploadScanClick" IsEnabled="{Binding CanInteract}"/>
+        <Button Grid.Column="1" Classes="small" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanInteract}"
+                ToolTip.Tip="Refresh the vulnerability queue">
+          <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M17.65,6.35 A8,8 0 1 0 19.8,14 L17.65,13.3 A5.8,5.8 0 1 1 16.1,7.9 L13,11 L21,11 L21,3 Z" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Refresh"/></StackPanel>
+        </Button>
+        <Button Grid.Column="2" Classes="small" x:Name="InspectorToggleButton" Click="OnInspectorToggleClick"
+                ToolTip.Tip="Open details for the selected finding" AutomationProperties.Name="Open selected finding details">
+          <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M4,4 L20,4 L20,20 L4,20 Z M8,8 L16,8 M8,12 L16,12 M8,16 L13,16" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Finding details"/></StackPanel>
+        </Button>
+        <Button Grid.Column="3" Classes="small" Click="OnUploadScanClick" IsEnabled="{Binding CanInteract}"
+                ToolTip.Tip="Select a Nessus scan and preview its findings">
+          <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M12,16 L12,3 M8,7 L12,3 L16,7 M4,14 L4,20 L20,20 L20,14" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Import and Preview scan..."/></StackPanel>
+        </Button>
       </Grid>
       <TextBlock Text="{Binding ImportPreviewMessage}" TextWrapping="Wrap" IsVisible="{Binding HasImportPreview}"
                  AutomationProperties.Name="Scan import preview status"/>
-      <Button Content="Confirm import" Command="{Binding ConfirmImportCommand}"
-              IsVisible="{Binding HasImportPreview}" IsEnabled="{Binding CanInteract}" HorizontalAlignment="Left"/>
+      <Button Command="{Binding ConfirmImportCommand}" IsVisible="{Binding HasImportPreview}"
+              IsEnabled="{Binding CanInteract}" HorizontalAlignment="Left" ToolTip.Tip="Save the reviewed scan findings">
+        <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="M5,12 L10,17 L20,7" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Confirm import"/></StackPanel>
+      </Button>
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4"
                    AutomationProperties.Name="Dashboard loading"/>
       <TextBlock Text="{Binding StatusMessage}" Classes="muted" AutomationProperties.Name="Dashboard status"/>
@@ -222,8 +244,9 @@
                  AutomationProperties.Name="Search vulnerabilities"/>
         
         <!-- Filter dropdown -->
-        <Button Grid.Column="1" Classes="small" Content="Filter" VerticalAlignment="Center"
+        <Button Grid.Column="1" Classes="small" VerticalAlignment="Center" ToolTip.Tip="Filter and sort the vulnerability queue"
                 AutomationProperties.Name="Filter vulnerabilities">
+          <Button.Content><StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M3,5 L21,5 L14,13 L14,19 L10,21 L10,13 Z" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Filter"/></StackPanel></Button.Content>
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedLeft">
 
@@ -256,6 +279,16 @@
                 <MenuItem Header="Z to A" Command="{Binding SetSortCommand}" CommandParameter="HostDesc"/>
               </MenuItem>
 
+              <MenuItem Header="CVE">
+                <MenuItem Header="A to Z" Command="{Binding SetSortCommand}" CommandParameter="CveAsc"/>
+                <MenuItem Header="Z to A" Command="{Binding SetSortCommand}" CommandParameter="CveDesc"/>
+              </MenuItem>
+
+              <MenuItem Header="Plugin ID">
+                <MenuItem Header="Low to high" Command="{Binding SetSortCommand}" CommandParameter="PluginAsc"/>
+                <MenuItem Header="High to low" Command="{Binding SetSortCommand}" CommandParameter="PluginDesc"/>
+              </MenuItem>
+
               <Separator/>
               <MenuItem Header="Reset" Command="{Binding ResetFiltersCommand}"/>
 
@@ -264,25 +297,37 @@
         </Button>
 
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-          <Button Classes="small" Content="List" Command="{Binding SetViewModeCommand}" CommandParameter="List"
-                  AutomationProperties.Name="Switch to list view"/>
-          <Button Classes="small" Content="Grid" Command="{Binding SetViewModeCommand}" CommandParameter="Grid"
-                  AutomationProperties.Name="Switch to grid view"/>
+          <Button Classes="small" Command="{Binding SetViewModeCommand}" CommandParameter="List"
+                  ToolTip.Tip="Show findings as aligned rows" AutomationProperties.Name="Switch to list view">
+            <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M4,5 L20,5 M4,10 L20,10 M4,15 L20,15 M4,20 L20,20" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="List"/></StackPanel>
+          </Button>
+          <Button Classes="small" Command="{Binding SetViewModeCommand}" CommandParameter="Grid"
+                  ToolTip.Tip="Show findings as cards" AutomationProperties.Name="Switch to grid view">
+            <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M4,4 L10,4 L10,10 L4,10 Z M14,4 L20,4 L20,10 L14,10 Z M4,14 L10,14 L10,20 L4,20 Z M14,14 L20,14 L20,20 L14,20 Z" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Grid"/></StackPanel>
+          </Button>
         </StackPanel>
       </Grid>
 
       <!-- Table header -->
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto,*" ColumnSpacing="12" Margin="0,8,0,0" IsVisible="{Binding IsListView}">
-        <Button Grid.Column="0" Classes="tableHeader" Content="{Binding IdSortLabel}"
-                Command="{Binding SortByColumnCommand}" CommandParameter="Id" IsEnabled="{Binding CanInteract}"/>
+      <Grid ColumnDefinitions="92,*,140,86,150,132" ColumnSpacing="12" Margin="0,8,0,0" IsVisible="{Binding IsListView}">
+        <Button Grid.Column="0" Classes="tableHeader" Content="{Binding SeveritySortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="Severity" IsEnabled="{Binding CanInteract}"
+                ToolTip.Tip="Sort by severity"/>
         <Button Grid.Column="1" Classes="tableHeader" Content="{Binding VulnerabilitySortLabel}"
-                Command="{Binding SortByColumnCommand}" CommandParameter="Name" IsEnabled="{Binding CanInteract}"/>
-        <Button Grid.Column="2" Classes="tableHeader" Content="{Binding SeveritySortLabel}"
-                Command="{Binding SortByColumnCommand}" CommandParameter="Severity" IsEnabled="{Binding CanInteract}"/>
-        <Button Grid.Column="3" Classes="tableHeader" Content="{Binding StatusSortLabel}"
-                Command="{Binding SortByColumnCommand}" CommandParameter="Status" IsEnabled="{Binding CanInteract}"/>
+                Command="{Binding SortByColumnCommand}" CommandParameter="Name" IsEnabled="{Binding CanInteract}"
+                ToolTip.Tip="Sort by vulnerability title"/>
+        <Button Grid.Column="2" Classes="tableHeader" Content="{Binding CveSortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="CVE" IsEnabled="{Binding CanInteract}"
+                ToolTip.Tip="Sort by CVE identifier"/>
+        <Button Grid.Column="3" Classes="tableHeader" Content="{Binding PluginSortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="Plugin" IsEnabled="{Binding CanInteract}"
+                ToolTip.Tip="Sort by plugin ID"/>
         <Button Grid.Column="4" Classes="tableHeader" Content="{Binding HostSortLabel}"
-                Command="{Binding SortByColumnCommand}" CommandParameter="Host" IsEnabled="{Binding CanInteract}"/>
+                Command="{Binding SortByColumnCommand}" CommandParameter="Host" IsEnabled="{Binding CanInteract}"
+                ToolTip.Tip="Sort by host"/>
+        <Button Grid.Column="5" Classes="tableHeader" Content="{Binding StatusSortLabel}"
+                Command="{Binding SortByColumnCommand}" CommandParameter="Status" IsEnabled="{Binding CanInteract}"
+                ToolTip.Tip="Sort by triage status"/>
       </Grid>
 
       <!-- Table rows -->
@@ -292,19 +337,22 @@
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="m:Ticket">
               <Border Classes="selectionRow" BorderBrush="{DynamicResource AppSubtleBorderBrush}"
-                      BorderThickness="0,1,0,0" Padding="0,12">
-                <Grid ColumnDefinitions="Auto,*,Auto,Auto,*" ColumnSpacing="12">
-                  <TextBlock Grid.Column="0" Text="{Binding Id}" Classes="muted"
-                             VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" Text="{Binding Title}"
-                             VerticalAlignment="Center"/>
-                  <Border Grid.Column="2" Classes="badge" VerticalAlignment="Center"
+                      BorderThickness="0,1,0,0" Padding="{Binding RowPadding}">
+                <Grid ColumnDefinitions="92,*,140,86,150,132" ColumnSpacing="12">
+                  <Border Grid.Column="0" Classes="badge severityBadge" VerticalAlignment="Center"
                           Tag="{Binding Priority}">
-                    <TextBlock Text="{Binding Priority}" FontSize="11" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Priority}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                   </Border>
-                  <TextBlock Grid.Column="3" Text="{Binding Status}" Classes="muted"
-                             VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Cve, TargetNullValue=—, FallbackValue=—}" Classes="muted"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Cve}"/>
+                  <TextBlock Grid.Column="3" Text="{Binding PluginId, TargetNullValue=—, FallbackValue=—}"
+                             Classes="muted" FontFamily="Cascadia Mono, Consolas, monospace"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PluginId}"/>
                   <TextBlock Grid.Column="4" Text="{Binding Host}" Classes="muted"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Host}"/>
+                  <TextBlock Grid.Column="5" Text="{Binding Status}" Classes="muted"
                              VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </Grid>
               </Border>
@@ -341,14 +389,18 @@
                  IsVisible="{Binding IsEmpty}"/>
 
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" HorizontalAlignment="Center">
-        <Button Content="Previous" Command="{Binding PreviousPageCommand}"/>
+        <Button Command="{Binding PreviousPageCommand}" ToolTip.Tip="Show the previous page of findings">
+          <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M19,12 L5,12 M11,6 L5,12 L11,18" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Previous"/></StackPanel>
+        </Button>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <TextBlock Text="Page"/>
           <TextBlock Text="{Binding Page}"/>
           <TextBlock Text="of"/>
           <TextBlock Text="{Binding PageCount}"/>
         </StackPanel>
-        <Button Grid.Column="2" Content="Next" Command="{Binding NextPageCommand}"/>
+        <Button Grid.Column="2" Command="{Binding NextPageCommand}" ToolTip.Tip="Show the next page of findings">
+          <StackPanel Orientation="Horizontal" Spacing="5"><TextBlock Text="Next"/><PathIcon Data="M5,12 L19,12 M13,6 L19,12 L13,18" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/></StackPanel>
+        </Button>
       </Grid>
       <Border Classes="divider"/>
 
@@ -360,20 +412,26 @@
     <Border Grid.Column="1" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1,0,0,0"
             Background="{DynamicResource AppPanelBrush}" Padding="4,12">
       <StackPanel Spacing="8">
-        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" Content="AI"
+        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" ToolTip.Tip="Open the local AI tutor"
                      IsVisible="{Binding IsChatVisible}"
                      IsChecked="{Binding IsChatExpanded, Mode=OneWay}"
                      Command="{Binding ToggleChatCommand}"
-                     AutomationProperties.Name="Show AI tutor"/>
-        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" Content="Notes"
+                     AutomationProperties.Name="Show AI tutor">
+          <StackPanel Spacing="3" HorizontalAlignment="Center"><PathIcon Data="M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 M9,9 A3,3 0 0 1 15,9 C15,11 12,12 12,14 M12,17 L12,17.1" Width="17" Height="17" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="AI" HorizontalAlignment="Center"/></StackPanel>
+        </RadioButton>
+        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" ToolTip.Tip="Open your saved security notes"
                      IsChecked="{Binding IsGlobalNotesOpen, Mode=OneWay}"
                      Command="{Binding ToggleGlobalNotesCommand}"
-                     AutomationProperties.Name="Open global security notes"/>
-        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" Content="Find"
+                     AutomationProperties.Name="Open global security notes">
+          <StackPanel Spacing="3" HorizontalAlignment="Center"><PathIcon Data="M5,3 L15,3 L19,7 L19,21 L5,21 Z M14,3 L14,8 L19,8 M8,12 L16,12 M8,16 L16,16" Width="17" Height="17" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Notes" HorizontalAlignment="Center"/></StackPanel>
+        </RadioButton>
+        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" ToolTip.Tip="Inspect the selected vulnerability"
                      IsChecked="{Binding IsInspectorOpen, Mode=OneWay}"
                      Command="{Binding ToggleInspectorCommand}"
                      IsEnabled="{Binding HasSelectedTicket}"
-                     AutomationProperties.Name="Show selected vulnerability details"/>
+                     AutomationProperties.Name="Show selected vulnerability details">
+          <StackPanel Spacing="3" HorizontalAlignment="Center"><PathIcon Data="M3,12 C5,7 8,5 12,5 C16,5 19,7 21,12 C19,17 16,19 12,19 C8,19 5,17 3,12 Z M12,9 A3,3 0 1 0 12,15 A3,3 0 1 0 12,9" Width="17" Height="17" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Find" HorizontalAlignment="Center"/></StackPanel>
+        </RadioButton>
       </StackPanel>
     </Border>
 
@@ -388,8 +446,10 @@
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBlock Text="Selected vulnerability" FontSize="17" FontWeight="SemiBold"
                            VerticalAlignment="Center" TextWrapping="Wrap"/>
-                <Button Grid.Column="1" Content="Close" Click="OnInspectorToggleClick"
-                        AutomationProperties.Name="Close finding details"/>
+                <Button Grid.Column="1" Click="OnInspectorToggleClick" ToolTip.Tip="Close the finding details panel"
+                        AutomationProperties.Name="Close finding details">
+                  <PathIcon Data="M6,6 L18,18 M18,6 L6,18" Width="15" Height="15" Foreground="{DynamicResource AppTextBrush}"/>
+                </Button>
               </Grid>
             </StackPanel>
           </Border>
@@ -434,8 +494,10 @@
                          AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
                          IsEnabled="{Binding HasSelectedTicket}"
                          AutomationProperties.Name="Triage note"/>
-                <Button Content="Save triage update" Command="{Binding SaveTriageCommand}"
-                        IsEnabled="{Binding HasSelectedTicket}" HorizontalAlignment="Left"/>
+                <Button Command="{Binding SaveTriageCommand}" IsEnabled="{Binding HasSelectedTicket}"
+                        HorizontalAlignment="Left" ToolTip.Tip="Save the selected finding's disposition and triage note">
+                  <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="M5,3 L17,3 L21,7 L21,21 L3,21 L3,3 Z M7,3 L7,9 L16,9 L16,3 M7,21 L7,13 L17,13 L17,21" Width="15" Height="15" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Save triage update"/></StackPanel>
+                </Button>
               </StackPanel>
               <Border Background="{DynamicResource AppPanelBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
                       BorderThickness="1" CornerRadius="7" Padding="10"
@@ -462,8 +524,11 @@
                       <TextBlock Text="Exercise:" Classes="muted"/>
                       <TextBlock Text="{Binding RelatedLearningExerciseTitle}" Classes="muted" TextWrapping="Wrap"/>
                     </StackPanel>
-                    <Button Content="Open in Learn &amp; Practice" Command="{Binding ViewRelatedTutorialsCommand}"
-                            HorizontalAlignment="Left" AutomationProperties.Name="Open related guide and exercise in Learn and Practice"/>
+                    <Button Command="{Binding ViewRelatedTutorialsCommand}" HorizontalAlignment="Left"
+                            ToolTip.Tip="Open the matched guide and connected exercise"
+                            AutomationProperties.Name="Open related guide and exercise in Learn and Practice">
+                      <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="M4,4 L14,4 L14,6 L6,6 L6,18 L18,18 L18,10 L20,10 L20,20 L4,20 Z M12,4 L20,4 L20,12 L18,12 L18,7.4 L11,14.4 L9.6,13 L16.6,6 L12,6 Z" Width="15" Height="15" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Open in Learn &amp; Practice"/></StackPanel>
+                    </Button>
                   </StackPanel>
                 </StackPanel>
               </Border>
@@ -495,14 +560,20 @@
             <StackPanel Spacing="6">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBlock Text="AI Tutor" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <Button Grid.Column="1" Classes="small" Content="Close" Command="{Binding ToggleChatCommand}"
-                        AutomationProperties.Name="Close AI tutor"/>
+                <Button Grid.Column="1" Classes="small" Command="{Binding ToggleChatCommand}"
+                        ToolTip.Tip="Close the AI tutor panel" AutomationProperties.Name="Close AI tutor">
+                  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M6,6 L18,18 M18,6 L6,18" Width="13" Height="13" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Close"/></StackPanel>
+                </Button>
               </Grid>
               <TextBlock Text="{Binding TutorContextStatusText}" Classes="muted"
                          AutomationProperties.Name="Selected vulnerability prompt context"/>
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Classes="small" Content="Clear" Command="{Binding ClearChatCommand}"/>
-                <Button Classes="small" Content="Defaults" Command="{Binding ResetTutorDefaultsCommand}"/>
+                <Button Classes="small" Command="{Binding ClearChatCommand}" ToolTip.Tip="Clear the local conversation">
+                  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M5,7 L19,7 M10,11 L10,17 M14,11 L14,17 M6,7 L7,20 L17,20 L18,7 M9,7 L9,4 L15,4 L15,7" Width="13" Height="13" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Clear"/></StackPanel>
+                </Button>
+                <Button Classes="small" Command="{Binding ResetTutorDefaultsCommand}" ToolTip.Tip="Restore assistant preferences">
+                  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M12,4 A8,8 0 1 0 20,12 M20,4 L20,10 L14,10" Width="13" Height="13" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Defaults"/></StackPanel>
+                </Button>
               </StackPanel>
             </StackPanel>
           </Border>
@@ -536,11 +607,15 @@
               <TextBox Text="{Binding ChatInput, Mode=TwoWay}" PlaceholderText="Enter your message"
                        AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="120"
                        CornerRadius="8" AutomationProperties.Name="AI tutor message"/>
-              <Button Grid.Column="1" Content="Send" Command="{Binding SendChatCommand}"
-                      IsEnabled="{Binding CanSendChat}" VerticalAlignment="Bottom"/>
-              <Button Grid.Column="2" Content="Stop" Command="{Binding StopChatCommand}"
-                      IsVisible="{Binding IsChatBusy}" VerticalAlignment="Bottom"
-                      AutomationProperties.Name="Stop AI tutor response"/>
+              <Button Grid.Column="1" Command="{Binding SendChatCommand}" IsEnabled="{Binding CanSendChat}"
+                      VerticalAlignment="Bottom" ToolTip.Tip="Send your question to the local tutor">
+                <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M3,11 L21,3 L15,21 L11,13 Z M11,13 L21,3" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Send"/></StackPanel>
+              </Button>
+              <Button Grid.Column="2" Command="{Binding StopChatCommand}" IsVisible="{Binding IsChatBusy}"
+                      VerticalAlignment="Bottom" ToolTip.Tip="Stop the current tutor response"
+                      AutomationProperties.Name="Stop AI tutor response">
+                <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M5,5 L19,5 L19,19 L5,19 Z" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Stop"/></StackPanel>
+              </Button>
             </Grid>
           </Border>
         </Grid>

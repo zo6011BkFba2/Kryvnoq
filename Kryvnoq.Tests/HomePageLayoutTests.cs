@@ -45,7 +45,7 @@ public sealed class HomePageLayoutTests
             var widthWithDrawer = dashboard.Bounds.Width;
 
             viewModel.IsInspectorOpen = false;
-            window.GetLayoutManager().ExecuteLayoutPass();
+            window.GetLayoutManager()!.ExecuteLayoutPass();
             var widthAfterClose = dashboard.Bounds.Width;
 
             Assert.True(

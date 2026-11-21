@@ -53,7 +53,8 @@ namespace Kryvnoq.Desktop.ViewModels
         {
             "Newest first", "ID low to high", "ID high to low", "Title A to Z", "Title Z to A",
             "Severity low to high", "Severity high to low", "Status A to Z", "Status Z to A",
-            "Host A to Z", "Host Z to A"
+            "Host A to Z", "Host Z to A", "CVE A to Z", "CVE Z to A",
+            "Plugin ID low to high", "Plugin ID high to low"
         };
         public List<string> Priority { get; } = new() { "All", "Severe", "High", "Medium", "Low", "Info", "Unknown" };
         public List<string> Status { get; } = new() { "Active", "Remediated", "False Positive", "Accepted Risk", "Resolved", "All" };
@@ -67,7 +68,7 @@ namespace Kryvnoq.Desktop.ViewModels
         // Ticket list defaults
         [ObservableProperty] private string _defaultSort = "Newest first";
         [ObservableProperty] private string _defaultPriorityFilter = "All";
-        [ObservableProperty] private string _defaultStatusFilter = "Active";
+        [ObservableProperty] private string _defaultStatusFilter = "All";
 
         // Chat assistant
         [ObservableProperty] private bool _chatAssistantEnabled = true;
@@ -299,7 +300,7 @@ namespace Kryvnoq.Desktop.ViewModels
             SelectedDensity = "Comfortable";
             DefaultSort = "Newest first";
             DefaultPriorityFilter = "All";
-            DefaultStatusFilter = "Active";
+            DefaultStatusFilter = "All";
             ChatAssistantEnabled = true;
             ChatUsesSelectedVulnerability = true;
             SelectedDifficulty = "Beginner";

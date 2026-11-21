@@ -35,6 +35,25 @@ public sealed class ControllerTests
     }
 
     [Fact]
+    public async Task DashboardSupportsCveAndPluginIdentifierSorts()
+    {
+        using var database = new SqliteTestDatabase();
+        database.Context.Vulnerabilities.AddRange(
+            Finding("host-1", "High", "Active", "20", "CVE-2024-2000"),
+            Finding("host-2", "High", "Active", "10", "CVE-2024-1000"));
+        await database.Context.SaveChangesAsync();
+        var controller = new DashboardController(database.Context, null!);
+
+        var cveResult = Assert.IsType<OkObjectResult>(await controller.GetSummary(status: "All", sort: "cve-asc"));
+        var cveItems = JsonSerializer.SerializeToElement(cveResult.Value).GetProperty("Vulnerabilities").EnumerateArray().ToArray();
+        Assert.Equal(new[] { "CVE-2024-1000", "CVE-2024-2000" }, cveItems.Select(item => item.GetProperty("CVE").GetString()).ToArray());
+
+        var pluginResult = Assert.IsType<OkObjectResult>(await controller.GetSummary(status: "All", sort: "plugin-desc"));
+        var pluginItems = JsonSerializer.SerializeToElement(pluginResult.Value).GetProperty("Vulnerabilities").EnumerateArray().ToArray();
+        Assert.Equal(new[] { "20", "10" }, pluginItems.Select(item => item.GetProperty("PluginId").GetString()).ToArray());
+    }
+
+    [Fact]
     public async Task VulnerabilityDispositionUpdateCanonicalizesStatusAndSavesTriageNote()
     {
         using var database = new SqliteTestDatabase();
@@ -89,10 +108,13 @@ public sealed class ControllerTests
         Assert.Empty(await database.Context.Tutorials.ToListAsync());
     }
 
-    private static Vulnerability Finding(string host, string severity, string status)
+    private static Vulnerability Finding(
+        string host,
+        string severity,
+        string status,
+        string pluginId = "100",
+        string cve = "CVE-2024-1111")
     {
-        const string pluginId = "100";
-        const string cve = "CVE-2024-1111";
         return new Vulnerability
         {
             Host = host,

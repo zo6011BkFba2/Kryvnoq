@@ -32,7 +32,45 @@ public sealed class ViewModelTests
         await refresh;
 
         Assert.True(oldRequest.CancellationToken.IsCancellationRequested);
-        Assert.Contains("status=Active", currentRequest.Url);
+        Assert.Contains("status=All", currentRequest.Url);
+    }
+
+    [Fact]
+    public async Task SavingNonActiveDispositionKeepsFindingSelectedAndVisible()
+    {
+        using var userData = new TemporaryUserData();
+        var saved = 0;
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/api/dashboard/summary" => FakeApiHandler.JsonResponse(DashboardWithFinding(
+                    Volatile.Read(ref saved) == 0 ? "Active" : "Remediated")),
+                "/api/vulnerabilities/1/status" when request.Method == HttpMethod.Put =>
+                    SaveAndRespond(() => Interlocked.Exchange(ref saved, 1)),
+                "/api/tutorials" => FakeApiHandler.JsonResponse("{\"tutorials\":[],\"matchNotice\":null}"),
+                _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+            }));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        Assert.Equal("All", settings.DefaultStatusFilter);
+        settings.DefaultStatusFilter = "Active";
+        var viewModel = new HomePageViewModel(api, settings, localDataDirectory: userData.Root);
+        await WaitUntilAsync(() => !viewModel.IsBusy && viewModel.Tickets.Count == 1);
+
+        viewModel.SelectedTicket = viewModel.Tickets[0];
+        viewModel.SelectedDisposition = "Remediated";
+        await viewModel.SaveTriageCommand.ExecuteAsync(null);
+        await WaitUntilAsync(() => !viewModel.IsBusy);
+
+        var refresh = await ReadRequestUntilAsync(handler, request =>
+            request.Method == HttpMethod.Get && request.Url.StartsWith("/api/dashboard/summary", StringComparison.Ordinal) &&
+            request.Url.Contains("status=All", StringComparison.Ordinal));
+        Assert.Contains("status=All", refresh.Url);
+        Assert.Single(viewModel.Tickets);
+        Assert.Equal("Remediated", viewModel.Tickets[0].Status);
+        Assert.Equal(viewModel.Tickets[0].Id, viewModel.SelectedTicket?.Id);
+        Assert.True(viewModel.IsInspectorOpen);
+        Assert.Contains("filter changed to All", viewModel.StatusMessage, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -315,6 +353,16 @@ public sealed class ViewModelTests
     {
         BaseAddress = new Uri("http://localhost/")
     });
+
+    private static HttpResponseMessage SaveAndRespond(Action save)
+    {
+        save();
+        return new HttpResponseMessage(System.Net.HttpStatusCode.NoContent);
+    }
+
+    private static string DashboardWithFinding(string status) => $$"""
+        {"vulnerabilities":[{"id":1,"pluginId":"42","pluginName":"SQL injection","cve":"CVE-2026-1234","severity":"High","status":"{{status}}","host":"training-host"}],"counts":{"severe":0,"high":1,"medium":0,"low":0,"info":0,"unknown":0,"total":1},"page":1,"pageSize":50,"filteredCount":1}
+        """;
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {

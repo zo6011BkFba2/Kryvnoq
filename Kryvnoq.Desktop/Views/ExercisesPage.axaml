@@ -64,7 +64,9 @@
 		<TextBlock Text="Learn &amp; Practice" FontSize="22" FontWeight="SemiBold"/>
 		<TextBlock Text="Study a guide, then apply it to a realistic scenario." Classes="muted" FontSize="12"/>
 	  </StackPanel>
-		<Button Grid.Column="1" Content="Manage Content ▾" AutomationProperties.Name="Manage training content">
+		<Button Grid.Column="1" ToolTip.Tip="Add, edit, import, export, or delete training modules"
+				AutomationProperties.Name="Manage training content">
+		  <Button.Content><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="M4,5 L20,5 L20,17 L13,17 L9,21 L9,17 L4,17 Z M8,9 L16,9 M8,13 L14,13" Width="15" Height="15" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Manage Content ▾"/></StackPanel></Button.Content>
 		<Button.Flyout>
 		  <MenuFlyout Placement="BottomEdgeAlignedRight">
 			<MenuItem Header="Add Module" Command="{Binding BeginAddModuleCommand}"/>
@@ -101,9 +103,11 @@
 		<Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
 		  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
 			<TextBlock Text="Training modules" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
-			<Button Grid.Column="1" Classes="moduleSort" Content="{Binding ModuleSortButtonText}"
+			<Button Grid.Column="1" Classes="moduleSort" ToolTip.Tip="Sort training modules by name"
 					Command="{Binding ToggleModuleSortCommand}"
-					AutomationProperties.Name="{Binding ModuleSortAccessibilityText}"/>
+					AutomationProperties.Name="{Binding ModuleSortAccessibilityText}">
+			  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M8,4 L8,20 M5,7 L8,4 L11,7 M16,20 L16,4 M13,17 L16,20 L19,17" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="{Binding ModuleSortButtonText}"/></StackPanel>
+			</Button>
 		  </Grid>
 		  <StackPanel Grid.Row="1" Spacing="4">
 			<TextBlock Text="{Binding TutorialManagementStatus}" Classes="muted" FontSize="12"
@@ -215,9 +219,13 @@
 					   AutomationProperties.Name="Correct answer explanation"/>
 			  </StackPanel>
 			  <StackPanel Orientation="Horizontal" Spacing="8">
-				<Button Content="Save module" Command="{Binding SaveModuleCommand}"
-						IsEnabled="{Binding !IsManagementBusy}"/>
-				<Button Content="Cancel" Command="{Binding CancelModuleEditorCommand}"/>
+				<Button Command="{Binding SaveModuleCommand}" IsEnabled="{Binding !IsManagementBusy}"
+						ToolTip.Tip="Save this training module">
+				  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M5,3 L17,3 L21,7 L21,21 L3,21 L3,3 Z M7,3 L7,9 L16,9 L16,3 M7,21 L7,13 L17,13 L17,21" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Save module"/></StackPanel>
+				</Button>
+				<Button Command="{Binding CancelModuleEditorCommand}" ToolTip.Tip="Discard edits and close the module editor">
+				  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M6,6 L18,18 M18,6 L6,18" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Cancel"/></StackPanel>
+				</Button>
 			  </StackPanel>
 			</StackPanel>
 		  </Border>
@@ -227,9 +235,13 @@
 			  <TextBlock Text="Delete this training module (including its guide and linked exercise)? This cannot be undone."
 						 TextWrapping="Wrap"/>
 			  <StackPanel Orientation="Horizontal" Spacing="8">
-				<Button Content="Delete module" Command="{Binding ConfirmDeleteSelectedCommand}"
-						IsEnabled="{Binding !IsManagementBusy}"/>
-				<Button Content="Cancel" Command="{Binding CancelDeleteSelectedCommand}"/>
+				<Button Command="{Binding ConfirmDeleteSelectedCommand}" IsEnabled="{Binding !IsManagementBusy}"
+						ToolTip.Tip="Permanently delete the selected module and its linked content">
+				  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M5,7 L19,7 M10,11 L10,17 M14,11 L14,17 M6,7 L7,20 L17,20 L18,7 M9,7 L9,4 L15,4 L15,7" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Delete module"/></StackPanel>
+				</Button>
+				<Button Command="{Binding CancelDeleteSelectedCommand}" ToolTip.Tip="Keep the selected module">
+				  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M6,6 L18,18 M18,6 L6,18" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Cancel"/></StackPanel>
+				</Button>
 			  </StackPanel>
 			</StackPanel>
 		  </Border>
@@ -310,10 +322,14 @@
 						 AutomationProperties.Name="Answer feedback"/>
 			  <TextBlock Text="{Binding ProgressMessage}" Classes="muted" TextWrapping="Wrap"/>
 			  <StackPanel Orientation="Horizontal" Spacing="8">
-				<Button Content="Check answer" Command="{Binding CheckAnswerCommand}"
-						IsEnabled="{Binding CanCheckAnswer}"/>
-				<Button Content="Try Again" Command="{Binding RetryAnswerCommand}"
-						IsVisible="{Binding CanRetryAnswer}"/>
+				<Button Command="{Binding CheckAnswerCommand}" IsEnabled="{Binding CanCheckAnswer}"
+						ToolTip.Tip="Check your selected answer">
+				  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M5,12 L10,17 L20,7" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Check answer"/></StackPanel>
+				</Button>
+				<Button Command="{Binding RetryAnswerCommand}" IsVisible="{Binding CanRetryAnswer}"
+						ToolTip.Tip="Start another attempt with options reshuffled">
+				  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M17.65,6.35 A8,8 0 1 0 19.8,14 L17.65,13.3 A5.8,5.8 0 1 1 16.1,7.9 L13,11 L21,11 L21,3 Z" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Try Again"/></StackPanel>
+				</Button>
 			  </StackPanel>
 			</StackPanel>
 		  </Border>
