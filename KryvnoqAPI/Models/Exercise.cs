@@ -33,6 +33,12 @@ public sealed class Exercise
     [Required]
     public string Explanation { get; set; } = "";
 
+    [Required]
+    [MaxLength(32)]
+    public string ExerciseType { get; set; } = "SingleChoice";
+
+    public string? ArtifactContent { get; set; }
+
     public int? TutorialId { get; set; }
     public Tutorial? Tutorial { get; set; }
 }

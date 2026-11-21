@@ -48,6 +48,7 @@ public partial class HomePageViewModel : ViewModelBase
     public List<string> Dispositions { get; } = ["Active", "Remediated", "False Positive", "Accepted Risk", "Resolved"];
     // MainViewModel handles this event because only it owns both page view models and tab navigation.
     public event Action<Ticket>? ViewRelatedTutorialsRequested;
+    public event Action<int>? GeneratedTrainingModule;
 
     [ObservableProperty]
     private string _searchText = "";
@@ -122,6 +123,12 @@ public partial class HomePageViewModel : ViewModelBase
     private string _relatedLearningPreviewError = "";
 
     [ObservableProperty]
+    private bool _isGeneratingRelatedModule;
+
+    [ObservableProperty]
+    private string _relatedModuleGenerationMessage = "";
+
+    [ObservableProperty]
     private int _page = 1;
 
     [ObservableProperty]
@@ -178,6 +185,9 @@ public partial class HomePageViewModel : ViewModelBase
     public bool HasRelatedLearningPreview => RelatedLearningTutorial is not null;
     public string RelatedLearningExerciseTitle => RelatedLearningTutorial?.LinkedExercises.FirstOrDefault()?.Title
         ?? "No connected exercise yet";
+    public bool IsRelatedLearningAiGenerateVisible => HasSelectedTicket && !IsRelatedLearningPreviewLoading &&
+        RelatedLearningTutorial?.MatchType is not ("Direct CVE Match" or "Category Match") && !IsGeneratingRelatedModule;
+    public bool HasRelatedModuleGenerationMessage => !string.IsNullOrWhiteSpace(RelatedModuleGenerationMessage);
     public string IdSortLabel => GetSortLabel("ID", "id");
     public string VulnerabilitySortLabel => GetSortLabel("Vulnerability", "title");
     public string SeveritySortLabel => GetSortLabel("Severity", "severity");
@@ -298,11 +308,19 @@ public partial class HomePageViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(HasRelatedLearningPreview));
         OnPropertyChanged(nameof(RelatedLearningExerciseTitle));
+        OnPropertyChanged(nameof(IsRelatedLearningAiGenerateVisible));
     }
     partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(CanInteract));
     partial void OnIsChatBusyChanged(bool value) => OnPropertyChanged(nameof(CanSendChat));
     partial void OnChatInputChanged(string value) => OnPropertyChanged(nameof(CanSendChat));
-    partial void OnHasSelectedTicketChanged(bool value) => OnPropertyChanged(nameof(NoSelectedTicket));
+    partial void OnHasSelectedTicketChanged(bool value)
+    {
+        OnPropertyChanged(nameof(NoSelectedTicket));
+        OnPropertyChanged(nameof(IsRelatedLearningAiGenerateVisible));
+    }
+    partial void OnIsRelatedLearningPreviewLoadingChanged(bool value) => OnPropertyChanged(nameof(IsRelatedLearningAiGenerateVisible));
+    partial void OnIsGeneratingRelatedModuleChanged(bool value) => OnPropertyChanged(nameof(IsRelatedLearningAiGenerateVisible));
+    partial void OnRelatedModuleGenerationMessageChanged(string value) => OnPropertyChanged(nameof(HasRelatedModuleGenerationMessage));
 
     private void OnDataCleared(object? sender, EventArgs e)
     {
@@ -536,6 +554,38 @@ public partial class HomePageViewModel : ViewModelBase
 
         IsInspectorOpen = false;
         ViewRelatedTutorialsRequested?.Invoke(ticket);
+    }
+
+    [RelayCommand]
+    private async Task GenerateRelatedModuleWithAiAsync()
+    {
+        if (InspectedTicket is not { } ticket || !int.TryParse(ticket.Id, out var vulnerabilityId) || IsGeneratingRelatedModule)
+            return;
+
+        IsGeneratingRelatedModule = true;
+        RelatedModuleGenerationMessage = "Generating a finding-specific learning module locally...";
+        try
+        {
+            var topic = string.Join(" — ", new[] { ticket.Title, ticket.Cve, ticket.PluginId }
+                .Where(value => !string.IsNullOrWhiteSpace(value)));
+            var difficulty = ticket.Priority?.ToLowerInvariant() switch
+            {
+                "critical" or "severe" => "Advanced",
+                "high" => "Intermediate",
+                _ => "Beginner"
+            };
+            var tutorialId = await _apiClient.GenerateTrainingModuleAsync(topic, difficulty, vulnerabilityId);
+            RelatedModuleGenerationMessage = "Module generated and saved.";
+            GeneratedTrainingModule?.Invoke(tutorialId);
+        }
+        catch (Exception ex)
+        {
+            RelatedModuleGenerationMessage = $"Could not generate module: {ex.Message}";
+        }
+        finally
+        {
+            IsGeneratingRelatedModule = false;
+        }
     }
 
     private async Task LoadRelatedLearningPreviewAsync(Ticket? ticket)

@@ -43,6 +43,47 @@ public sealed class ExercisesController : ControllerBase
         return Ok(exercises.Select(ToDto).ToList());
     }
 
+    [HttpGet("export")]
+    public async Task<IActionResult> ExportExercises(
+        [FromQuery] string format = "json",
+        CancellationToken cancellationToken = default)
+    {
+        var exercises = await _db.Exercises.AsNoTracking().Include(exercise => exercise.Tutorial)
+            .OrderBy(exercise => exercise.Title).ToListAsync(cancellationToken);
+        var records = exercises.Select(exercise => new ExerciseContentRequest
+        {
+            Id = exercise.Id,
+            Title = exercise.Title,
+            Difficulty = exercise.Difficulty,
+            Scenario = exercise.Scenario,
+            Question = exercise.Question,
+            Options = JsonSerializer.Deserialize<List<ExerciseOption>>(exercise.OptionsJson, JsonOptions) ?? [],
+            CorrectAnswer = exercise.CorrectAnswer,
+            Hint = exercise.Hint,
+            Explanation = exercise.Explanation,
+            ExerciseType = exercise.ExerciseType,
+            ArtifactContent = exercise.ArtifactContent,
+            TutorialId = exercise.TutorialId,
+            TutorialTitle = exercise.Tutorial?.Title
+        }).ToList();
+
+        if (string.Equals(format, "json", StringComparison.OrdinalIgnoreCase))
+            return File(JsonSerializer.SerializeToUtf8Bytes(records, JsonOptions), "application/json", "kryvnoq-exercises.json");
+        if (!string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { error = "Format must be json or csv." });
+
+        var headers = new[] { "Id", "Title", "Difficulty", "Scenario", "Question", "OptionsJson", "CorrectAnswer", "Hint", "Explanation", "ExerciseType", "ArtifactContent", "TutorialId", "TutorialTitle" };
+        var lines = new List<string> { string.Join(',', headers) };
+        lines.AddRange(records.Select(exercise => string.Join(',', new[]
+        {
+            exercise.Id, exercise.Title, exercise.Difficulty, exercise.Scenario, exercise.Question,
+            JsonSerializer.Serialize(exercise.Options, JsonOptions), exercise.CorrectAnswer, exercise.Hint,
+            exercise.Explanation, exercise.ExerciseType, exercise.ArtifactContent,
+            exercise.TutorialId?.ToString(System.Globalization.CultureInfo.InvariantCulture), exercise.TutorialTitle
+        }.Select(EscapeCsv))));
+        return File(Encoding.UTF8.GetBytes(string.Join("\r\n", lines)), "text/csv", "kryvnoq-exercises.csv");
+    }
+
     // The form is convenient, but all invariants are enforced here for clients that post directly to the API.
     [HttpPost]
     public async Task<IActionResult> CreateExercise(
@@ -90,6 +131,8 @@ public sealed class ExercisesController : ControllerBase
         exercise.Question = request.Question!.Trim();
         exercise.OptionsJson = JsonSerializer.Serialize(request.Options, JsonOptions);
         exercise.CorrectAnswer = request.CorrectAnswer!.Trim();
+        exercise.ExerciseType = NormalizeExerciseType(request.ExerciseType);
+        exercise.ArtifactContent = Normalize(request.ArtifactContent);
         exercise.Hint = Normalize(request.Hint);
         exercise.Explanation = request.Explanation!.Trim();
         exercise.Tutorial = tutorial;
@@ -117,6 +160,8 @@ public sealed class ExercisesController : ControllerBase
                 "correctAnswer": "A safe response",
                 "hint": "Review the evidence and the expected control.",
                 "explanation": "Explain why the safest option is correct.",
+                "exerciseType": "SingleChoice",
+                "artifactContent": null,
                 "tutorialTitle": "A05: Example tutorial"
               }
             ]
@@ -220,7 +265,9 @@ public sealed class ExercisesController : ControllerBase
         exercise.Hint ?? "",
         exercise.Explanation,
         exercise.TutorialId,
-        exercise.Tutorial?.Title);
+        exercise.Tutorial?.Title,
+        exercise.ExerciseType,
+        exercise.ArtifactContent);
 
     private static Exercise ToEntity(ExerciseContentRequest request, Tutorial? tutorial) => new()
     {
@@ -233,6 +280,8 @@ public sealed class ExercisesController : ControllerBase
         CorrectAnswer = request.CorrectAnswer!.Trim(),
         Hint = Normalize(request.Hint),
         Explanation = request.Explanation!.Trim(),
+        ExerciseType = NormalizeExerciseType(request.ExerciseType),
+        ArtifactContent = Normalize(request.ArtifactContent),
         Tutorial = tutorial,
         TutorialId = tutorial?.ID
     };
@@ -289,6 +338,8 @@ public sealed class ExercisesController : ControllerBase
             return "Explanation is required and must be 10000 characters or fewer.";
         if (request.Hint?.Length > 5000)
             return "Hint must be 5000 characters or fewer.";
+        if (request.ArtifactContent?.Length > 100000)
+            return "ArtifactContent must be 100000 characters or fewer.";
         if (request.Id?.Length > 100)
             return "ID must be 100 characters or fewer.";
         if (request.Options is not { Count: >= 2 and <= 12 })
@@ -298,13 +349,41 @@ public sealed class ExercisesController : ControllerBase
             return "Every option needs answer text (up to 2000 characters) and feedback (up to 5000 characters).";
         if (request.Options.Select(option => option.Text.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != request.Options.Count)
             return "Answer option text must be unique.";
-        if (!request.Options.Any(option => string.Equals(
-                option.Text.Trim(), request.CorrectAnswer.Trim(), StringComparison.Ordinal)))
+        var type = NormalizeExerciseType(request.ExerciseType);
+        if (!TrainingCatalogSeedData.ExerciseTypes.Contains(type, StringComparer.OrdinalIgnoreCase))
+            return "ExerciseType must be SingleChoice, MultiSelect, OrderedSteps, or ArtifactAnalysis.";
+        var answers = request.CorrectAnswer.Split(" || ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (type == "MultiSelect")
+        {
+            if (answers.Length < 2 || answers.Distinct(StringComparer.Ordinal).Count() != answers.Length ||
+                answers.Any(answer => !request.Options.Any(option => string.Equals(option.Text.Trim(), answer, StringComparison.Ordinal))))
+                return "MultiSelect CorrectAnswer must contain at least two exact option texts separated by ' || '.";
+        }
+        else if (type == "OrderedSteps")
+        {
+            if (answers.Length != request.Options.Count ||
+                !answers.SequenceEqual(request.Options.Select(option => option.Text.Trim()), StringComparer.Ordinal))
+                return "OrderedSteps CorrectAnswer must list every option in the correct order, separated by ' || '.";
+        }
+        else if (answers.Length != 1 || !request.Options.Any(option => string.Equals(
+                     option.Text.Trim(), request.CorrectAnswer.Trim(), StringComparison.Ordinal)))
             return "CorrectAnswer must exactly match one option's text.";
+
+        if (type == "ArtifactAnalysis" && string.IsNullOrWhiteSpace(request.ArtifactContent))
+            return "ArtifactAnalysis exercises require ArtifactContent.";
         return null;
     }
 
+    private static string NormalizeExerciseType(string? type)
+    {
+        var value = string.IsNullOrWhiteSpace(type) ? "SingleChoice" : type.Trim();
+        return TrainingCatalogSeedData.ExerciseTypes.FirstOrDefault(allowed =>
+            string.Equals(allowed, value, StringComparison.OrdinalIgnoreCase)) ?? value;
+    }
+
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string EscapeCsv(string? value) => $"\"{(value ?? "").Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
 
     private static List<ExerciseContentRequest> ParseCsv(string csv)
     {
@@ -353,6 +432,8 @@ public sealed class ExercisesController : ControllerBase
                 CorrectAnswer = Read(row, "CorrectAnswer"),
                 Hint = Read(row, "Hint"),
                 Explanation = Read(row, "Explanation"),
+                ExerciseType = NormalizeExerciseType(Read(row, "ExerciseType")),
+                ArtifactContent = Read(row, "ArtifactContent"),
                 TutorialId = ParseTutorialId(Read(row, "TutorialId"), rowIndex + 1),
                 TutorialTitle = Read(row, "TutorialTitle")
             });
@@ -381,7 +462,9 @@ public sealed class ExercisesController : ControllerBase
         string Hint,
         string Explanation,
         int? TutorialId,
-        string? RelatedTutorialTitle);
+        string? RelatedTutorialTitle,
+        string ExerciseType,
+        string? ArtifactContent);
 
     // Used by both create and import endpoints to prevent divergent validation between the two authoring paths.
     public sealed class ExerciseContentRequest
@@ -395,6 +478,8 @@ public sealed class ExercisesController : ControllerBase
         public string? CorrectAnswer { get; set; }
         public string? Hint { get; set; }
         public string? Explanation { get; set; }
+        public string? ExerciseType { get; set; } = "SingleChoice";
+        public string? ArtifactContent { get; set; }
         public int? TutorialId { get; set; }
         public string? TutorialTitle { get; set; }
     }

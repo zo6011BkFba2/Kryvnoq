@@ -16,10 +16,92 @@ public sealed class TutorialsController : ControllerBase
     private const long MaximumImportBytes = 5 * 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly AppDbContext _db;
+    private readonly IOllamaTutorService? _tutor;
 
-    public TutorialsController(AppDbContext db)
+    public TutorialsController(AppDbContext db, IOllamaTutorService? tutor = null)
     {
         _db = db;
+        _tutor = tutor;
+    }
+
+    [HttpPost("generate-module")]
+    public async Task<IActionResult> GenerateTrainingModule(
+        [FromBody] GenerateModuleRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (_tutor is null)
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "AI module generation is unavailable." });
+        if (string.IsNullOrWhiteSpace(request.Topic) || request.Topic.Trim().Length > 500)
+            return BadRequest(new { error = "Topic is required and must be 500 characters or fewer." });
+        if (!string.IsNullOrWhiteSpace(request.Difficulty) &&
+            !new[] { "Beginner", "Intermediate", "Advanced" }.Contains(request.Difficulty.Trim(), StringComparer.OrdinalIgnoreCase))
+            return BadRequest(new { error = "Difficulty must be Beginner, Intermediate, or Advanced." });
+
+        Vulnerability? vulnerability = null;
+        if (request.VulnerabilityId is int vulnerabilityId)
+        {
+            if (vulnerabilityId <= 0)
+                return BadRequest(new { error = "VulnerabilityId must be a positive integer." });
+            vulnerability = await _db.Vulnerabilities.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.ID == vulnerabilityId, cancellationToken);
+            if (vulnerability is null)
+                return NotFound(new { error = "The selected vulnerability was not found." });
+        }
+
+        try
+        {
+            var existingTitles = await _db.Tutorials.AsNoTracking()
+                .Where(tutorial => tutorial.Title != null)
+                .Select(tutorial => tutorial.Title!)
+                .ToListAsync(cancellationToken);
+            var catalog = await _tutor.GenerateTrainingModuleAsync(
+                request.Topic.Trim(),
+                vulnerability,
+                existingTitles,
+                request.Difficulty,
+                cancellationToken);
+
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+            var seedTutorial = catalog.Tutorials!.Single();
+            var tutorial = new Tutorial
+            {
+                Title = seedTutorial.Title,
+                Description = seedTutorial.Description,
+                StepByStepInstructions = seedTutorial.StepByStepInstructions,
+                RelationalTags = seedTutorial.RelationalTags
+            };
+            _db.Tutorials.Add(tutorial);
+            await _db.SaveChangesAsync(cancellationToken);
+
+            var exercises = catalog.Exercises!.Select(exercise => new Exercise
+            {
+                Id = exercise.Id!,
+                Title = exercise.Title!,
+                Difficulty = exercise.Difficulty!,
+                Scenario = exercise.Scenario!,
+                Question = exercise.Question!,
+                OptionsJson = TrainingCatalogSeedData.SerializeOptions(exercise.Options!),
+                CorrectAnswer = exercise.CorrectAnswer!,
+                Hint = exercise.Hint,
+                Explanation = exercise.Explanation!,
+                ExerciseType = exercise.ExerciseType ?? "SingleChoice",
+                ArtifactContent = exercise.ArtifactContent,
+                TutorialId = tutorial.ID
+            }).ToList();
+            _db.Exercises.AddRange(exercises);
+            await _db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return CreatedAtAction(nameof(GetTutorial), new { id = tutorial.ID }, new
+            {
+                tutorialId = tutorial.ID,
+                tutorial,
+                exercises
+            });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway, new { error = ex.Message });
+        }
     }
 
     // Validate at the server boundary as well as in the UI because bulk imports and other clients bypass the form.
@@ -36,6 +118,13 @@ public sealed class TutorialsController : ControllerBase
         _db.Tutorials.Add(tutorial);
         await _db.SaveChangesAsync(cancellationToken);
         return Created($"/api/tutorials/{tutorial.ID}", tutorial);
+    }
+
+    public sealed class GenerateModuleRequest
+    {
+        public string? Topic { get; set; }
+        public int? VulnerabilityId { get; set; }
+        public string? Difficulty { get; set; }
     }
 
     [HttpPut("{id:int}")]

@@ -12,7 +12,7 @@ Kryvnoq is a local-first desktop workspace for vulnerability triage and security
 
 - Preview and import Nessus `.nessus`, `.xml`, and `.csv` scan files. Imports are deduplicated by host, plugin ID, and CVE.
 - Search, filter, and sort findings by severity, title, CVE, plugin ID, host, or status. Inspect description, scan evidence, and vendor remediation as separate fields; add triage dispositions and analyst notes.
-- Open related OWASP reference guides and connected exercises in the unified **Learn & Practice** workspace. Modules can contain a guide, an exercise, or both.
+- Open OWASP Top 10:2025 reference guides and practical SOC analyst exercises in the unified **Learn & Practice** workspace. Exercise formats include single choice, multi-select, ordered response steps, and artifact/log analysis.
 - Author modules; import validated JSON/CSV training packs; download templates; delete selected modules or clear the training catalog.
 - Optionally chat with a locally running Ollama model. The selected finding's context can be included when enabled in Settings.
 - Export findings to CSV, download a SQLite backup, clear findings, or reset exercise progress.
@@ -66,7 +66,7 @@ Ollama is not included and remains optional. The release binaries are not code-s
 
 By default, the API database is `%LOCALAPPDATA%\Kryvnoq\API\app.db` on Windows, or `LocalApplicationData/Kryvnoq/API/app.db` on other platforms. `ConnectionStrings:DefaultConnection` can override the default.
 
-At startup the API creates the SQLite schema, applies the supported schema initializer for older databases, and seeds the built-in A01–A10 OWASP guides and linked exercises when their tables are empty. Existing training content is preserved. If an older checkout has an `app.db` beside the API and there is no user-data database yet, Kryvnoq copies it with SQLite's backup API (including committed WAL data) and leaves the original in place.
+At startup the API creates the SQLite schema, adds `ExerciseType` and `ArtifactContent` to older exercise tables without losing rows, and seeds the editable OWASP Top 10:2025 and SOC analyst curriculum when the training tables are empty. Starter data is in `KryvnoqAPI\SeedData\training-catalog.json`; the API copies it beside its output executable when building or publishing. It contains `tutorials` and linked `exercises` arrays. Existing training content is preserved, so editing the JSON does not overwrite an existing database; use the Development-only **Reset Training Catalog to Defaults** action to reload the edited file. If an older checkout has an `app.db` beside the API and there is no user-data database yet, Kryvnoq copies it with SQLite's backup API (including committed WAL data) and leaves the original in place.
 
 Back up the database before upgrading or using destructive tools. For a disposable incompatible local database only, stop the API and remove the specific user-data `app.db` file to recreate it. Legacy `Mitigation` values are not migrated to `Remediation`, because earlier versions could store evidence or descriptions in that field.
 
@@ -102,7 +102,7 @@ Tutorial JSON is an array; `title` is required. `description`, `stepByStepInstru
 ]
 ```
 
-Exercise JSON is an array. Required fields: `title`, `difficulty` (`Beginner`, `Intermediate`, or `Advanced`), `scenario`, `question`, `options`, `correctAnswer`, and `explanation`. Each option has `text` and `feedback`; provide at least two unique options, and make `correctAnswer` exactly match an option's text. `id` and `hint` are optional. Link to a guide using numeric `tutorialId` or an unambiguous exact `tutorialTitle`:
+Exercise JSON is an array. Required fields: `title`, `difficulty` (`Beginner`, `Intermediate`, or `Advanced`), `scenario`, `question`, `options`, `correctAnswer`, and `explanation`. Each option has `text` and `feedback`; provide at least two unique options. `exerciseType` is optional and defaults to `SingleChoice`; supported values are `SingleChoice`, `MultiSelect`, `OrderedSteps`, and `ArtifactAnalysis`. For `SingleChoice` and `ArtifactAnalysis`, `correctAnswer` exactly matches one option. For `MultiSelect`, it contains at least two exact option texts separated by ` || `. For `OrderedSteps`, list all options in the correct order and use the same ` || ` separator. `ArtifactAnalysis` requires `artifactContent`, which should be sanitized training evidence rather than live secrets. `id` and `hint` are optional. Link to a guide using numeric `tutorialId` or an unambiguous exact `tutorialTitle`:
 
 ```json
 [
@@ -117,6 +117,8 @@ Exercise JSON is an array. Required fields: `title`, `difficulty` (`Beginner`, `
       { "text": "Concatenate raw input", "feedback": "Raw concatenation can let input alter query syntax." }
     ],
     "correctAnswer": "Use parameters",
+    "exerciseType": "SingleChoice",
+    "artifactContent": null,
     "hint": "Treat user input as data, not executable syntax.",
     "explanation": "Parameterized APIs separate data from instructions.",
     "tutorialTitle": "A05: Prevent injection flaws"
@@ -124,7 +126,9 @@ Exercise JSON is an array. Required fields: `title`, `difficulty` (`Beginner`, `
 ]
 ```
 
-CSV headers are case-insensitive. Tutorial CSV requires `Title`; `Description`, `StepByStepInstructions`, and `RelationalTags` are optional. Exercise CSV requires `Title`, `Difficulty`, `Scenario`, `Question`, `OptionsJson`, `CorrectAnswer`, and `Explanation`; `Id`, `Hint`, `TutorialId`, and `TutorialTitle` are optional. `OptionsJson` uses the JSON option format and standard CSV quoting.
+CSV headers are case-insensitive. Tutorial CSV requires `Title`; `Description`, `StepByStepInstructions`, and `RelationalTags` are optional. Exercise CSV requires `Title`, `Difficulty`, `Scenario`, `Question`, `OptionsJson`, `CorrectAnswer`, and `Explanation`; `Id`, `Hint`, `ExerciseType`, `ArtifactContent`, `TutorialId`, and `TutorialTitle` are optional. `OptionsJson` uses the JSON option format and standard CSV quoting. Exercises can be exported from **Manage Content** in either JSON or CSV format.
+
+**Generate with AI** uses the configured local Ollama model to create a guide and two linked exercises. Generated content is saved to the local training database and should be reviewed before use. From a finding's Related Learning panel, generation includes that finding's description, scan evidence, and vendor remediation as untrusted context. The prompt avoids existing guide titles; generation requires Ollama to be running with the configured model available.
 
 ## Optional local AI tutor
 

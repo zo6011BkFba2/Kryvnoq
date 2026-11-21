@@ -12,6 +12,7 @@
   <ItemGroup>
     <None Include="Kryvnoq.csproj" />
     <None Include="Kryvnoq.csproj.user" />
+    <None Update="SeedData\training-catalog.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

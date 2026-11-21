@@ -24,14 +24,18 @@ public sealed class DevToolsControllerTests
         var controller = CreateController(database.Context, "Development");
 
         var result = await controller.ResetTrainingCatalog(CancellationToken.None);
+        var catalog = await TrainingCatalogSeedData.LoadAsync();
 
         Assert.True(result is OkObjectResult, System.Text.Json.JsonSerializer.Serialize((result as ObjectResult)?.Value));
         var tutorials = await database.Context.Tutorials.OrderBy(item => item.ID).ToListAsync();
-        Assert.Equal(10, tutorials.Count);
-        Assert.Equal(Enumerable.Range(1, 10), tutorials.Select(item => item.ID));
+        Assert.Equal(catalog.Tutorials!.Count, tutorials.Count);
+        Assert.Equal(Enumerable.Range(1, catalog.Tutorials.Count), tutorials.Select(item => item.ID));
         var exercises = await database.Context.Exercises.Include(item => item.Tutorial).ToListAsync();
-        Assert.Equal(10, exercises.Count);
+        Assert.Equal(catalog.Exercises!.Count, exercises.Count);
         Assert.All(exercises, exercise => Assert.NotNull(exercise.TutorialId));
+        Assert.All(exercises, exercise => Assert.Equal(
+            catalog.Exercises.Single(seed => seed.Id == exercise.Id).TutorialTitle,
+            exercise.Tutorial!.Title));
         Assert.Equal(1, await database.Context.Vulnerabilities.CountAsync());
     }
 

@@ -18,6 +18,44 @@ namespace Kryvnoq.Desktop.Views
             InitializeComponent();
         }
 
+        private async void OnExportExercisesJsonClick(object? sender, RoutedEventArgs e) =>
+            await ExportExercisesAsync("json");
+
+        private async void OnExportExercisesCsvClick(object? sender, RoutedEventArgs e) =>
+            await ExportExercisesAsync("csv");
+
+        private async Task ExportExercisesAsync(string format)
+        {
+            if (DataContext is not ExercisesPageViewModel viewModel)
+                return;
+
+            try
+            {
+                var topLevel = TopLevel.GetTopLevel(this);
+                if (topLevel is null)
+                    return;
+
+                var extension = format == "csv" ? "csv" : "json";
+                var destination = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+                {
+                    Title = "Export exercise catalog",
+                    SuggestedFileName = $"kryvnoq-exercises.{extension}",
+                    FileTypeChoices = [new FilePickerFileType($"{extension.ToUpperInvariant()} file") { Patterns = [$"*.{extension}"] }]
+                });
+                if (destination is null)
+                    return;
+
+                var content = await viewModel.ExportExercisesAsync(format);
+                await using var stream = await destination.OpenWriteAsync();
+                await stream.WriteAsync(content);
+                viewModel.ProgressMessage = "Exercise catalog exported.";
+            }
+            catch (Exception ex)
+            {
+                viewModel.ErrorMessage = $"Could not export exercises: {ex.Message}";
+            }
+        }
+
         private async void OnImportModuleContentClick(object? sender, RoutedEventArgs e)
         {
             if (DataContext is not ExercisesPageViewModel viewModel)

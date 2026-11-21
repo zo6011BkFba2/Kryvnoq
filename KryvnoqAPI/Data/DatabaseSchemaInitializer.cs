@@ -72,6 +72,8 @@ public static class DatabaseSchemaInitializer
                         "CorrectAnswer" TEXT NOT NULL,
                         "Hint" TEXT NULL,
                         "Explanation" TEXT NOT NULL,
+                        "ExerciseType" TEXT NOT NULL DEFAULT 'SingleChoice',
+                        "ArtifactContent" TEXT NULL,
                         "TutorialId" INTEGER NULL REFERENCES "Tutorials" ("ID") ON DELETE SET NULL
                     );
                     """;
@@ -91,6 +93,20 @@ public static class DatabaseSchemaInitializer
             {
                 await using var command = connection.CreateCommand();
                 command.CommandText = "ALTER TABLE \"Exercises\" ADD COLUMN \"TutorialId\" INTEGER NULL REFERENCES \"Tutorials\" (\"ID\") ON DELETE SET NULL;";
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            if (!exerciseColumns.Contains("ExerciseType"))
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = "ALTER TABLE \"Exercises\" ADD COLUMN \"ExerciseType\" TEXT NOT NULL DEFAULT 'SingleChoice';";
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            if (!exerciseColumns.Contains("ArtifactContent"))
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = "ALTER TABLE \"Exercises\" ADD COLUMN \"ArtifactContent\" TEXT NULL;";
                 await command.ExecuteNonQueryAsync(cancellationToken);
             }
 

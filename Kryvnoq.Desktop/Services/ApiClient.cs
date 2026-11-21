@@ -158,8 +158,27 @@ public sealed class ApiClient
             Hint = exercise.Hint,
             Explanation = exercise.Explanation,
             TutorialId = exercise.TutorialId,
-            TutorialTitle = exercise.RelatedTutorialTitle
+            TutorialTitle = exercise.RelatedTutorialTitle,
+            ExerciseType = exercise.ExerciseType,
+            ArtifactContent = exercise.ArtifactContent
         }, cancellationToken);
+    }
+
+    public async Task<int> GenerateTrainingModuleAsync(
+        string topic,
+        string difficulty,
+        int? vulnerabilityId = null,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PostAsJsonAsync("api/tutorials/generate-module", new GenerateModuleRequest
+        {
+            Topic = topic,
+            Difficulty = difficulty,
+            VulnerabilityId = vulnerabilityId
+        }, JsonOptions, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var result = await response.Content.ReadFromJsonAsync<GenerateModuleResponse>(JsonOptions, cancellationToken);
+        return result?.TutorialId ?? throw new InvalidOperationException("The API returned no generated tutorial ID.");
     }
 
     public async Task CreateExerciseAsync(ExerciseContentRequest exercise, CancellationToken cancellationToken = default)
@@ -189,6 +208,9 @@ public sealed class ApiClient
     // Keep import templates server-owned to prevent frontend docs and validation rules drifting apart.
     public Task<byte[]> DownloadExerciseImportTemplateAsync(CancellationToken cancellationToken = default) =>
         DownloadFileAsync("api/exercises/import-template", cancellationToken);
+
+    public Task<byte[]> ExportExercisesAsync(string format, CancellationToken cancellationToken = default) =>
+        DownloadFileAsync($"api/exercises/export?format={Uri.EscapeDataString(format)}", cancellationToken);
 
     // Read SSE incrementally so the tutor panel can render text as it arrives instead of waiting for generation to finish.
     public async IAsyncEnumerable<string> StreamChatAsync(
@@ -454,8 +476,22 @@ public sealed class ApiClient
         public string CorrectAnswer { get; set; } = "";
         public string Hint { get; set; } = "";
         public string Explanation { get; set; } = "";
+        public string ExerciseType { get; set; } = "SingleChoice";
+        public string? ArtifactContent { get; set; }
         public int? TutorialId { get; set; }
         public string? TutorialTitle { get; set; }
+    }
+
+    private sealed class GenerateModuleRequest
+    {
+        public string Topic { get; set; } = "";
+        public string Difficulty { get; set; } = "Intermediate";
+        public int? VulnerabilityId { get; set; }
+    }
+
+    private sealed class GenerateModuleResponse
+    {
+        public int TutorialId { get; set; }
     }
 
     public sealed class DevToolsCounts

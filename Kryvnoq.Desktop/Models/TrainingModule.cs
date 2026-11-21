@@ -20,6 +20,7 @@ public sealed record TrainingModule(
     public bool HasExercises => Exercises.Count > 0;
     public bool HasMultipleExercises => Exercises.Count > 1;
     public string CompletionMarker => IsCompleted ? "✓" : "";
+    public string ExerciseCountText => Exercises.Count == 1 ? "1 exercise" : $"{Exercises.Count} exercises";
     public string MatchBadge => MatchType is "Direct CVE Match" or "Category Match" ? MatchType : "";
     public bool HasMatchBadge => !string.IsNullOrWhiteSpace(MatchBadge);
 }

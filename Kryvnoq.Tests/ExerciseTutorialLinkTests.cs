@@ -12,6 +12,75 @@ namespace Kryvnoq.Tests;
 public sealed class ExerciseTutorialLinkTests
 {
     [Fact]
+    public async Task StarterTrainingCatalogLoadsFromTheExternalJsonFile()
+    {
+        var catalog = await TrainingCatalogSeedData.LoadAsync();
+
+        var tutorials = catalog.Tutorials!;
+        var exercises = catalog.Exercises!;
+        Assert.True(tutorials.Count > 10);
+        Assert.True(exercises.Count >= tutorials.Count);
+        Assert.All(Enumerable.Range(1, 10), category => Assert.Contains(tutorials, tutorial =>
+            tutorial.RelationalTags!.Split(',', StringSplitOptions.TrimEntries).Contains($"A{category:00}", StringComparer.OrdinalIgnoreCase)));
+        Assert.Contains(tutorials, tutorial => tutorial.RelationalTags!.Contains("SOC-01", StringComparison.Ordinal));
+        Assert.Equal(exercises.Count, exercises.Select(item => item.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Contains(new[] { "SingleChoice", "MultiSelect", "OrderedSteps", "ArtifactAnalysis" }, type =>
+            exercises.Any(exercise => exercise.ExerciseType == type));
+        Assert.Contains(exercises, exercise => exercise.Difficulty == "Beginner");
+        Assert.Contains(exercises, exercise => exercise.Difficulty == "Intermediate");
+        Assert.Contains(exercises, exercise => exercise.Difficulty == "Advanced");
+        Assert.All(exercises, exercise => Assert.All(exercise.Options!, option => Assert.False(string.IsNullOrWhiteSpace(option.Feedback))));
+    }
+
+    [Fact]
+    public async Task MultiSelectOrderedAndArtifactExercisesValidateAndPersistTheirTypes()
+    {
+        using var database = new SqliteTestDatabase();
+        var controller = new ExercisesController(database.Context);
+        var requests = new[]
+        {
+            new ExercisesController.ExerciseContentRequest
+            {
+                Id = "MULTI", Title = "Triage signals", Difficulty = "Intermediate", Scenario = "Review signals.",
+                Question = "Select all that apply.", Options = [new("Signal one", "Relevant."), new("Signal two", "Relevant."), new("Noise", "Not enough evidence.")],
+                CorrectAnswer = "Signal one || Signal two", Explanation = "Use corroborating signals.", ExerciseType = "MultiSelect"
+            },
+            new ExercisesController.ExerciseContentRequest
+            {
+                Id = "ORDER", Title = "Response sequence", Difficulty = "Advanced", Scenario = "Respond safely.",
+                Question = "Order steps.", Options = [new("Validate", "Confirm context."), new("Contain", "Limit impact.")],
+                CorrectAnswer = "Validate || Contain", Explanation = "Validate before containment.", ExerciseType = "OrderedSteps"
+            },
+            new ExercisesController.ExerciseContentRequest
+            {
+                Id = "ARTIFACT", Title = "Read a log", Difficulty = "Beginner", Scenario = "Inspect the event.",
+                Question = "What should be correlated?", Options = [new("Request ID", "Connects related records."), new("Color", "Not reliable evidence.")],
+                CorrectAnswer = "Request ID", Explanation = "Correlate source records.", ExerciseType = "ArtifactAnalysis", ArtifactContent = "request_id=abc"
+            }
+        };
+
+        foreach (var request in requests)
+            Assert.IsType<Microsoft.AspNetCore.Mvc.CreatedResult>(await controller.CreateExercise(request, CancellationToken.None));
+
+        var saved = await database.Context.Exercises.OrderBy(item => item.Id).ToListAsync();
+        Assert.Equal(new[] { "ARTIFACT", "MULTI", "ORDER" }, saved.Select(item => item.Id));
+        Assert.Equal("ArtifactAnalysis", saved[0].ExerciseType);
+        Assert.Equal("request_id=abc", saved[0].ArtifactContent);
+        Assert.Equal("MultiSelect", saved[1].ExerciseType);
+        Assert.Equal("OrderedSteps", saved[2].ExerciseType);
+
+        var missingArtifact = new ExercisesController.ExerciseContentRequest
+        {
+            Id = "NO-ARTIFACT", Title = "Missing artifact", Difficulty = "Beginner", Scenario = "Scenario.",
+            Question = "Question?", Options = [new("A", "Feedback A"), new("B", "Feedback B")],
+            CorrectAnswer = "A", Explanation = "Explanation.", ExerciseType = "ArtifactAnalysis"
+        };
+        Assert.IsType<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>(
+            await controller.CreateExercise(missingArtifact, CancellationToken.None));
+        Assert.Equal(3, await database.Context.Exercises.CountAsync());
+    }
+
+    [Fact]
     public async Task StarterExercisesLinkToTheirMatchingSeededOwaspTutorials()
     {
         using var database = new SqliteTestDatabase();
@@ -21,14 +90,19 @@ public sealed class ExerciseTutorialLinkTests
         var tutorials = await database.Context.Tutorials.ToListAsync();
         var exercises = await database.Context.Exercises.Include(item => item.Tutorial).ToListAsync();
 
-        Assert.Equal(10, exercises.Count);
+        var seed = await TrainingCatalogSeedData.LoadAsync();
+        var expectedTutorialByExercise = seed.Exercises!.ToDictionary(item => item.Id!, item => item.TutorialTitle!, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(seed.Exercises.Count, exercises.Count);
         foreach (var exercise in exercises)
         {
             Assert.NotNull(exercise.TutorialId);
-            Assert.Contains(exercise.Id, exercise.Tutorial!.RelationalTags!, StringComparison.Ordinal);
-            Assert.StartsWith(exercise.Id, exercise.Tutorial.Title!, StringComparison.Ordinal);
+            Assert.Equal(expectedTutorialByExercise[exercise.Id], exercise.Tutorial!.Title);
+            Assert.Contains(exercise.ExerciseType, TrainingCatalogSeedData.ExerciseTypes);
+            Assert.All(System.Text.Json.JsonSerializer.Deserialize<List<ExerciseOption>>(
+                exercise.OptionsJson, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!, option =>
+                Assert.False(string.IsNullOrWhiteSpace(option.Feedback)));
         }
-        Assert.Equal(10, tutorials.Count);
+        Assert.Equal(seed.Tutorials!.Count, tutorials.Count);
     }
 
     [Fact]
@@ -206,6 +280,8 @@ public sealed class ExerciseTutorialLinkTests
                     "Scenario" TEXT NOT NULL, "Question" TEXT NOT NULL, "OptionsJson" TEXT NOT NULL,
                     "CorrectAnswer" TEXT NOT NULL, "Hint" TEXT NULL, "Explanation" TEXT NOT NULL
                 );
+                INSERT INTO "Exercises" ("Id", "Title", "Difficulty", "Scenario", "Question", "OptionsJson", "CorrectAnswer", "Explanation")
+                VALUES ('legacy-exercise', 'Legacy', 'Beginner', 'Scenario', 'Question', '[]', 'Safe', 'Explanation');
                 """;
             await command.ExecuteNonQueryAsync();
         }
@@ -226,6 +302,16 @@ public sealed class ExerciseTutorialLinkTests
 
         var foreignKey = await ReadExerciseTutorialForeignKeyAsync(connection);
         Assert.Contains("TutorialId", exerciseColumns);
+        Assert.Contains("ExerciseType", exerciseColumns);
+        Assert.Contains("ArtifactContent", exerciseColumns);
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT \"ExerciseType\", \"ArtifactContent\" FROM \"Exercises\" WHERE \"Id\" = 'legacy-exercise';";
+            await using var reader = await command.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal("SingleChoice", reader.GetString(0));
+            Assert.True(reader.IsDBNull(1));
+        }
         Assert.Equal("Tutorials", foreignKey.Table);
         Assert.Equal("ID", foreignKey.PrincipalColumn);
         Assert.Equal("SET NULL", foreignKey.OnDelete);

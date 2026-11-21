@@ -23,6 +23,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
     public InfomationPageViewModel TutorialCatalog { get; }
     private readonly HashSet<string> _completedExerciseIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _previousCorrectOptionIndexes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _previousAttemptOrders = new(StringComparer.OrdinalIgnoreCase);
     private List<ExerciseDefinition> _allExercises = [];
     private bool _isRelatedLearningMode;
     private bool _selectFirstRelatedModule;
@@ -38,21 +39,41 @@ public partial class ExercisesPageViewModel : ViewModelBase
     public ObservableCollection<TrainingModule> TrainingModules { get; } = [];
     public ObservableCollection<PracticeExerciseChoice> PracticeExerciseChoices { get; } = [];
     // Correctness is checked by answer text, so reordering never couples learning logic to a display index.
-    public ObservableCollection<ExerciseOption> AttemptOptions { get; } = [];
+    public ObservableCollection<AttemptOption> AttemptOptions { get; } = [];
+    public ObservableCollection<string> ExerciseTypes { get; } = ["SingleChoice", "MultiSelect", "OrderedSteps", "ArtifactAnalysis"];
     public bool IsExercisesEmpty => TrainingModules.Count == 0;
     public string ProgressText => $"{_completedExerciseIds.Count} of {_allExercises.Count} exercises completed";
+    public string ModuleCountText => $"{TrainingModules.Count} modules";
     public double ProgressPercent => _allExercises.Count == 0 ? 0 : (double)_completedExerciseIds.Count / _allExercises.Count * 100;
     public bool ShowHints => _settings.ShowHints;
     public string HintText => SelectedExercise?.Hint ?? string.Empty;
     public bool HasSelectedExercise => SelectedExercise is not null;
     public bool IsSelectedExerciseCompleted => SelectedExercise is not null && _completedExerciseIds.Contains(SelectedExercise.Id);
-    public bool CanCheckAnswer => SelectedExercise is not null && !IsSelectedExerciseCompleted && SelectedAnswer is not null;
+    public bool CanCheckAnswer => SelectedExercise is not null && !IsSelectedExerciseCompleted &&
+        (SelectedExercise.ExerciseType == "MultiSelect"
+            ? AttemptOptions.Any(option => option.IsSelected)
+            : SelectedExercise.ExerciseType == "OrderedSteps" || SelectedAnswer is not null);
     public bool CanRetryAnswer => IsAnswerIncorrect && !IsSelectedExerciseCompleted;
     public string CompletionText => IsSelectedExerciseCompleted ? "Completed" : "Not completed";
+    public bool HasAnswerFeedback => !string.IsNullOrWhiteSpace(AnswerFeedback);
+    public bool HasGeneratorError => !string.IsNullOrWhiteSpace(GeneratorErrorMessage);
+    public bool IsNewArtifactAnalysis => NewExerciseType == "ArtifactAnalysis";
     public bool CanDeleteExercise => SelectedExercise is not null;
     public bool HasSelectedModule => SelectedModule is not null;
     public bool HasSelectedTutorial => SelectedModule?.HasTutorial == true;
     public bool HasSelectedModuleExercises => SelectedModule?.HasExercises == true;
+    public bool IsMultiSelect => SelectedExercise?.ExerciseType == "MultiSelect";
+    public bool IsOrderedSteps => SelectedExercise?.ExerciseType == "OrderedSteps";
+    public bool HasArtifactContent => !string.IsNullOrWhiteSpace(SelectedExercise?.ArtifactContent);
+    public bool IsSingleChoiceOrArtifact => SelectedExercise?.ExerciseType is "SingleChoice" or "ArtifactAnalysis";
+    public string ExerciseTypeLabel => SelectedExercise?.ExerciseType switch
+    {
+        "MultiSelect" => "Multi-select",
+        "OrderedSteps" => "Ordered steps",
+        "ArtifactAnalysis" => "Artifact analysis",
+        _ => "Single choice"
+    };
+    public string MasteryPercentText => $"{ProgressPercent:0}%";
     public bool CanEditSelectedModule => SelectedModule is not null;
     public string ModuleEditorTitle => IsEditingModule ? "Edit training module" : "Add training module";
     public string ModuleSortButtonText => SortModulesAscending ? "Title ↑" : "Title ↓";
@@ -84,7 +105,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
     private ExerciseDefinition? _selectedExercise;
 
     [ObservableProperty]
-    private ExerciseOption? _selectedAnswer;
+    private AttemptOption? _selectedAnswer;
 
     [ObservableProperty]
     private bool _sortModulesAscending = true;
@@ -125,6 +146,8 @@ public partial class ExercisesPageViewModel : ViewModelBase
     [ObservableProperty] private string _errorMessage = "";
     [ObservableProperty] private string _newExerciseTitle = "";
     [ObservableProperty] private string _newExerciseDifficulty = "Beginner";
+    [ObservableProperty] private string _newExerciseType = "SingleChoice";
+    [ObservableProperty] private string _newArtifactContent = "";
     [ObservableProperty] private string _newExerciseScenario = "";
     [ObservableProperty] private string _newExerciseQuestion = "";
     [ObservableProperty] private string _newOptionOne = "";
@@ -136,6 +159,13 @@ public partial class ExercisesPageViewModel : ViewModelBase
     [ObservableProperty] private string _newCorrectAnswer = "";
     [ObservableProperty] private string _newExerciseHint = "";
     [ObservableProperty] private string _newExerciseExplanation = "";
+    [ObservableProperty] private bool _isGeneratorOpen;
+    [ObservableProperty] private string _generatorTopic = "";
+    [ObservableProperty] private string _generatorDifficulty = "Intermediate";
+    [ObservableProperty] private bool _isGeneratingModule;
+    [ObservableProperty] private string _generatorErrorMessage = "";
+
+    public bool CanGenerateModule => !IsGeneratingModule && !string.IsNullOrWhiteSpace(GeneratorTopic);
 
     // Designer and standalone callers can use default wiring; the app shell injects its shared client instead.
     public ExercisesPageViewModel(SettingsPageViewModel settings) : this(ApiClient.CreateDefault(), settings)
@@ -177,6 +207,11 @@ public partial class ExercisesPageViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanCheckAnswer));
         OnPropertyChanged(nameof(CanRetryAnswer));
         OnPropertyChanged(nameof(CanDeleteExercise));
+        OnPropertyChanged(nameof(IsMultiSelect));
+        OnPropertyChanged(nameof(IsOrderedSteps));
+        OnPropertyChanged(nameof(HasArtifactContent));
+        OnPropertyChanged(nameof(IsSingleChoiceOrArtifact));
+        OnPropertyChanged(nameof(ExerciseTypeLabel));
         RefreshPracticeExerciseChoices();
     }
 
@@ -201,6 +236,14 @@ public partial class ExercisesPageViewModel : ViewModelBase
         await LoadExercisesAsync();
     }
 
+    public async Task ReloadAndSelectModuleAsync(int tutorialId)
+    {
+        _isRelatedLearningMode = false;
+        await TutorialCatalog.RefreshAllTutorialsAsync();
+        await LoadExercisesAsync();
+        SelectModuleByTutorialId(tutorialId);
+    }
+
     partial void OnSortModulesAscendingChanged(bool value)
     {
         OnPropertyChanged(nameof(ModuleSortButtonText));
@@ -209,8 +252,10 @@ public partial class ExercisesPageViewModel : ViewModelBase
 
     partial void OnIsEditingModuleChanged(bool value) => OnPropertyChanged(nameof(ModuleEditorTitle));
 
-    partial void OnSelectedAnswerChanged(ExerciseOption? value) => OnPropertyChanged(nameof(CanCheckAnswer));
+    partial void OnSelectedAnswerChanged(AttemptOption? value) => OnPropertyChanged(nameof(CanCheckAnswer));
     partial void OnIsAnswerIncorrectChanged(bool value) => OnPropertyChanged(nameof(CanRetryAnswer));
+    partial void OnGeneratorTopicChanged(string value) => OnPropertyChanged(nameof(CanGenerateModule));
+    partial void OnIsGeneratingModuleChanged(bool value) => OnPropertyChanged(nameof(CanGenerateModule));
 
     // Wrong answers remain retryable and show their own explanation; only the correct answer completes the exercise.
     [RelayCommand]
@@ -219,15 +264,23 @@ public partial class ExercisesPageViewModel : ViewModelBase
         if (!CanCheckAnswer || SelectedExercise is not { } exercise)
             return;
 
-        if (SelectedAnswer is not null &&
-            string.Equals(SelectedAnswer.Text, exercise.CorrectAnswer, StringComparison.Ordinal))
+        var correctAnswers = exercise.CorrectAnswer.Split(" || ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var isCorrect = exercise.ExerciseType switch
+        {
+            "MultiSelect" => AttemptOptions.Where(option => option.IsSelected).Select(option => option.Text)
+                .ToHashSet(StringComparer.Ordinal).SetEquals(correctAnswers),
+            "OrderedSteps" => AttemptOptions.Select(option => option.Text).SequenceEqual(correctAnswers, StringComparer.Ordinal),
+            _ => SelectedAnswer is not null && string.Equals(SelectedAnswer.Text, exercise.CorrectAnswer, StringComparison.Ordinal)
+        };
+        if (isCorrect)
         {
             IsAnswerIncorrect = false;
             _completedExerciseIds.Add(exercise.Id);
-            AnswerFeedback = $"Correct. {exercise.Explanation}";
+            AnswerFeedback = FormatAnswerFeedback(exercise, true, correctAnswers);
             SaveProgress();
             OnPropertyChanged(nameof(ProgressText));
             OnPropertyChanged(nameof(ProgressPercent));
+            OnPropertyChanged(nameof(MasteryPercentText));
             OnPropertyChanged(nameof(IsSelectedExerciseCompleted));
             OnPropertyChanged(nameof(CompletionText));
             OnPropertyChanged(nameof(CanCheckAnswer));
@@ -236,8 +289,20 @@ public partial class ExercisesPageViewModel : ViewModelBase
         else
         {
             IsAnswerIncorrect = true;
-            AnswerFeedback = SelectedAnswer?.Feedback ?? "Choose an answer to see its feedback.";
+            AnswerFeedback = FormatAnswerFeedback(exercise, false, correctAnswers);
         }
+    }
+
+    private string FormatAnswerFeedback(ExerciseDefinition exercise, bool isCorrect, IReadOnlyCollection<string> correctAnswers)
+    {
+        var lines = AttemptOptions.Select(option =>
+        {
+            var isExpected = correctAnswers.Contains(option.Text, StringComparer.Ordinal);
+            var marker = isExpected ? "Expected" : "Not expected";
+            return $"{marker}: {option.Text} — {option.Feedback}";
+        });
+        var outcome = isCorrect ? "Correct." : "Not quite. Review each choice and try again.";
+        return $"{outcome} {exercise.Explanation}{Environment.NewLine}{string.Join(Environment.NewLine, lines)}";
     }
 
     // Re-shuffle on retry so a learner cannot rely on remembered answer positions.
@@ -251,6 +316,60 @@ public partial class ExercisesPageViewModel : ViewModelBase
         AnswerFeedback = "";
         IsAnswerIncorrect = false;
         ShuffleOptions(SelectedExercise);
+    }
+
+    [RelayCommand]
+    private void MoveStepUp(AttemptOption? option)
+    {
+        var index = option is null ? -1 : AttemptOptions.IndexOf(option);
+        if (index > 0)
+        {
+            AttemptOptions.Move(index, index - 1);
+            UpdateStepNumbers();
+        }
+    }
+
+    [RelayCommand]
+    private void MoveStepDown(AttemptOption? option)
+    {
+        var index = option is null ? -1 : AttemptOptions.IndexOf(option);
+        if (index >= 0 && index < AttemptOptions.Count - 1)
+        {
+            AttemptOptions.Move(index, index + 1);
+            UpdateStepNumbers();
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleAiGenerator() => IsGeneratorOpen = !IsGeneratorOpen;
+
+    [RelayCommand]
+    private async Task GenerateModuleWithAiAsync()
+    {
+        if (!CanGenerateModule)
+            return;
+
+        IsGeneratingModule = true;
+        GeneratorErrorMessage = "";
+        try
+        {
+            var tutorialId = await _apiClient.GenerateTrainingModuleAsync(GeneratorTopic.Trim(), GeneratorDifficulty);
+            await TutorialCatalog.RefreshAllTutorialsAsync();
+            await LoadExercisesAsync();
+            SelectModuleByTutorialId(tutorialId);
+            GeneratorTopic = "";
+            IsGeneratorOpen = false;
+            ProgressMessage = "AI training module generated and saved.";
+        }
+        catch (Exception ex)
+        {
+            GeneratorErrorMessage = $"Could not generate module: {ex.Message}";
+        }
+        finally
+        {
+            IsGeneratingModule = false;
+            OnPropertyChanged(nameof(CanGenerateModule));
+        }
     }
 
     // Settings raises this command indirectly so progress reset is available from either page.
@@ -268,6 +387,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
         SaveProgress();
         OnPropertyChanged(nameof(ProgressText));
         OnPropertyChanged(nameof(ProgressPercent));
+        OnPropertyChanged(nameof(MasteryPercentText));
         OnPropertyChanged(nameof(IsSelectedExerciseCompleted));
         OnPropertyChanged(nameof(CompletionText));
         OnPropertyChanged(nameof(CanCheckAnswer));
@@ -396,6 +516,8 @@ public partial class ExercisesPageViewModel : ViewModelBase
         ModuleSummary = module.TutorialSummary ?? "";
         ModuleReferenceSteps = module.TutorialInstructions ?? "";
         NewExerciseDifficulty = SelectedExercise?.Difficulty ?? DifficultyLevels[0];
+        NewExerciseType = SelectedExercise?.ExerciseType ?? "SingleChoice";
+        NewArtifactContent = SelectedExercise?.ArtifactContent ?? "";
         NewExerciseScenario = SelectedExercise?.Scenario ?? "";
         NewExerciseQuestion = SelectedExercise?.Question ?? "";
         NewOptionOne = SelectedExercise?.Options.ElementAtOrDefault(0)?.Text ?? "";
@@ -434,6 +556,8 @@ public partial class ExercisesPageViewModel : ViewModelBase
         NewCorrectAnswer = "";
         NewExerciseHint = "";
         NewExerciseExplanation = "";
+        NewExerciseType = "SingleChoice";
+        NewArtifactContent = "";
     }
 
     [RelayCommand]
@@ -496,6 +620,8 @@ public partial class ExercisesPageViewModel : ViewModelBase
                     CorrectAnswer = NewCorrectAnswer.Trim(),
                     Hint = NewExerciseHint.Trim(),
                     Explanation = NewExerciseExplanation.Trim(),
+                    ExerciseType = NewExerciseType,
+                    ArtifactContent = string.IsNullOrWhiteSpace(NewArtifactContent) ? null : NewArtifactContent.Trim(),
                     TutorialId = IncludeGuide ? tutorialId : null
                 };
                 if (_editingExerciseId is { } existingExerciseId)
@@ -596,6 +722,8 @@ public partial class ExercisesPageViewModel : ViewModelBase
     // Use the server template so option-feedback and required-field rules stay aligned.
     public Task<byte[]> DownloadExerciseImportTemplateAsync() => _apiClient.DownloadExerciseImportTemplateAsync();
 
+    public Task<byte[]> ExportExercisesAsync(string format) => _apiClient.ExportExercisesAsync(format);
+
     private async Task LoadExercisesAsync()
     {
         var request = new CancellationTokenSource();
@@ -616,6 +744,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
             RefreshExercises();
             OnPropertyChanged(nameof(ProgressText));
             OnPropertyChanged(nameof(ProgressPercent));
+            OnPropertyChanged(nameof(MasteryPercentText));
             ProgressMessage = $"Loaded {_allExercises.Count} exercises.";
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
@@ -638,6 +767,8 @@ public partial class ExercisesPageViewModel : ViewModelBase
 
     private void ShuffleOptions(ExerciseDefinition? exercise)
     {
+        foreach (var option in AttemptOptions)
+            option.PropertyChanged -= OnAttemptOptionChanged;
         AttemptOptions.Clear();
         if (exercise is null)
             return;
@@ -650,9 +781,10 @@ public partial class ExercisesPageViewModel : ViewModelBase
             (shuffledOptions[index], shuffledOptions[swapIndex]) = (shuffledOptions[swapIndex], shuffledOptions[index]);
         }
 
-        var correctIndex = shuffledOptions.FindIndex(option =>
-            string.Equals(option.Text, exercise.CorrectAnswer, StringComparison.Ordinal));
-        if (_previousCorrectOptionIndexes.TryGetValue(exercise.Id, out var previousIndex) &&
+        var correctIndex = exercise.ExerciseType is "SingleChoice" or "ArtifactAnalysis"
+            ? shuffledOptions.FindIndex(option => string.Equals(option.Text, exercise.CorrectAnswer, StringComparison.Ordinal))
+            : -1;
+        if (correctIndex >= 0 && _previousCorrectOptionIndexes.TryGetValue(exercise.Id, out var previousIndex) &&
             shuffledOptions.Count > 1 && correctIndex == previousIndex)
         {
             // If randomness repeats the prior correct position, swap it to avoid a predictable answer slot across retries.
@@ -664,9 +796,45 @@ public partial class ExercisesPageViewModel : ViewModelBase
             correctIndex = swapIndex;
         }
 
-        _previousCorrectOptionIndexes[exercise.Id] = correctIndex;
         foreach (var option in shuffledOptions)
-            AttemptOptions.Add(option);
+        {
+            var attemptOption = new AttemptOption(option)
+            {
+                Position = AttemptOptions.Count + 1,
+                MoveUpCommand = MoveStepUpCommand,
+                MoveDownCommand = MoveStepDownCommand
+            };
+            attemptOption.PropertyChanged += OnAttemptOptionChanged;
+            AttemptOptions.Add(attemptOption);
+        }
+        var currentOrder = string.Join("\u001f", shuffledOptions.Select(option => option.Text));
+        if (_previousAttemptOrders.TryGetValue(exercise.Id, out var previousOrder) &&
+            string.Equals(currentOrder, previousOrder, StringComparison.Ordinal) && shuffledOptions.Count > 1)
+        {
+            shuffledOptions.Add(shuffledOptions[0]);
+            shuffledOptions.RemoveAt(0);
+            currentOrder = string.Join("\u001f", shuffledOptions.Select(option => option.Text));
+            if (exercise.ExerciseType is "SingleChoice" or "ArtifactAnalysis")
+                correctIndex = shuffledOptions.FindIndex(option => string.Equals(option.Text, exercise.CorrectAnswer, StringComparison.Ordinal));
+        }
+
+        _previousAttemptOrders[exercise.Id] = currentOrder;
+        if (correctIndex >= 0)
+            _previousCorrectOptionIndexes[exercise.Id] = correctIndex;
+        OnPropertyChanged(nameof(CanCheckAnswer));
+    }
+
+    private void UpdateStepNumbers()
+    {
+        for (var index = 0; index < AttemptOptions.Count; index++)
+            AttemptOptions[index].Position = index + 1;
+        OnPropertyChanged(nameof(CanCheckAnswer));
+    }
+
+    private void OnAttemptOptionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AttemptOption.IsSelected))
+            OnPropertyChanged(nameof(CanCheckAnswer));
     }
 
     private void RefreshExercises()
@@ -700,6 +868,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
             SelectedExercise = previousExercise;
 
         OnPropertyChanged(nameof(IsExercisesEmpty));
+        OnPropertyChanged(nameof(ModuleCountText));
         OnPropertyChanged(nameof(ProgressText));
         OnPropertyChanged(nameof(ProgressPercent));
         RefreshPracticeExerciseChoices();

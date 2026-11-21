@@ -256,7 +256,7 @@ public sealed class ViewModelTests
         var wrongOption = viewModel.AttemptOptions.First(option => option.Text == "Concatenate raw input");
         viewModel.SelectedAnswer = wrongOption;
         viewModel.CheckAnswerCommand.Execute(null);
-        Assert.Equal("Raw concatenation can turn input into executable query syntax.", viewModel.AnswerFeedback);
+        Assert.Contains("Raw concatenation can turn input into executable query syntax.", viewModel.AnswerFeedback);
 
         viewModel.RetryAnswerCommand.Execute(null);
         var nextCorrectIndex = viewModel.AttemptOptions.IndexOf(
@@ -270,6 +270,132 @@ public sealed class ViewModelTests
         Assert.Equal("Beginner", viewModel.NewExerciseDifficulty);
         Assert.True(viewModel.IncludeGuide);
         Assert.True(viewModel.IncludePractice);
+    }
+
+    [Fact]
+    public async Task MultiSelectOrderedAndArtifactExercisesEvaluateAndRetryCorrectly()
+    {
+        using var userData = new TemporaryUserData();
+        const string exercisesJson = """
+            [
+              {"id":"multi","title":"Select evidence","difficulty":"Intermediate","scenario":"Review signals.","question":"Select all that apply.","exerciseType":"MultiSelect","options":[{"text":"Event ID","feedback":"Correlates records."},{"text":"Asset owner","feedback":"Establishes scope."},{"text":"Guess","feedback":"Not evidence."}],"correctAnswer":"Event ID || Asset owner","explanation":"Use authoritative correlated evidence."},
+              {"id":"ordered","title":"Order response","difficulty":"Advanced","scenario":"Respond safely.","question":"Order the steps.","exerciseType":"OrderedSteps","options":[{"text":"Validate","feedback":"Confirm context."},{"text":"Scope","feedback":"Determine impact."},{"text":"Contain","feedback":"Limit impact."}],"correctAnswer":"Validate || Scope || Contain","explanation":"Validate before containment."},
+              {"id":"artifact","title":"Analyze event","difficulty":"Beginner","scenario":"Inspect the event.","question":"What should be correlated?","exerciseType":"ArtifactAnalysis","artifactContent":"request_id=abc","options":[{"text":"Request ID","feedback":"Connects records."},{"text":"Color","feedback":"Not reliable evidence."}],"correctAnswer":"Request ID","explanation":"Use the request ID to correlate records."}
+            ]
+            """;
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath.EndsWith("/exercises", StringComparison.Ordinal)
+                ? FakeApiHandler.JsonResponse(exercisesJson)
+                : FakeApiHandler.JsonResponse("{\"tutorials\":[],\"matchNotice\":null}")));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        var information = new InfomationPageViewModel(api, Path.Combine(userData.Root, "notes.txt"));
+        var viewModel = new ExercisesPageViewModel(api, settings, information, userData.Root);
+        await WaitUntilAsync(() => !viewModel.IsLoading && viewModel.TrainingModules.Count == 3);
+
+        viewModel.SelectedModule = viewModel.TrainingModules.Single(module => module.Key == "exercise:multi");
+        viewModel.AttemptOptions.Single(option => option.Text == "Event ID").IsSelected = true;
+        viewModel.CheckAnswerCommand.Execute(null);
+        Assert.True(viewModel.IsAnswerIncorrect);
+        Assert.Contains("Asset owner", viewModel.AnswerFeedback);
+        Assert.False(viewModel.IsSelectedExerciseCompleted);
+
+        viewModel.RetryAnswerCommand.Execute(null);
+        viewModel.AttemptOptions.Single(option => option.Text == "Event ID").IsSelected = true;
+        viewModel.AttemptOptions.Single(option => option.Text == "Asset owner").IsSelected = true;
+        viewModel.CheckAnswerCommand.Execute(null);
+        Assert.True(viewModel.IsSelectedExerciseCompleted);
+
+        viewModel.SelectedModule = viewModel.TrainingModules.Single(module => module.Key == "exercise:ordered");
+        var firstAttemptOrder = string.Join("|", viewModel.AttemptOptions.Select(option => option.Text));
+        if (viewModel.AttemptOptions.Select(option => option.Text).SequenceEqual(["Validate", "Scope", "Contain"]))
+            viewModel.AttemptOptions.Move(0, 2);
+        viewModel.CheckAnswerCommand.Execute(null);
+        Assert.True(viewModel.IsAnswerIncorrect);
+        viewModel.RetryAnswerCommand.Execute(null);
+        Assert.NotEqual(firstAttemptOrder, string.Join("|", viewModel.AttemptOptions.Select(option => option.Text)));
+        var expectedOrder = new[] { "Validate", "Scope", "Contain" };
+        for (var index = 0; index < expectedOrder.Length; index++)
+        {
+            var currentIndex = viewModel.AttemptOptions.IndexOf(viewModel.AttemptOptions.Single(option => option.Text == expectedOrder[index]));
+            while (currentIndex > index)
+            {
+                viewModel.MoveStepUpCommand.Execute(viewModel.AttemptOptions[currentIndex]);
+                currentIndex--;
+            }
+        }
+        viewModel.CheckAnswerCommand.Execute(null);
+        Assert.True(viewModel.IsSelectedExerciseCompleted);
+
+        viewModel.SelectedModule = viewModel.TrainingModules.Single(module => module.Key == "exercise:artifact");
+        Assert.True(viewModel.HasArtifactContent);
+        viewModel.SelectedAnswer = viewModel.AttemptOptions.Single(option => option.Text == "Request ID");
+        viewModel.CheckAnswerCommand.Execute(null);
+        Assert.True(viewModel.IsSelectedExerciseCompleted);
+    }
+
+    [Fact]
+    public async Task GenerateModuleWithAiCommandAddsAndSelectsTheCreatedModule()
+    {
+        using var userData = new TemporaryUserData();
+        const string exercisesJson = """
+            [{"id":"generated-exercise","title":"Investigate a new alert","difficulty":"Intermediate","scenario":"A new alert arrives.","question":"What is next?","exerciseType":"SingleChoice","options":[{"text":"Correlate the event","feedback":"Uses authoritative telemetry."},{"text":"Guess","feedback":"Insufficient evidence."}],"correctAnswer":"Correlate the event","explanation":"Correlate first.","tutorialId":99,"relatedTutorialTitle":"Generated SOC guide"}]
+            """;
+        const string tutorialsJson = """
+            {"tutorials":[{"id":99,"title":"Generated SOC guide","description":"A focused guide.","stepByStepInstructions":"Validate, then correlate.","relationalTags":"SOC-GENERATED","linkedExercises":[{"id":"generated-exercise","title":"Investigate a new alert","difficulty":"Intermediate"}]}],"matchNotice":null}
+            """;
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            "/api/tutorials/generate-module" => FakeApiHandler.JsonResponse("{\"tutorialId\":99}"),
+            "/api/tutorials" => FakeApiHandler.JsonResponse(tutorialsJson),
+            "/api/exercises" => FakeApiHandler.JsonResponse(exercisesJson),
+            _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+        }));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        var information = new InfomationPageViewModel(api, Path.Combine(userData.Root, "notes.txt"));
+        var viewModel = new ExercisesPageViewModel(api, settings, information, userData.Root);
+        await WaitUntilAsync(() => !viewModel.IsLoading && !information.IsTutorialLoading);
+        viewModel.GeneratorTopic = "CVE alert validation";
+        viewModel.GeneratorDifficulty = "Advanced";
+
+        await viewModel.GenerateModuleWithAiCommand.ExecuteAsync(null);
+
+        var request = await ReadRequestUntilAsync(handler, item => item.Url.StartsWith("/api/tutorials/generate-module", StringComparison.Ordinal));
+        Assert.Contains("CVE alert validation", request.Body);
+        Assert.Contains("Advanced", request.Body);
+        Assert.Equal("tutorial:99", viewModel.SelectedModule?.Key);
+        Assert.Equal("generated-exercise", viewModel.SelectedExercise?.Id);
+        Assert.False(viewModel.IsGeneratorOpen);
+    }
+
+    [Fact]
+    public async Task HomeCanGenerateATrainingModuleForTheSelectedFinding()
+    {
+        using var userData = new TemporaryUserData();
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            "/api/dashboard/summary" => FakeApiHandler.JsonResponse(DashboardWithFinding("Active")),
+            "/api/tutorials" => FakeApiHandler.JsonResponse("{\"tutorials\":[],\"matchNotice\":\"No direct match\"}"),
+            "/api/tutorials/generate-module" => FakeApiHandler.JsonResponse("{\"tutorialId\":77}"),
+            _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+        }));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        var viewModel = new HomePageViewModel(api, settings, localDataDirectory: userData.Root);
+        await WaitUntilAsync(() => !viewModel.IsBusy && viewModel.Tickets.Count == 1);
+        viewModel.SelectedTicket = viewModel.Tickets[0];
+        await WaitUntilAsync(() => !viewModel.IsRelatedLearningPreviewLoading);
+        int? generatedTutorialId = null;
+        viewModel.GeneratedTrainingModule += id => generatedTutorialId = id;
+
+        await viewModel.GenerateRelatedModuleWithAiCommand.ExecuteAsync(null);
+
+        var request = await ReadRequestUntilAsync(handler, item => item.Url.StartsWith("/api/tutorials/generate-module", StringComparison.Ordinal));
+        Assert.Contains("CVE-2026-1234", request.Body);
+        Assert.Contains("\"vulnerabilityId\":1", request.Body);
+        Assert.Equal(77, generatedTutorialId);
+        Assert.Contains("Module generated and saved", viewModel.RelatedModuleGenerationMessage);
     }
 
     [Fact]

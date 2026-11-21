@@ -84,12 +84,17 @@
   </UserControl.Styles>
 
 	<Grid RowDefinitions="Auto,Auto,*" Margin="20,12,20,20" RowSpacing="12">
-	  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+		<Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" VerticalAlignment="Center">
 		<StackPanel Spacing="2" VerticalAlignment="Center">
 		<TextBlock Text="Learn &amp; Practice" FontSize="22" FontWeight="SemiBold"/>
 		<TextBlock Text="Study a guide, then apply it to a realistic scenario." Classes="muted" FontSize="12"/>
 	  </StackPanel>
-		<Button Grid.Column="1" ToolTip.Tip="Add, edit, import, export, or delete training modules"
+		<Button Grid.Column="1" Command="{Binding ToggleAiGeneratorCommand}"
+				ToolTip.Tip="Generate a new local AI learning module"
+				AutomationProperties.Name="Generate a training module with AI">
+		  <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="M12,2 L13.8,9.2 L21,11 L13.8,12.8 L12,20 L10.2,12.8 L3,11 L10.2,9.2 Z" Width="15" Height="15" Foreground="{DynamicResource AppFocusBrush}"/><TextBlock Text="Generate with AI"/></StackPanel>
+		</Button>
+		<Button Grid.Column="2" ToolTip.Tip="Add, edit, import, or delete training modules"
 				AutomationProperties.Name="Manage training content">
 		  <Button.Content><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="M4,5 L20,5 L20,17 L13,17 L9,21 L9,17 L4,17 Z M8,9 L16,9 M8,13 L14,13" Width="15" Height="15" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Manage Content ▾"/></StackPanel></Button.Content>
 		<Button.Flyout>
@@ -100,6 +105,9 @@
 			<Separator/>
 			<MenuItem Header="Import Module Content..." Click="OnImportModuleContentClick"/>
 			<MenuItem Header="Download Module Templates..." Click="OnDownloadModuleTemplatesClick"/>
+		  <Separator/>
+		  <MenuItem Header="Export Exercises as JSON..." Click="OnExportExercisesJsonClick"/>
+		  <MenuItem Header="Export Exercises as CSV..." Click="OnExportExercisesCsvClick"/>
 			<Separator/>
 			<MenuItem Header="Delete Module..." Command="{Binding RequestDeleteSelectedCommand}"
 					  IsEnabled="{Binding HasSelectedModule}"/>
@@ -107,7 +115,7 @@
 		</Button.Flyout>
 		</Button>
 	  </Grid>
-	  <Grid Grid.Row="1" ColumnDefinitions="130,*" ColumnSpacing="10" VerticalAlignment="Center">
+		<Grid Grid.Row="1" ColumnDefinitions="130,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
 		<ComboBox ItemsSource="{Binding DifficultyFilters}"
 				SelectedItem="{Binding SelectedDifficulty, Mode=TwoWay}"
 				AutomationProperties.Name="Filter learning modules by exercise difficulty"/>
@@ -116,9 +124,12 @@
 			   MinWidth="100" MaxWidth="560" Height="34" Padding="9,5"
 			   HorizontalAlignment="Stretch"
 			   AutomationProperties.Name="Search all learning guides and practice exercises"/>
+		<Border Grid.Column="2" Classes="badge" VerticalAlignment="Center">
+		  <TextBlock Text="{Binding ModuleCountText}" FontWeight="SemiBold"/>
+		</Border>
 	</Grid>
 
-	<Grid Grid.Row="2" ColumnDefinitions="300,*" ColumnSpacing="14">
+	<Grid Grid.Row="2" ColumnDefinitions="320,*" ColumnSpacing="14">
 	  <Border Classes="card">
 		<Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10">
 		  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
@@ -129,11 +140,17 @@
 			  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M8,4 L8,20 M5,7 L8,4 L11,7 M16,20 L16,4 M13,17 L16,20 L19,17" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="{Binding ModuleSortButtonText}"/></StackPanel>
 			</Button>
 		  </Grid>
-		  <StackPanel Grid.Row="1" Spacing="3">
-			<TextBlock Text="{Binding ProgressText}" Classes="muted" FontSize="12"/>
-			<ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}"
-						 AutomationProperties.Name="Exercise completion progress"/>
-		  </StackPanel>
+			<Border Grid.Row="1" Background="{DynamicResource AppInsetBrush}" CornerRadius="8" Padding="10">
+			<StackPanel Spacing="6">
+			  <Grid ColumnDefinitions="*,Auto">
+				<TextBlock Text="Mastery progress" FontWeight="SemiBold"/>
+				<Border Grid.Column="1" Classes="badge"><TextBlock Text="{Binding MasteryPercentText}" FontWeight="SemiBold"/></Border>
+			  </Grid>
+			  <TextBlock Text="{Binding ProgressText}" Classes="muted" FontSize="12"/>
+			  <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}"
+						   AutomationProperties.Name="Exercise completion progress"/>
+			</StackPanel>
+		  </Border>
 		  <StackPanel Grid.Row="2" Spacing="4" IsVisible="{Binding HasModuleStatusContent}">
 			<TextBlock Text="{Binding TutorialManagementStatus}" Classes="muted" FontSize="12"
 					   IsVisible="{Binding HasTutorialManagementStatus}"
@@ -171,6 +188,9 @@
 							  IsVisible="{Binding HasMatchBadge}">
 							<TextBlock Text="{Binding MatchBadge}" FontSize="{DynamicResource AppBadgeFontSize}" FontWeight="SemiBold"/>
 					  </Border>
+					  <Border Grid.Row="1" Grid.Column="2" Classes="badge" HorizontalAlignment="Right">
+						<TextBlock Text="{Binding ExerciseCountText}" FontSize="{DynamicResource AppBadgeFontSize}"/>
+					  </Border>
 					</Grid>
 				  </Border>
 				</DataTemplate>
@@ -182,6 +202,34 @@
 
 	  <ScrollViewer Grid.Column="1" AutomationProperties.Name="Selected learning module details">
 		<StackPanel Spacing="12">
+			<Border Classes="card" IsVisible="{Binding IsGeneratorOpen}">
+			<StackPanel Spacing="9">
+			  <TextBlock Text="Generate a learning module" FontSize="18" FontWeight="SemiBold"/>
+			  <TextBlock Text="Create a practical reference guide and two linked exercises with the local Ollama model. Review generated content before using it." Classes="muted" TextWrapping="Wrap"/>
+			  <TextBox Text="{Binding GeneratorTopic, Mode=TwoWay}" MaxLength="500"
+					   PlaceholderText="Topic, attack technique, or CVE"
+					   AutomationProperties.Name="Topic for AI training module generation"/>
+			  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+				<TextBlock Text="Difficulty" VerticalAlignment="Center"/>
+				<ComboBox Grid.Column="1" ItemsSource="{Binding DifficultyLevels}"
+						  SelectedItem="{Binding GeneratorDifficulty, Mode=TwoWay}"
+						  AutomationProperties.Name="Generated exercise difficulty"/>
+			  </Grid>
+			  <ProgressBar IsIndeterminate="True" Height="4" IsVisible="{Binding IsGeneratingModule}"
+						   AutomationProperties.Name="Generating training module"/>
+			  <TextBlock Text="{Binding GeneratorErrorMessage}" Foreground="{DynamicResource AppErrorBrush}"
+						 TextWrapping="Wrap" IsVisible="{Binding HasGeneratorError}"/>
+			  <StackPanel Orientation="Horizontal" Spacing="8">
+				<Button Command="{Binding GenerateModuleWithAiCommand}" IsEnabled="{Binding CanGenerateModule}">
+				  <TextBlock Text="Generate and add to catalog"/>
+				</Button>
+				<Button Command="{Binding ToggleAiGeneratorCommand}" IsEnabled="{Binding !IsGeneratingModule}">
+				  <TextBlock Text="Cancel"/>
+				</Button>
+			  </StackPanel>
+			</StackPanel>
+		  </Border>
+
 		  <Border Classes="card" IsVisible="{Binding IsModuleEditorOpen}">
 			<StackPanel Spacing="8">
 			  <TextBlock Text="{Binding ModuleEditorTitle}" FontSize="18" FontWeight="SemiBold"/>
@@ -214,6 +262,16 @@
 						  SelectedItem="{Binding NewExerciseDifficulty, Mode=TwoWay}"
 						  AutomationProperties.Name="Module exercise difficulty"/>
 			  </Grid>
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+				<TextBlock Text="Exercise type" VerticalAlignment="Center"/>
+				<ComboBox Grid.Column="1" ItemsSource="{Binding ExerciseTypes}"
+						  SelectedItem="{Binding NewExerciseType, Mode=TwoWay}"
+						  AutomationProperties.Name="Module exercise type"/>
+			  </Grid>
+			  <TextBox Text="{Binding NewArtifactContent, Mode=TwoWay}" AcceptsReturn="True"
+					   TextWrapping="NoWrap" MinHeight="80" IsVisible="{Binding IsNewArtifactAnalysis}"
+					   PlaceholderText="Technical artifact or sanitized log snippet"
+					   AutomationProperties.Name="Exercise technical artifact content"/>
 			  <TextBox Text="{Binding NewExerciseScenario, Mode=TwoWay}" AcceptsReturn="True"
 					   TextWrapping="Wrap" MinHeight="54" PlaceholderText="Scenario"
 					   AutomationProperties.Name="Exercise scenario"/>
@@ -238,7 +296,7 @@
 				  <TextBox Text="{Binding NewOptionThreeFeedback, Mode=TwoWay}" PlaceholderText="Why this choice is safe or unsafe"
 						   AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48"
 						   AutomationProperties.Name="Option three explanation"/>
-				  <TextBox Text="{Binding NewCorrectAnswer, Mode=TwoWay}" PlaceholderText="Correct answer (exact option text)"
+					<TextBox Text="{Binding NewCorrectAnswer, Mode=TwoWay}" PlaceholderText="Correct answer; separate multiple answers or ordered steps with ||"
 						   AutomationProperties.Name="Correct answer"/>
 				  <TextBox Text="{Binding NewExerciseHint, Mode=TwoWay}" PlaceholderText="Hint (optional)"
 						   AutomationProperties.Name="Exercise hint"/>
@@ -329,28 +387,76 @@
 				</ItemsControl.ItemTemplate>
 			  </ItemsControl>
 			  <TextBlock Text="{Binding SelectedExercise.Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-			  <TextBlock Text="{Binding SelectedExercise.Difficulty}" Classes="muted" FontSize="12"/>
+				<StackPanel Orientation="Horizontal" Spacing="6">
+				<Border Classes="badge"><TextBlock Text="{Binding ExerciseTypeLabel}" FontWeight="SemiBold"/></Border>
+				<Border Classes="badge"><TextBlock Text="{Binding SelectedExercise.Difficulty}"/></Border>
+				<Border Classes="badge" IsVisible="{Binding IsSelectedExerciseCompleted}"><TextBlock Text="Completed" Foreground="{DynamicResource AppSeverityLowBrush}"/></Border>
+			  </StackPanel>
 			  <TextBlock Text="{Binding SelectedExercise.Scenario}" TextWrapping="Wrap"/>
+				<Border Background="{DynamicResource AppInsetBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
+					  BorderThickness="1" CornerRadius="8" Padding="12" IsVisible="{Binding HasArtifactContent}">
+				<StackPanel Spacing="6">
+				  <TextBlock Text="Technical artifact / log snippet" FontSize="12" FontWeight="SemiBold"/>
+				  <TextBox Text="{Binding SelectedExercise.ArtifactContent}" IsReadOnly="True"
+						   AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="100"
+						   FontFamily="Cascadia Mono, Consolas, monospace" Background="Transparent"
+							  BorderThickness="0"
+						   AutomationProperties.Name="Selectable technical evidence artifact"/>
+				</StackPanel>
+			  </Border>
 			  <TextBlock Text="{Binding SelectedExercise.Question}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-			  <ListBox ItemsSource="{Binding AttemptOptions}"
+				<ListBox ItemsSource="{Binding AttemptOptions}"
 					   SelectedItem="{Binding SelectedAnswer, Mode=TwoWay}"
-					   Background="Transparent" MaxHeight="240"
+						  Background="Transparent" MaxHeight="300"
+					   IsVisible="{Binding IsSingleChoiceOrArtifact}"
 					   AutomationProperties.Name="Shuffled practice answer options">
 				<ListBox.ItemTemplate>
-				  <DataTemplate x:DataType="models:ExerciseOption">
-					<Border Padding="{DynamicResource AppModuleItemPadding}">
+					<DataTemplate x:DataType="models:AttemptOption">
+					<Border Padding="{DynamicResource AppModuleItemPadding}" CornerRadius="7">
 					  <TextBlock Classes="practiceOption" Text="{Binding Text}"
 								 FontSize="{DynamicResource AppRowFontSize}" TextWrapping="Wrap"/>
 					</Border>
 				  </DataTemplate>
 				</ListBox.ItemTemplate>
 			  </ListBox>
+				<ItemsControl ItemsSource="{Binding AttemptOptions}" IsVisible="{Binding IsMultiSelect}"
+							AutomationProperties.Name="Select all applicable answers">
+				<ItemsControl.ItemTemplate>
+				  <DataTemplate x:DataType="models:AttemptOption">
+					<Border Background="{DynamicResource AppPanelBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
+							BorderThickness="1" CornerRadius="7" Padding="8" Margin="0,2">
+					  <CheckBox Content="{Binding Text}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+								AutomationProperties.Name="Select applicable answer"/>
+					</Border>
+				  </DataTemplate>
+				</ItemsControl.ItemTemplate>
+			  </ItemsControl>
+			  <ItemsControl ItemsSource="{Binding AttemptOptions}" IsVisible="{Binding IsOrderedSteps}"
+							AutomationProperties.Name="Order incident response steps">
+				<ItemsControl.ItemTemplate>
+				  <DataTemplate x:DataType="models:AttemptOption">
+					<Border Background="{DynamicResource AppPanelBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
+							BorderThickness="1" CornerRadius="7" Padding="8" Margin="0,2">
+					  <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7">
+						<TextBlock Text="{Binding PositionLabel}" Classes="muted" VerticalAlignment="Center"/>
+						<TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+						<Button Grid.Column="2" Content="↑" Command="{Binding MoveUpCommand}"
+								CommandParameter="{Binding}" ToolTip.Tip="Move this step up" AutomationProperties.Name="Move step up"/>
+						<Button Grid.Column="3" Content="↓" Command="{Binding MoveDownCommand}"
+								CommandParameter="{Binding}" ToolTip.Tip="Move this step down" AutomationProperties.Name="Move step down"/>
+					  </Grid>
+					</Border>
+				  </DataTemplate>
+				</ItemsControl.ItemTemplate>
+			  </ItemsControl>
 			  <Expander Header="Hint" IsExpanded="False" IsVisible="{Binding ShowHints}"
 						AutomationProperties.Name="Expand or collapse the exercise hint">
 				<TextBlock Text="{Binding HintText}" Classes="muted" TextWrapping="Wrap" Margin="8"/>
 			  </Expander>
-			  <TextBlock Text="{Binding AnswerFeedback}" TextWrapping="Wrap"
-						 AutomationProperties.Name="Answer feedback"/>
+				<Border Background="{DynamicResource AppInsetBrush}" BorderBrush="{DynamicResource AppFocusBrush}"
+					  BorderThickness="1" CornerRadius="8" Padding="12" IsVisible="{Binding HasAnswerFeedback}">
+				<TextBlock Text="{Binding AnswerFeedback}" TextWrapping="Wrap" AutomationProperties.Name="Answer feedback"/>
+			  </Border>
 			  <TextBlock Text="{Binding ProgressMessage}" Classes="muted" TextWrapping="Wrap"/>
 			  <StackPanel Orientation="Horizontal" Spacing="8">
 				<Button Command="{Binding CheckAnswerCommand}" IsEnabled="{Binding CanCheckAnswer}"

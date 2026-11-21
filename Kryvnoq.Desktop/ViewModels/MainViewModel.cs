@@ -38,9 +38,16 @@ public partial class MainViewModel : ViewModelBase
             ExercisesVm.OpenRelatedLearning(ticket);
             CurrentPage = "Exercises";
         };
+        HomeVm.GeneratedTrainingModule += OnGeneratedTrainingModule;
     }
 
     private void OnDeveloperDataChanged(object? sender, System.EventArgs e) => _ = RefreshDeveloperDataAsync();
+
+    private async void OnGeneratedTrainingModule(int tutorialId)
+    {
+        await ExercisesVm.ReloadAndSelectModuleAsync(tutorialId);
+        CurrentPage = "Exercises";
+    }
 
     private void OnTrainingContentChanged(object? sender, System.EventArgs e) => _ = ExercisesVm.ReloadContentAsync();
 

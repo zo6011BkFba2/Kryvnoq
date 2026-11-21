@@ -11,4 +11,11 @@ public interface IOllamaTutorService
         IReadOnlyList<ChatTurn> history,
         Vulnerability? vulnerability,
         CancellationToken cancellationToken = default);
+
+    Task<TrainingCatalogSeedData> GenerateTrainingModuleAsync(
+        string topic,
+        Vulnerability? vulnerability,
+        IReadOnlyList<string> existingTitles,
+        string? difficulty = null,
+        CancellationToken cancellationToken = default);
 }
