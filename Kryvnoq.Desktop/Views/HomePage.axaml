@@ -766,12 +766,13 @@
                       <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="M4,4 L14,4 L14,6 L6,6 L6,18 L18,18 L18,10 L20,10 L20,20 L4,20 Z M12,4 L20,4 L20,12 L18,12 L18,7.4 L11,14.4 L9.6,13 L16.6,6 L12,6 Z" Width="15" Height="15" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Open in Learn &amp; Practice"/></StackPanel>
                     </Button>
                   </StackPanel>
+				  <!--IsVisible="{Binding IsRelatedLearningAiGenerateVisible}"-->
                   <Button Command="{Binding GenerateRelatedModuleWithAiCommand}"
-                          IsVisible="{Binding IsRelatedLearningAiGenerateVisible}"
-                          IsEnabled="{Binding !IsGeneratingRelatedModule}"
-                          ToolTip.Tip="Generate and save a local AI learning module for this finding"
-                          AutomationProperties.Name="Generate an AI learning module for this finding">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
+				      IsVisible="False"
+					  IsEnabled="{Binding !IsGeneratingRelatedModule}"
+					  ToolTip.Tip="Generate and save a local AI learning module for this finding"
+					  AutomationProperties.Name="Generate an AI learning module for this finding">
+					  <StackPanel Orientation="Horizontal" Spacing="6">
                       <PathIcon Data="M12,2 L13.8,9.2 L21,11 L13.8,12.8 L12,20 L10.2,12.8 L3,11 L10.2,9.2 Z" Width="15" Height="15" Foreground="{DynamicResource AppFocusBrush}"/>
                       <TextBlock Text="Generate AI Module for This Finding"/>
                     </StackPanel>
