@@ -18,8 +18,26 @@ public sealed class ExerciseTutorialLinkTests
 
         var tutorials = catalog.Tutorials!;
         var exercises = catalog.Exercises!;
+        var requiredSections = new[]
+        {
+            "### Purpose and scope", "### Evidence to collect", "### Investigation workflow",
+            "### Common false positives and traps", "### Containment and escalation", "### Verification and closure"
+        };
         Assert.True(tutorials.Count > 10);
         Assert.True(exercises.Count >= tutorials.Count);
+        Assert.All(tutorials, tutorial =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(tutorial.RelationalTags));
+            Assert.All(requiredSections, heading => Assert.Contains(heading, tutorial.StepByStepInstructions, StringComparison.Ordinal));
+            Assert.Contains("### Telemetry cues, pitfalls, and verification", tutorial.StepByStepInstructions, StringComparison.Ordinal);
+            Assert.True(tutorial.StepByStepInstructions!.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length >= 400);
+
+            var telemetrySection = Kryvnoq.Desktop.Models.TutorialContentFormatter.Parse(tutorial.StepByStepInstructions)
+                .Single(section => section.Heading == "Telemetry cues, pitfalls, and verification");
+            Assert.NotEmpty(telemetrySection.Blocks);
+            Assert.All(telemetrySection.Blocks, block => Assert.True(block.IsCallout));
+            Assert.StartsWith("Telemetry:", telemetrySection.Blocks[0].Text, StringComparison.Ordinal);
+        });
         Assert.All(Enumerable.Range(1, 10), category => Assert.Contains(tutorials, tutorial =>
             tutorial.RelationalTags!.Split(',', StringSplitOptions.TrimEntries).Contains($"A{category:00}", StringComparer.OrdinalIgnoreCase)));
         Assert.Contains(tutorials, tutorial => tutorial.RelationalTags!.Contains("SOC-01", StringComparison.Ordinal));
@@ -30,6 +48,8 @@ public sealed class ExerciseTutorialLinkTests
         Assert.Contains(exercises, exercise => exercise.Difficulty == "Intermediate");
         Assert.Contains(exercises, exercise => exercise.Difficulty == "Advanced");
         Assert.All(exercises, exercise => Assert.All(exercise.Options!, option => Assert.False(string.IsNullOrWhiteSpace(option.Feedback))));
+        Assert.Contains(exercises, exercise => exercise.Id == "SOC-06-MS-02" && exercise.ExerciseType == "MultiSelect");
+        Assert.Contains(exercises, exercise => exercise.Id == "A03-2025-AA-02" && !string.IsNullOrWhiteSpace(exercise.ArtifactContent));
     }
 
     [Fact]

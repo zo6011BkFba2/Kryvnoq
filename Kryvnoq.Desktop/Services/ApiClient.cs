@@ -23,7 +23,11 @@ public sealed class ApiClient
     public static ApiClient CreateDefault()
     {
         var baseAddress = Environment.GetEnvironmentVariable("KRYVNOQ_API_URL") ?? "http://localhost:5102/";
-        return new ApiClient(new HttpClient { BaseAddress = new Uri(baseAddress, UriKind.Absolute) });
+        return new ApiClient(new HttpClient
+        {
+            BaseAddress = new Uri(baseAddress, UriKind.Absolute),
+            Timeout = TimeSpan.FromMinutes(5)
+        });
     }
 
     private sealed class ClearDataResult
@@ -74,6 +78,20 @@ public sealed class ApiClient
         using var response = await _httpClient.PutAsJsonAsync(
             $"api/vulnerabilities/{id}/status",
             new { Status = status, TriageNote = triageNote },
+            JsonOptions,
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task UpdateVulnerabilityStatusesAsync(
+        IReadOnlyList<int> ids,
+        string status,
+        string? triageNote,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PutAsJsonAsync(
+            "api/vulnerabilities/bulk-status",
+            new { VulnerabilityIds = ids, Status = status, TriageNote = triageNote },
             JsonOptions,
             cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
@@ -417,15 +435,32 @@ public sealed class ApiClient
     public sealed class VulnerabilityDto
     {
         public int Id { get; set; }
+        public int RepresentativeId { get; set; }
         public string? PluginId { get; set; }
         public string? PluginName { get; set; }
         public string? Cve { get; set; }
         public string? Host { get; set; }
         public string? Severity { get; set; }
+        public string? HighestSeverity { get; set; }
         public string? Status { get; set; }
+        public string? AggregateStatus { get; set; }
+        public int AffectedHostCount { get; set; }
+        public int ActiveHostCount { get; set; }
+        public int RemediatedHostCount { get; set; }
+        public List<FindingHostDto> Hosts { get; set; } = [];
         public string? Description { get; set; }
         public string? Evidence { get; set; }
         public string? Remediation { get; set; }
+        public string? TriageNote { get; set; }
+    }
+
+    public sealed class FindingHostDto
+    {
+        public int Id { get; set; }
+        public string Host { get; set; } = "Unknown host";
+        public string Severity { get; set; } = "Unknown";
+        public string Status { get; set; } = "Active";
+        public string? Evidence { get; set; }
         public string? TriageNote { get; set; }
     }
 

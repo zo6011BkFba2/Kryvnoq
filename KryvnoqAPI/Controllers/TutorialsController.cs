@@ -54,7 +54,7 @@ public sealed class TutorialsController : ControllerBase
                 .Where(tutorial => tutorial.Title != null)
                 .Select(tutorial => tutorial.Title!)
                 .ToListAsync(cancellationToken);
-            var catalog = await _tutor.GenerateTrainingModuleAsync(
+            TrainingCatalogSeedData catalog = await _tutor.GenerateTrainingModuleAsync(
                 request.Topic.Trim(),
                 vulnerability,
                 existingTitles,

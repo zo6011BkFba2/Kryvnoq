@@ -16,18 +16,44 @@ public sealed class VulnerabilitiesController : ControllerBase
         _db = db;
     }
 
+    [HttpPut("bulk-status")]
+    public async Task<IActionResult> UpdateStatuses(
+        [FromBody] BulkStatusUpdateRequest request,
+        CancellationToken cancellationToken)
+    {
+        var error = ValidateStatus(request.Status, request.TriageNote);
+        if (error is not null)
+            return BadRequest(new { error });
+        var ids = request.VulnerabilityIds?.Where(id => id > 0).Distinct().ToList() ?? [];
+        if (ids.Count is 0 or > 1000)
+            return BadRequest(new { error = "Provide between 1 and 1000 vulnerability IDs." });
+
+        var status = CanonicalStatus(request.Status!);
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var vulnerabilities = await _db.Vulnerabilities
+            .Where(item => ids.Contains(item.ID))
+            .ToListAsync(cancellationToken);
+        if (vulnerabilities.Count != ids.Count)
+            return NotFound(new { error = "One or more vulnerabilities were not found; no triage changes were saved." });
+
+        foreach (var vulnerability in vulnerabilities)
+        {
+            vulnerability.Status = status;
+            vulnerability.TriageNote = string.IsNullOrWhiteSpace(request.TriageNote) ? null : request.TriageNote.Trim();
+        }
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Ok(new { Updated = vulnerabilities.Count, Status = status });
+    }
+
     // Canonicalize casing before saving so dashboard filters and exports see one stable set of disposition values.
     [HttpPut("{id:int}/status")]
     public async Task<IActionResult> UpdateStatus(int id, [FromBody] StatusUpdateRequest request)
     {
-        var status = request.Status?.Trim();
-        var supportedStatuses = new[] { "Active", "Remediated", "False Positive", "Accepted Risk", "Resolved" };
-        if (status is null || !supportedStatuses.Contains(status, StringComparer.OrdinalIgnoreCase))
-            return BadRequest(new { error = "Status must be Active, Remediated, False Positive, Accepted Risk, or legacy Resolved." });
-        if (request.TriageNote?.Length > 4000)
-            return BadRequest(new { error = "Triage note must be 4000 characters or fewer." });
-
-        status = supportedStatuses.First(value => string.Equals(value, status, StringComparison.OrdinalIgnoreCase));
+        var error = ValidateStatus(request.Status, request.TriageNote);
+        if (error is not null)
+            return BadRequest(new { error });
+        var status = CanonicalStatus(request.Status!);
 
         var vulnerability = await _db.Vulnerabilities.FirstOrDefaultAsync(v => v.ID == id);
         if (vulnerability is null)
@@ -40,9 +66,26 @@ public sealed class VulnerabilitiesController : ControllerBase
     }
 
     // Triage notes explain the analyst's decision; they are not vendor remediation and remain attached to the finding.
-    public sealed class StatusUpdateRequest
+    public class StatusUpdateRequest
     {
         public string? Status { get; set; }
         public string? TriageNote { get; set; }
     }
+
+    public sealed class BulkStatusUpdateRequest : StatusUpdateRequest
+    {
+        public List<int>? VulnerabilityIds { get; set; }
+    }
+
+    private static string? ValidateStatus(string? value, string? note)
+    {
+        var supportedStatuses = new[] { "Active", "Remediated", "False Positive", "Accepted Risk", "Resolved" };
+        if (value is null || !supportedStatuses.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase))
+            return "Status must be Active, Remediated, False Positive, Accepted Risk, or legacy Resolved.";
+        return note?.Length > 4000 ? "Triage note must be 4000 characters or fewer." : null;
+    }
+
+    private static string CanonicalStatus(string value) =>
+        new[] { "Active", "Remediated", "False Positive", "Accepted Risk", "Resolved" }
+            .First(status => string.Equals(status, value.Trim(), StringComparison.OrdinalIgnoreCase));
 }

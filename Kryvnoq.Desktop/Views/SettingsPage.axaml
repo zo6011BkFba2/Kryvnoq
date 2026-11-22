@@ -191,17 +191,24 @@
             </StackPanel>
             <Button Grid.Column="1" Command="{Binding RequestClearPracticeModulesCommand}"
                     IsVisible="{Binding ShowClearPracticeModulesActions}"
+                    Foreground="{DynamicResource AppErrorBrush}"
                     ToolTip.Tip="Delete every practice exercise and reference guide">
               <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M5,7 L19,7 M10,11 L10,17 M14,11 L14,17 M6,7 L7,20 L17,20 L18,7 M9,7 L9,4 L15,4 L15,7" Width="14" Height="14" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Delete all..."/></StackPanel>
             </Button>
           </Grid>
-          <StackPanel Spacing="8" IsVisible="{Binding IsClearPracticeModulesConfirmationPending}">
-            <TextBlock Text="Permanently delete all practice exercises and reference guides? This cannot be undone." TextWrapping="Wrap"/>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="Confirm delete" Command="{Binding ConfirmClearPracticeModulesCommand}"/>
-              <Button Content="Cancel" Command="{Binding CancelClearPracticeModulesCommand}"/>
+          <Border BorderBrush="{DynamicResource AppErrorBrush}" BorderThickness="1.5" CornerRadius="8"
+                  Padding="12" IsVisible="{Binding IsClearPracticeModulesConfirmationPending}"
+                  AutomationProperties.Name="Confirm deletion of all training modules">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Permanently delete all practice exercises and reference guides? This cannot be undone."
+                         TextWrapping="Wrap" Foreground="{DynamicResource AppErrorBrush}" FontWeight="SemiBold"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Confirm delete" Command="{Binding ConfirmClearPracticeModulesCommand}"
+                        Foreground="{DynamicResource AppErrorBrush}"/>
+                <Button Content="Cancel" Command="{Binding CancelClearPracticeModulesCommand}"/>
+              </StackPanel>
             </StackPanel>
-          </StackPanel>
+          </Border>
         </StackPanel>
       </Border>
 

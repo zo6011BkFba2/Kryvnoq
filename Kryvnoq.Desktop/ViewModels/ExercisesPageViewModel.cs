@@ -24,26 +24,43 @@ public partial class ExercisesPageViewModel : ViewModelBase
     private readonly HashSet<string> _completedExerciseIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _previousCorrectOptionIndexes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _previousAttemptOrders = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<int, ApiClient.TutorialDto> _relatedTutorialMatches = [];
+    private int? _relatedTutorialId;
     private List<ExerciseDefinition> _allExercises = [];
     private bool _isRelatedLearningMode;
-    private bool _selectFirstRelatedModule;
     private CancellationTokenSource? _exerciseLoadCancellation;
     private int? _editingTutorialId;
     private string? _editingExerciseId;
 
     // Reuse Settings choices so a new exercise and the active list cannot drift to different difficulty vocabularies.
     public List<string> DifficultyLevels => _settings.Difficulty;
-    public List<string> DifficultyFilters { get; } = ["All", "Beginner", "Intermediate", "Advanced"];
+    public List<string> DifficultyFilters { get; } = ["All", "Beginner", "Intermediate", "Advanced", "Mixed"];
     // This is the visible subset; _allExercises retains the API response for quick local difficulty changes.
     public ObservableCollection<ExerciseDefinition> Exercises { get; } = [];
     public ObservableCollection<TrainingModule> TrainingModules { get; } = [];
     public ObservableCollection<PracticeExerciseChoice> PracticeExerciseChoices { get; } = [];
+    public IReadOnlyList<TutorialContentSection> TutorialSections { get; private set; } = [];
     // Correctness is checked by answer text, so reordering never couples learning logic to a display index.
     public ObservableCollection<AttemptOption> AttemptOptions { get; } = [];
     public ObservableCollection<string> ExerciseTypes { get; } = ["SingleChoice", "MultiSelect", "OrderedSteps", "ArtifactAnalysis"];
     public bool IsExercisesEmpty => TrainingModules.Count == 0;
     public string ProgressText => $"{_completedExerciseIds.Count} of {_allExercises.Count} exercises completed";
     public string ModuleCountText => $"{TrainingModules.Count} modules";
+    public bool HasActiveModuleFilters => !string.IsNullOrWhiteSpace(SearchText) || SelectedDifficulty != "All";
+    public string ExerciseTypeTooltip => SelectedExercise?.ExerciseType switch
+    {
+        "MultiSelect" => "Multi-select: choose every option supported by the evidence; partial sets are not complete.",
+        "OrderedSteps" => "Ordered steps: arrange the response actions into a safe, evidence-led sequence.",
+        "ArtifactAnalysis" => "Artifact analysis: inspect the sanitized log or technical evidence before choosing an interpretation.",
+        _ => "Single choice: select the one safest or most accurate analyst action."
+    };
+    public string SelectedDifficultyTooltip => SelectedExercise?.Difficulty switch
+    {
+        "Beginner" => "Beginner: introductory concepts and guided analyst decisions.",
+        "Intermediate" => "Intermediate: apply established analysis techniques to realistic scenarios.",
+        "Advanced" => "Advanced: handle complex evidence and higher-impact response decisions.",
+        _ => "Exercise difficulty indicates the expected depth of analysis."
+    };
     public double ProgressPercent => _allExercises.Count == 0 ? 0 : (double)_completedExerciseIds.Count / _allExercises.Count * 100;
     public bool ShowHints => _settings.ShowHints;
     public string HintText => SelectedExercise?.Hint ?? string.Empty;
@@ -192,7 +209,11 @@ public partial class ExercisesPageViewModel : ViewModelBase
         _ = LoadExercisesAsync();
     }
 
-    partial void OnSelectedDifficultyChanged(string value) => RefreshExercises();
+    partial void OnSelectedDifficultyChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasActiveModuleFilters));
+        RefreshExercises();
+    }
 
     partial void OnSelectedExerciseChanged(ExerciseDefinition? value)
     {
@@ -212,12 +233,16 @@ public partial class ExercisesPageViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasArtifactContent));
         OnPropertyChanged(nameof(IsSingleChoiceOrArtifact));
         OnPropertyChanged(nameof(ExerciseTypeLabel));
+        OnPropertyChanged(nameof(ExerciseTypeTooltip));
+        OnPropertyChanged(nameof(SelectedDifficultyTooltip));
         RefreshPracticeExerciseChoices();
     }
 
     partial void OnSelectedModuleChanged(TrainingModule? value)
     {
         SelectedExercise = value?.Exercises.FirstOrDefault();
+        TutorialSections = TutorialContentFormatter.Parse(value?.TutorialInstructions);
+        OnPropertyChanged(nameof(TutorialSections));
         OnPropertyChanged(nameof(HasSelectedModule));
         OnPropertyChanged(nameof(HasSelectedTutorial));
         OnPropertyChanged(nameof(HasSelectedModuleExercises));
@@ -227,6 +252,7 @@ public partial class ExercisesPageViewModel : ViewModelBase
 
     partial void OnSearchTextChanged(string value)
     {
+        OnPropertyChanged(nameof(HasActiveModuleFilters));
         RefreshExercises();
     }
 
@@ -395,14 +421,42 @@ public partial class ExercisesPageViewModel : ViewModelBase
         ProgressMessage = "Exercise progress reset.";
     }
 
-    public void OpenRelatedLearning(Ticket ticket)
+    public async Task OpenRelatedLearningAsync(Ticket ticket)
     {
         _isRelatedLearningMode = true;
-        _selectFirstRelatedModule = true;
         SearchText = "";
         SelectedDifficulty = "All";
-        TutorialCatalog.ShowRelatedTutorials(ticket);
+        ErrorMessage = "";
+        _relatedTutorialMatches = [];
+        _relatedTutorialId = null;
+
+        try
+        {
+            var category = InfomationPageViewModel.InferOwaspCategory(ticket.Title, ticket.Description, ticket.PluginName);
+            var matchResult = await _apiClient.GetTutorialsAsync(tag: category, cve: ticket.Cve ?? "");
+            _relatedTutorialMatches = matchResult.Tutorials
+                .GroupBy(tutorial => tutorial.Id)
+                .ToDictionary(group => group.Key, group => group.First());
+            _relatedTutorialId = matchResult.Tutorials
+                .OrderBy(tutorial => tutorial.MatchType == "Direct CVE Match" ? 0 :
+                    tutorial.MatchType == "Category Match" ? 1 : 2)
+                .Select(tutorial => (int?)tutorial.Id)
+                .FirstOrDefault();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Could not identify related learning: {ex.Message}";
+        }
+
+        await TutorialCatalog.RefreshAllTutorialsAsync();
         RefreshExercises();
+    }
+
+    [RelayCommand]
+    private void ClearModuleFilters()
+    {
+        SearchText = "";
+        SelectedDifficulty = "All";
     }
 
     [RelayCommand]
@@ -796,6 +850,17 @@ public partial class ExercisesPageViewModel : ViewModelBase
             correctIndex = swapIndex;
         }
 
+        var currentOrder = string.Join("\u001f", shuffledOptions.Select(option => option.Text));
+        if (_previousAttemptOrders.TryGetValue(exercise.Id, out var previousOrder) &&
+            string.Equals(currentOrder, previousOrder, StringComparison.Ordinal) && shuffledOptions.Count > 1)
+        {
+            shuffledOptions.Add(shuffledOptions[0]);
+            shuffledOptions.RemoveAt(0);
+            currentOrder = string.Join("\u001f", shuffledOptions.Select(option => option.Text));
+            if (exercise.ExerciseType is "SingleChoice" or "ArtifactAnalysis")
+                correctIndex = shuffledOptions.FindIndex(option => string.Equals(option.Text, exercise.CorrectAnswer, StringComparison.Ordinal));
+        }
+
         foreach (var option in shuffledOptions)
         {
             var attemptOption = new AttemptOption(option)
@@ -806,16 +871,6 @@ public partial class ExercisesPageViewModel : ViewModelBase
             };
             attemptOption.PropertyChanged += OnAttemptOptionChanged;
             AttemptOptions.Add(attemptOption);
-        }
-        var currentOrder = string.Join("\u001f", shuffledOptions.Select(option => option.Text));
-        if (_previousAttemptOrders.TryGetValue(exercise.Id, out var previousOrder) &&
-            string.Equals(currentOrder, previousOrder, StringComparison.Ordinal) && shuffledOptions.Count > 1)
-        {
-            shuffledOptions.Add(shuffledOptions[0]);
-            shuffledOptions.RemoveAt(0);
-            currentOrder = string.Join("\u001f", shuffledOptions.Select(option => option.Text));
-            if (exercise.ExerciseType is "SingleChoice" or "ArtifactAnalysis")
-                correctIndex = shuffledOptions.FindIndex(option => string.Equals(option.Text, exercise.CorrectAnswer, StringComparison.Ordinal));
         }
 
         _previousAttemptOrders[exercise.Id] = currentOrder;
@@ -840,8 +895,14 @@ public partial class ExercisesPageViewModel : ViewModelBase
     private void RefreshExercises()
     {
         var previousId = SelectedExercise?.Id;
+        var mixedTutorialIds = _allExercises
+            .Where(exercise => exercise.TutorialId.HasValue)
+            .GroupBy(exercise => exercise.TutorialId!.Value)
+            .Where(group => group.Select(exercise => exercise.Difficulty).Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any())
+            .Select(group => group.Key)
+            .ToHashSet();
         var filteredExercises = _allExercises
-            .Where(MatchesSelectedDifficulty)
+            .Where(exercise => MatchesSelectedDifficulty(exercise, mixedTutorialIds))
             .ToList();
 
         Exercises.Clear();
@@ -859,10 +920,9 @@ public partial class ExercisesPageViewModel : ViewModelBase
         foreach (var module in modules)
             TrainingModules.Add(module);
 
-        var target = _selectFirstRelatedModule
-            ? TrainingModules.FirstOrDefault(module => module.HasTutorial)
+        var target = _isRelatedLearningMode && _relatedTutorialId is int relatedId
+            ? TrainingModules.FirstOrDefault(module => module.TutorialId == relatedId)
             : previousModuleKey is null ? null : TrainingModules.FirstOrDefault(module => module.Key == previousModuleKey);
-        _selectFirstRelatedModule = false;
         SelectedModule = target ?? TrainingModules.FirstOrDefault();
         if (previousId is not null && SelectedModule?.Exercises.FirstOrDefault(exercise => exercise.Id == previousId) is { } previousExercise)
             SelectedExercise = previousExercise;
@@ -880,8 +940,13 @@ public partial class ExercisesPageViewModel : ViewModelBase
             OnPropertyChanged(nameof(ShowHints));
     }
 
-    private bool MatchesSelectedDifficulty(ExerciseDefinition exercise) =>
-        SelectedDifficulty == "All" || string.Equals(exercise.Difficulty, SelectedDifficulty, StringComparison.OrdinalIgnoreCase);
+    private bool MatchesSelectedDifficulty(ExerciseDefinition exercise, HashSet<int> mixedTutorialIds) =>
+        SelectedDifficulty switch
+        {
+            "All" => true,
+            "Mixed" => exercise.TutorialId is int tutorialId && mixedTutorialIds.Contains(tutorialId),
+            _ => string.Equals(exercise.Difficulty, SelectedDifficulty, StringComparison.OrdinalIgnoreCase)
+        };
 
     private List<TrainingModule> BuildTrainingModules(IReadOnlyList<ExerciseDefinition> visibleExercises)
     {
@@ -896,6 +961,8 @@ public partial class ExercisesPageViewModel : ViewModelBase
                 .OrderBy(exercise => exercise.Title, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             var hasAnyLinkedExercise = _allExercises.Any(exercise => exercise.TutorialId == tutorial.Id);
+            if (SelectedDifficulty == "Mixed" && linkedExercises.Count == 0)
+                continue;
             if (hasAnyLinkedExercise && linkedExercises.Count == 0)
                 continue;
 
@@ -915,8 +982,8 @@ public partial class ExercisesPageViewModel : ViewModelBase
                 tutorial.Title,
                 tutorial.Description,
                 tutorial.StepByStepInstructions,
-                _isRelatedLearningMode ? tutorial.MatchType : null,
-                _isRelatedLearningMode ? tutorial.MatchReason : null,
+                _isRelatedLearningMode && _relatedTutorialMatches.TryGetValue(tutorial.Id, out var match) ? match.MatchType : null,
+                _isRelatedLearningMode && _relatedTutorialMatches.TryGetValue(tutorial.Id, out match) ? match.MatchReason : null,
                 linkedExercises,
                 linkedExercises.Count > 0 && linkedExercises.All(exercise => _completedExerciseIds.Contains(exercise.Id)),
                 tutorial.Id));

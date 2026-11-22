@@ -36,7 +36,6 @@ namespace Kryvnoq.Desktop.ViewModels
         private CancellationTokenSource? _tutorialRequestCancellation;
         private CancellationTokenSource? _tutorialSearchDebounce;
         private bool _suppressTutorialSearchReload;
-        private string? _relatedTutorialNotice;
         private CancellationTokenSource? _notesSaveCancellation;
         private string _notes = "";
         private string _notesSaveStatus = "";
@@ -84,18 +83,11 @@ namespace Kryvnoq.Desktop.ViewModels
         partial void OnTutorialSearchTextChanged(string value) => ScheduleTutorialSearch();
         partial void OnTutorialCategoryFilterChanged(string value) => ScheduleTutorialSearch();
         partial void OnTutorialCveFilterChanged(string value) => ScheduleTutorialSearch();
-        // Keep both filters when available: exact CVE tags take priority, while category tags offer clearly labeled context.
+        // Related-learning navigation keeps the complete catalog visible; match metadata is requested separately by Exercises.
         public void ShowRelatedTutorials(Ticket ticket)
         {
-            _relatedTutorialNotice = null;
-            _suppressTutorialSearchReload = true;
-            TutorialSearchText = "";
-            TutorialCveFilter = ticket.Cve ?? "";
-            TutorialCategoryFilter = InferOwaspCategory(ticket.Title, ticket.Description, ticket.PluginName);
-            _suppressTutorialSearchReload = false;
-            if (string.IsNullOrWhiteSpace(TutorialCveFilter) && string.IsNullOrWhiteSpace(TutorialCategoryFilter))
-                _relatedTutorialNotice = "No CVE or OWASP category was identified; showing general OWASP guidance.";
-            _ = LoadTutorialsAsync();
+            _ = ticket;
+            _ = RefreshAllTutorialsAsync();
         }
 
         private void ScheduleTutorialSearch()
@@ -125,7 +117,6 @@ namespace Kryvnoq.Desktop.ViewModels
 
         public async Task RefreshAllTutorialsAsync(CancellationToken cancellationToken = default)
         {
-            _relatedTutorialNotice = null;
             _suppressTutorialSearchReload = true;
             TutorialSearchText = "";
             TutorialCategoryFilter = "";
@@ -160,8 +151,7 @@ namespace Kryvnoq.Desktop.ViewModels
                 SelectedTutorial = selectedId is null
                     ? Tutorials.FirstOrDefault()
                     : Tutorials.FirstOrDefault(tutorial => tutorial.Id == selectedId) ?? Tutorials.FirstOrDefault();
-                TutorialMatchNotice = _relatedTutorialNotice ?? result.MatchNotice ?? "";
-                _relatedTutorialNotice = null;
+                TutorialMatchNotice = result.MatchNotice ?? "";
                 OnPropertyChanged(nameof(HasTutorials));
                 OnPropertyChanged(nameof(HasTutorialMatchNotice));
                 TutorialsUpdated?.Invoke(this, EventArgs.Empty);
@@ -218,7 +208,6 @@ namespace Kryvnoq.Desktop.ViewModels
         [RelayCommand]
         private void ClearTutorialFilters()
         {
-            _relatedTutorialNotice = null;
             _suppressTutorialSearchReload = true;
             TutorialSearchText = "";
             TutorialCategoryFilter = "";

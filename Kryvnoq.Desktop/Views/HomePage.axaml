@@ -50,14 +50,73 @@
     <Style Selector="Border.severityBadge[Tag=Critical] TextBlock, Border.severityBadge[Tag=Severe] TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource AppSeverityCriticalBrush}"/>
     </Style>
+    <Style Selector="Border.severityBadge[Tag=Critical], Border.severityBadge[Tag=Severe]">
+      <Setter Property="Background" Value="{DynamicResource AppSeverityCriticalTintBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppSeverityCriticalBrush}"/>
+    </Style>
     <Style Selector="Border.severityBadge[Tag=High] TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource AppSeverityHighBrush}"/>
+    </Style>
+    <Style Selector="Border.severityBadge[Tag=High]">
+      <Setter Property="Background" Value="{DynamicResource AppSeverityHighTintBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppSeverityHighBrush}"/>
     </Style>
     <Style Selector="Border.severityBadge[Tag=Medium] TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource AppSeverityMediumBrush}"/>
     </Style>
+    <Style Selector="Border.severityBadge[Tag=Medium]">
+      <Setter Property="Background" Value="{DynamicResource AppSeverityMediumTintBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppSeverityMediumBrush}"/>
+    </Style>
     <Style Selector="Border.severityBadge[Tag=Low] TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource AppSeverityLowBrush}"/>
+    </Style>
+    <Style Selector="Border.severityBadge[Tag=Low]">
+      <Setter Property="Background" Value="{DynamicResource AppSeverityLowTintBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppSeverityLowBrush}"/>
+    </Style>
+    <Style Selector="Border.severityBadge[Tag=Info] TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AppFocusBrush}"/>
+    </Style>
+    <Style Selector="Border.severityBadge[Tag=Info]">
+      <Setter Property="Background" Value="{DynamicResource AppInfoTintBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+    </Style>
+    <Style Selector="Border.statusBadge[Tag=Active]">
+      <Setter Property="Background" Value="{DynamicResource AppWarningBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppWarningBorderBrush}"/>
+    </Style>
+    <Style Selector="Border.statusBadge[Tag=Active] TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AppSeverityMediumBrush}"/>
+    </Style>
+    <Style Selector="Border.statusBadge[Tag=Remediated]">
+      <Setter Property="Background" Value="{DynamicResource AppSeverityLowTintBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppSeverityLowBrush}"/>
+    </Style>
+    <Style Selector="Border.statusBadge[Tag=Remediated] TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AppSeverityLowBrush}"/>
+    </Style>
+    <Style Selector="Border.statusBadge[Tag=PartiallyRemediated]">
+      <Setter Property="Background" Value="{DynamicResource AppInfoTintBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+    </Style>
+    <Style Selector="Border.statusBadge[Tag=PartiallyRemediated] TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AppFocusBrush}"/>
+    </Style>
+    <Style Selector="Border.statusBadge[Tag=FalsePositive], Border.statusBadge[Tag=AcceptedRisk], Border.statusBadge[Tag=Other]">
+      <Setter Property="Background" Value="{DynamicResource AppNeutralTintBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+    </Style>
+    <Style Selector="Border.statusBadge[Tag=FalsePositive] TextBlock, Border.statusBadge[Tag=AcceptedRisk] TextBlock, Border.statusBadge[Tag=Other] TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
+    </Style>
+    <Style Selector="Border.affectedHostsBadge[Tag=Multiple]">
+      <Setter Property="Background" Value="{DynamicResource AppInfoTintBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+    </Style>
+    <Style Selector="Border.affectedHostsBadge[Tag=Multiple] TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AppFocusBrush}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="TextBlock.muted">
       <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
@@ -395,8 +454,8 @@
               <MenuItem Header="Sort (Grid view only)" IsVisible="{Binding IsGridView}">
                 <MenuItem Header="Title A to Z" Command="{Binding SetSortCommand}" CommandParameter="TitleAsc"/>
                 <MenuItem Header="Title Z to A" Command="{Binding SetSortCommand}" CommandParameter="TitleDesc"/>
-                <MenuItem Header="Host A to Z" Command="{Binding SetSortCommand}" CommandParameter="HostAsc"/>
-                <MenuItem Header="Host Z to A" Command="{Binding SetSortCommand}" CommandParameter="HostDesc"/>
+                <MenuItem Header="Affected hosts low to high" Command="{Binding SetSortCommand}" CommandParameter="HostsAsc"/>
+                <MenuItem Header="Affected hosts high to low" Command="{Binding SetSortCommand}" CommandParameter="HostsDesc"/>
                 <MenuItem Header="CVE A to Z" Command="{Binding SetSortCommand}" CommandParameter="CveAsc"/>
                 <MenuItem Header="CVE Z to A" Command="{Binding SetSortCommand}" CommandParameter="CveDesc"/>
                 <MenuItem Header="Plugin ID low to high" Command="{Binding SetSortCommand}" CommandParameter="PluginAsc"/>
@@ -437,8 +496,8 @@
                 Command="{Binding SortByColumnCommand}" CommandParameter="Plugin" IsEnabled="{Binding CanInteract}"
                 ToolTip.Tip="Sort by plugin ID"/>
         <Button Grid.Column="4" Classes="tableHeader" Content="{Binding HostSortLabel}"
-                Command="{Binding SortByColumnCommand}" CommandParameter="Host" IsEnabled="{Binding CanInteract}"
-                ToolTip.Tip="Sort by host"/>
+                Command="{Binding SortByColumnCommand}" CommandParameter="Hosts" IsEnabled="{Binding CanInteract}"
+                ToolTip.Tip="Sort by affected host count"/>
         <Button Grid.Column="5" Classes="tableHeader" Content="{Binding StatusSortLabel}"
                 Command="{Binding SortByColumnCommand}" CommandParameter="Status" IsEnabled="{Binding CanInteract}"
                 ToolTip.Tip="Sort by triage status"/>
@@ -454,7 +513,7 @@
                       BorderThickness="0,1,0,0" Padding="{Binding RowPadding}">
                 <Grid ColumnDefinitions="92,*,140,86,150,132" ColumnSpacing="12">
                   <Border Grid.Column="0" Classes="badge severityBadge" VerticalAlignment="Center"
-                          Tag="{Binding Priority}">
+                          Tag="{Binding Priority}" ToolTip.Tip="{Binding PriorityTooltip}">
                     <TextBlock Text="{Binding Priority}" FontSize="{DynamicResource AppBadgeFontSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                   </Border>
                   <TextBlock Grid.Column="1" Classes="ticketRowText" Text="{Binding Title}" VerticalAlignment="Center"
@@ -464,10 +523,17 @@
                   <TextBlock Grid.Column="3" Text="{Binding PluginId, TargetNullValue=—, FallbackValue=—}"
                              Classes="muted ticketRowText" FontFamily="Cascadia Mono, Consolas, monospace"
                              VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PluginId}"/>
-                  <TextBlock Grid.Column="4" Text="{Binding Host}" Classes="muted ticketRowText"
-                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Host}"/>
-                  <TextBlock Grid.Column="5" Text="{Binding Status}" Classes="muted ticketRowText"
-                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  <Border Grid.Column="4" Classes="badge affectedHostsBadge" VerticalAlignment="Center"
+                          Tag="{Binding AffectedHostsBadgeTag}"
+                          ToolTip.Tip="{Binding AffectedHostsTooltip}">
+                    <TextBlock Text="{Binding AffectedHostsLabel}" FontSize="{DynamicResource AppBadgeFontSize}"
+                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                  </Border>
+                  <Border Grid.Column="5" Classes="badge statusBadge" VerticalAlignment="Center"
+                          Tag="{Binding StatusBadgeTag}" ToolTip.Tip="{Binding StatusTooltip}">
+                    <TextBlock Text="{Binding Status}" FontSize="{DynamicResource AppBadgeFontSize}"
+                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                  </Border>
                 </Grid>
               </Border>
           </DataTemplate>
@@ -489,12 +555,20 @@
                 <TextBlock Text="{Binding Title}" FontSize="{DynamicResource AppRowFontSize}"
                            FontWeight="SemiBold" TextWrapping="Wrap"/>
                 <TextBlock Text="{Binding Host}" Classes="muted" FontSize="{DynamicResource AppRowFontSize}"
-                           TextWrapping="Wrap"/>
+                           TextWrapping="Wrap" ToolTip.Tip="{Binding AffectedHostsTooltip}"/>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Border Classes="badge" Tag="{Binding Priority}" Padding="{DynamicResource AppBadgePadding}">
+                  <Border Classes="badge severityBadge" Tag="{Binding Priority}" Padding="{DynamicResource AppBadgePadding}"
+                          ToolTip.Tip="{Binding PriorityTooltip}">
                     <TextBlock Text="{Binding Priority}" FontSize="{DynamicResource AppBadgeFontSize}" FontWeight="SemiBold"/>
                   </Border>
-                  <TextBlock Text="{Binding Status}" Classes="muted" VerticalAlignment="Center"/>
+                  <Border Classes="badge affectedHostsBadge" Tag="{Binding AffectedHostsBadgeTag}"
+                          ToolTip.Tip="{Binding AffectedHostsTooltip}">
+                    <TextBlock Text="{Binding AffectedHostsLabel}" FontSize="{DynamicResource AppBadgeFontSize}"/>
+                  </Border>
+                  <Border Classes="badge statusBadge" Tag="{Binding StatusBadgeTag}"
+                          ToolTip.Tip="{Binding StatusTooltip}">
+                    <TextBlock Text="{Binding Status}" FontSize="{DynamicResource AppBadgeFontSize}"/>
+                  </Border>
                 </StackPanel>
               </StackPanel>
             </Border>
@@ -527,25 +601,6 @@
     <Border Grid.Column="1" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1,0,0,0"
             Background="{DynamicResource AppPanelBrush}" Padding="8,14">
       <StackPanel Spacing="8">
-        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" ToolTip.Tip="Open the local AI tutor"
-                     IsVisible="{Binding IsChatVisible}"
-                     IsChecked="{Binding IsChatExpanded, Mode=OneWay}"
-                     Command="{Binding ToggleChatCommand}"
-                     AutomationProperties.Name="Show AI tutor">
-          <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <PathIcon Data="M4,5 L20,5 L20,16 L13,16 L9,20 L9,16 L4,16 Z M8,10 L8,10.1 M12,10 L12,10.1 M16,10 L16,10.1 M17,2 L18,4 L20,5 L18,6 L17,8 L16,6 L14,5 L16,4 Z" Width="18" Height="18"/>
-              <TextBlock Text="AI" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            </StackPanel>
-        </RadioButton>
-        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" ToolTip.Tip="Open your saved security notes"
-                     IsChecked="{Binding IsGlobalNotesOpen, Mode=OneWay}"
-                     Command="{Binding ToggleGlobalNotesCommand}"
-                     AutomationProperties.Name="Open global security notes">
-          <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <PathIcon Data="M5,3 L15,3 L19,7 L19,21 L5,21 Z M14,3 L14,8 L19,8 M8,12 L16,12 M8,16 L16,16 M8,8 L11,8" Width="18" Height="18"/>
-              <TextBlock Text="Notes" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            </StackPanel>
-        </RadioButton>
         <RadioButton Classes="sidebarTab" GroupName="RightSidebar" ToolTip.Tip="Inspect the selected vulnerability"
                      IsChecked="{Binding IsInspectorOpen, Mode=OneWay}"
                      Command="{Binding ToggleInspectorCommand}"
@@ -556,13 +611,32 @@
               <TextBlock Text="Finding" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"/>
             </StackPanel>
         </RadioButton>
+        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" ToolTip.Tip="Open the local AI tutor"
+                     IsVisible="{Binding IsChatVisible}"
+                     IsChecked="{Binding IsChatExpanded, Mode=OneWay}"
+                     Command="{Binding ToggleChatCommand}"
+                     AutomationProperties.Name="Show AI tutor">
+          <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <PathIcon Data="M4,5 L20,5 L20,16 L13,16 L9,20 L9,16 L4,16 Z M8,10 L8,10.1 M12,10 L12,10.1 M16,10 L16,10.1 M17,2 L18,4 L20,5 L18,6 L17,8 L16,6 L14,5 L16,4 Z" Width="18" Height="18"/>
+            <TextBlock Text="AI" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </RadioButton>
+        <RadioButton Classes="sidebarTab" GroupName="RightSidebar" ToolTip.Tip="Open your saved security notes"
+                     IsChecked="{Binding IsGlobalNotesOpen, Mode=OneWay}"
+                     Command="{Binding ToggleGlobalNotesCommand}"
+                     AutomationProperties.Name="Open global security notes">
+          <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <PathIcon Data="M5,3 L15,3 L19,7 L19,21 L5,21 Z M14,3 L14,8 L19,8 M8,12 L16,12 M8,16 L16,16 M8,8 L11,8" Width="18" Height="18"/>
+            <TextBlock Text="Notes" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </RadioButton>
       </StackPanel>
     </Border>
 
     <Grid Grid.Column="0" Width="{Binding SidePanelWidth}">
       <!-- Finding details and AI share this column, so neither can cover the dashboard or each other. -->
       <Border x:Name="InspectorDrawer" Classes="inspectorDrawer"
-              IsVisible="{Binding IsInspectorOpen}" Focusable="True"
+              IsVisible="{Binding IsInspectorOpen, Mode=OneWay}" Focusable="True"
               AutomationProperties.Name="Selected vulnerability details">
         <Grid RowDefinitions="Auto,*">
           <Border Grid.Row="0" Background="{DynamicResource AppPanelBrush}"
@@ -588,8 +662,21 @@
                 <StackPanel Spacing="7">
                   <TextBlock Text="Summary &amp; severity" FontSize="15" FontWeight="SemiBold"/>
                   <TextBlock Text="{Binding InspectedTicket.Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                  <TextBlock Text="{Binding InspectedTicket.Host}" Classes="muted" TextWrapping="Wrap"/>
-                  <TextBlock Text="{Binding InspectedTicket.Priority}" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding SelectedHostName}" Classes="muted" TextWrapping="Wrap"/>
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Border Classes="badge severityBadge" Tag="{Binding InspectedTicket.Priority}"
+                            ToolTip.Tip="{Binding InspectedTicket.PriorityTooltip}">
+                      <TextBlock Text="{Binding InspectedTicket.Priority}" FontWeight="SemiBold"/>
+                    </Border>
+                    <Border Classes="badge statusBadge" Tag="{Binding InspectedTicket.StatusBadgeTag}"
+                            ToolTip.Tip="{Binding InspectedTicket.StatusTooltip}">
+                      <TextBlock Text="{Binding InspectedTicket.Status}" FontWeight="SemiBold"/>
+                    </Border>
+                    <Border Classes="badge affectedHostsBadge" Tag="{Binding InspectedTicket.AffectedHostsBadgeTag}"
+                            ToolTip.Tip="{Binding InspectedTicket.AffectedHostsTooltip}">
+                      <TextBlock Text="{Binding InspectedTicket.AffectedHostsLabel}" FontSize="{DynamicResource AppBadgeFontSize}"/>
+                    </Border>
+                  </StackPanel>
                   <StackPanel Orientation="Horizontal" Spacing="4">
                     <TextBlock Text="Plugin ID:" Classes="muted"/>
                     <TextBlock Text="{Binding InspectedTicket.PluginId}" Classes="muted"/>
@@ -618,10 +705,27 @@
               <Border Classes="drawerSection" IsVisible="{Binding HasSelectedTicket}">
                 <StackPanel Spacing="8">
                   <TextBlock Text="Triage disposition &amp; notes" FontSize="15" FontWeight="SemiBold"/>
+                  <StackPanel Spacing="6" IsVisible="{Binding HasMultipleAffectedHosts}">
+                    <TextBlock Text="Affected host" FontSize="13" FontWeight="SemiBold"/>
+                    <ComboBox ItemsSource="{Binding InspectedTicket.Hosts}"
+                              SelectedItem="{Binding SelectedHostFinding, Mode=TwoWay}"
+                              ToolTip.Tip="Choose a host to inspect its host-specific evidence and triage state"
+                              AutomationProperties.Name="Select affected host evidence">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="m:FindingHost">
+                          <TextBlock Text="{Binding Host}"/>
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </StackPanel>
                   <ComboBox ItemsSource="{Binding Dispositions}"
                             SelectedItem="{Binding SelectedDisposition, Mode=TwoWay}"
                             HorizontalAlignment="Stretch" IsEnabled="{Binding HasSelectedTicket}"
                             AutomationProperties.Name="Vulnerability disposition"/>
+                  <TextBlock Text="Scope of triage update" FontWeight="SemiBold"/>
+                  <ComboBox ItemsSource="{Binding TriageScopes}"
+                            SelectedItem="{Binding TriageScope, Mode=TwoWay}"
+                            AutomationProperties.Name="Triage update scope"/>
                   <TextBox Text="{Binding TriageNote, Mode=TwoWay}"
                            PlaceholderText="Explain why this disposition was chosen."
                            AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"

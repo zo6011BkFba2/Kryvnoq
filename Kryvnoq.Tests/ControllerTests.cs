@@ -14,10 +14,10 @@ public sealed class ControllerTests
     {
         using var database = new SqliteTestDatabase();
         database.Context.Vulnerabilities.AddRange(
-            Finding("host-z", "High", "Active"),
-            Finding("host-a", "High", "Active"),
-            Finding("host-m", "Severe", "Active"),
-            Finding("host-old", "Low", "Remediated"));
+            Finding("host-z", "High", "Active", "101", "CVE-2024-1001"),
+            Finding("host-a", "High", "Active", "102", "CVE-2024-1002"),
+            Finding("host-m", "Severe", "Active", "103", "CVE-2024-1003"),
+            Finding("host-old", "Low", "Remediated", "104", "CVE-2024-1004"));
         await database.Context.SaveChangesAsync();
         var controller = new DashboardController(database.Context, null!);
 
@@ -73,6 +73,62 @@ public sealed class ControllerTests
         var saved = await database.Context.Vulnerabilities.FindAsync(finding.ID);
         Assert.Equal("False Positive", saved!.Status);
         Assert.Equal("Validated in the approved environment.", saved.TriageNote);
+    }
+
+    [Fact]
+    public async Task DashboardAggregatesByPluginBeforePaginationAndUsesNumericSeverityRanks()
+    {
+        using var database = new SqliteTestDatabase();
+        database.Context.Vulnerabilities.AddRange(
+            Finding("web-01", "High", "Active", "500", "CVE-2025-5000"),
+            Finding("web-02", "Critical", "Remediated", "500", "CVE-2025-5000"),
+            Finding("web-03", "High", "Active", "500", "CVE-2025-5000"),
+            Finding("db-01", "Medium", "Active", "600", "CVE-2025-6000"));
+        var host02 = database.Context.Vulnerabilities.Local.Single(item => item.Host == "web-02");
+        host02.Evidence = "patched package verified";
+        await database.Context.SaveChangesAsync();
+        var controller = new DashboardController(database.Context, null!);
+
+        var response = Assert.IsType<OkObjectResult>(await controller.GetSummary(
+            page: 1, pageSize: 1, status: "All", sort: "severity-desc"));
+        var document = JsonSerializer.SerializeToElement(response.Value);
+        var finding = Assert.Single(document.GetProperty("Vulnerabilities").EnumerateArray());
+        var hosts = finding.GetProperty("Hosts").EnumerateArray().ToArray();
+
+        Assert.Equal(2, document.GetProperty("FilteredCount").GetInt32());
+        Assert.Equal(1, document.GetProperty("Page").GetInt32());
+        Assert.Equal(1, document.GetProperty("PageSize").GetInt32());
+        Assert.Equal(3, finding.GetProperty("AffectedHostCount").GetInt32());
+        Assert.Equal(2, finding.GetProperty("ActiveHostCount").GetInt32());
+        Assert.Equal(1, finding.GetProperty("RemediatedHostCount").GetInt32());
+        Assert.Equal("Partially Remediated (1/3)", finding.GetProperty("AggregateStatus").GetString());
+        Assert.Equal(new[] { "web-01", "web-02", "web-03" }, hosts.Select(host => host.GetProperty("Host").GetString()).ToArray());
+        Assert.Equal("patched package verified", hosts[1].GetProperty("Evidence").GetString());
+    }
+
+    [Fact]
+    public async Task BulkDispositionUpdateChangesAllRequestedHostsAtomically()
+    {
+        using var database = new SqliteTestDatabase();
+        var first = Finding("web-01", "High", "Active", "500", "CVE-2025-5000");
+        var second = Finding("web-02", "High", "Active", "500", "CVE-2025-5000");
+        database.Context.Vulnerabilities.AddRange(first, second);
+        await database.Context.SaveChangesAsync();
+        var controller = new VulnerabilitiesController(database.Context);
+
+        var response = await controller.UpdateStatuses(new VulnerabilitiesController.BulkStatusUpdateRequest
+        {
+            VulnerabilityIds = [first.ID, second.ID],
+            Status = "Remediated",
+            TriageNote = "Verified by the owner and rescan."
+        }, CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(response);
+        Assert.All(await database.Context.Vulnerabilities.ToListAsync(), finding =>
+        {
+            Assert.Equal("Remediated", finding.Status);
+            Assert.Equal("Verified by the owner and rescan.", finding.TriageNote);
+        });
     }
 
     [Fact]

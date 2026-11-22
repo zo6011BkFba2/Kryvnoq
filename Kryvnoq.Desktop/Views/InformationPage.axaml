@@ -13,6 +13,18 @@
             <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="Padding" Value="{DynamicResource AppCardPadding}"/>
         </Style>
+        <Style Selector="Border.owaspCode">
+            <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.owaspCode TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource AppFocusBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
         <Style Selector="Border.hero">
             <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
@@ -40,9 +52,11 @@
     <DataTemplate x:Key="OwaspTemplate" x:DataType="m:OWASPItem">
       <Border Classes="owasp" Margin="4">
         <StackPanel Spacing="8">
-          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="4">
-            <TextBlock Text="{Binding Code}" FontSize="17" FontWeight="SemiBold"/>
-            <TextBlock Grid.Column="1" Text=" - " FontSize="17"/>
+          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="7">
+            <Border Classes="owaspCode" ToolTip.Tip="OWASP categories group common application-security risks. Imported findings may be related to a category by their scanner metadata; this is guidance, not proof of exploitability.">
+              <TextBlock Text="{Binding Code}" FontSize="13"/>
+            </Border>
+            <TextBlock Grid.Column="1" Text=" - " FontSize="17" VerticalAlignment="Center"/>
             <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="17"
                        FontWeight="SemiBold" TextWrapping="Wrap"/>
           </Grid>

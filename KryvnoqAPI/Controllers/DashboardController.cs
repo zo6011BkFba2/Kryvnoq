@@ -33,7 +33,7 @@ namespace KryvnoqAPI.Controllers
             [FromQuery] string? search = null,
             [FromQuery] string? severity = null,
             [FromQuery] string status = "Active",
-            [FromQuery] string sort = "newest")
+            [FromQuery] string sort = "severity-desc")
         {
             page = Math.Max(page, 1);
             pageSize = Math.Clamp(pageSize, 1, 100);
@@ -41,103 +41,84 @@ namespace KryvnoqAPI.Controllers
                     .Contains(status, StringComparer.OrdinalIgnoreCase))
                 return BadRequest(new { error = "Unsupported disposition filter." });
 
-            var activeVulnerabilities = _db.Vulnerabilities.AsNoTracking()
-                .Where(v => v.Status == null || v.Status == "Open" || v.Status == "Active");
-            var severityGroups = await activeVulnerabilities
-                .AsNoTracking()
-                .GroupBy(v => v.Severity ?? "Unknown")
-                .Select(g => new { Severity = g.Key, Count = g.Count() })
-                .ToListAsync();
+            var rawFindings = await _db.Vulnerabilities.AsNoTracking().ToListAsync();
+            var groups = rawFindings
+                .GroupBy(GetSignature, StringComparer.OrdinalIgnoreCase)
+                .Select(Aggregate)
+                .ToList();
 
+            var activeGroups = groups.Where(item => item.ActiveHostCount > 0).ToList();
             int severe = 0, high = 0, medium = 0, low = 0, info = 0, unknown = 0;
-            foreach (var g in severityGroups)
+            foreach (var finding in activeGroups)
             {
-                var s = (g.Severity ?? string.Empty).Trim();
-                switch (s.ToLowerInvariant())
+                switch (SeverityRank(finding.HighestSeverity))
                 {
-                    case "critical":
-                    case "severe":
-                        severe += g.Count;
-                        break;
-                    case "high":
-                        high += g.Count;
-                        break;
-                    case "medium":
-                        medium += g.Count;
-                        break;
-                    case "low":
-                        low += g.Count;
-                        break;
-                    case "info":
-                    case "information":
-                        info += g.Count;
-                        break;
-                    default:
-                        unknown += g.Count;
-                        break;
+                    case 4: severe++; break;
+                    case 3: high++; break;
+                    case 2: medium++; break;
+                    case 1: low++; break;
+                    case 0: info++; break;
+                    default: unknown++; break;
                 }
             }
 
-            var query = _db.Vulnerabilities.AsNoTracking();
-            query = status.ToLowerInvariant() switch
+            IEnumerable<AggregatedFinding> filtered = groups;
+            filtered = status.ToLowerInvariant() switch
             {
-                "active" => query.Where(v => v.Status == null || v.Status == "Open" || v.Status == "Active"),
-                "remediated" => query.Where(v => v.Status == "Remediated"),
-                "false positive" => query.Where(v => v.Status == "False Positive"),
-                "accepted risk" => query.Where(v => v.Status == "Accepted Risk"),
-                "resolved" => query.Where(v => v.Status == "Resolved"),
-                _ => query
+                "active" => filtered.Where(item => item.ActiveHostCount > 0),
+                "remediated" or "resolved" => filtered.Where(item => item.RemediatedHostCount == item.AffectedHostCount),
+                "false positive" => filtered.Where(item => item.Hosts.Any(host => host.Status == "False Positive")),
+                "accepted risk" => filtered.Where(item => item.Hosts.Any(host => host.Status == "Accepted Risk")),
+                _ => filtered
             };
 
             if (!string.IsNullOrWhiteSpace(search))
             {
                 var term = search.Trim();
-                query = query.Where(v => (v.CVE ?? "").Contains(term) ||
-                                         (v.PluginId ?? "").Contains(term) ||
-                                         (v.PluginName ?? "").Contains(term) ||
-                                         (v.Host ?? "").Contains(term) ||
-                                         (v.Description ?? "").Contains(term) ||
-                                         (v.Evidence ?? "").Contains(term) ||
-                                         (v.Remediation ?? "").Contains(term) ||
-                                         (v.TriageNote ?? "").Contains(term));
+                filtered = filtered.Where(item =>
+                    Contains(item.CVE, term) || Contains(item.PluginId, term) || Contains(item.PluginName, term) ||
+                    Contains(item.Description, term) || Contains(item.Remediation, term) ||
+                    item.Hosts.Any(host => Contains(host.Host, term) || Contains(host.Evidence, term) || Contains(host.TriageNote, term)));
             }
 
             if (!string.IsNullOrWhiteSpace(severity) && !string.Equals(severity, "All", StringComparison.OrdinalIgnoreCase))
             {
                 var requestedSeverity = severity.Trim();
-                if (string.Equals(requestedSeverity, "Severe", StringComparison.OrdinalIgnoreCase))
-                    query = query.Where(v => v.Severity == "Severe" || v.Severity == "Critical");
-                else
-                    query = query.Where(v => v.Severity == requestedSeverity);
+                filtered = string.Equals(requestedSeverity, "Severe", StringComparison.OrdinalIgnoreCase)
+                    ? filtered.Where(item => SeverityRank(item.HighestSeverity) == 4)
+                    : filtered.Where(item => string.Equals(item.HighestSeverity, requestedSeverity, StringComparison.OrdinalIgnoreCase));
             }
 
-            var filteredCount = await query.CountAsync();
-            var orderedQuery = sort.ToLowerInvariant() switch
+            var filteredItems = filtered.ToList();
+            var ordered = sort.ToLowerInvariant() switch
             {
-                "id-asc" => query.OrderBy(v => v.ID),
-                "id-desc" => query.OrderByDescending(v => v.ID),
-                "title-asc" => query.OrderBy(v => v.PluginName ?? v.CVE),
-                "title-desc" => query.OrderByDescending(v => v.PluginName ?? v.CVE),
-                "severity-asc" => query.OrderBy(v => v.Severity),
-                "severity-desc" => query.OrderByDescending(v => v.Severity),
-                "cve-asc" => query.OrderBy(v => v.CVE),
-                "cve-desc" => query.OrderByDescending(v => v.CVE),
-                "plugin-asc" => query.OrderBy(v => v.PluginId),
-                "plugin-desc" => query.OrderByDescending(v => v.PluginId),
-                "status-asc" => query.OrderBy(v => v.Status),
-                "status-desc" => query.OrderByDescending(v => v.Status),
-                "host-asc" => query.OrderBy(v => v.Host),
-                "host-desc" => query.OrderByDescending(v => v.Host),
-                "newest" => query.OrderByDescending(v => v.ID),
+                "id-asc" => filteredItems.OrderBy(item => item.RepresentativeId),
+                "id-desc" => filteredItems.OrderByDescending(item => item.RepresentativeId),
+                "title" or "title-asc" => filteredItems.OrderBy(item => item.PluginName ?? item.CVE),
+                "title-desc" => filteredItems.OrderByDescending(item => item.PluginName ?? item.CVE),
+                "severity-asc" => filteredItems.OrderBy(item => SeverityRank(item.HighestSeverity)),
+                "severity-desc" => filteredItems.OrderByDescending(item => SeverityRank(item.HighestSeverity)),
+                "cve" or "cve-asc" => filteredItems.OrderBy(item => item.CVE),
+                "cve-desc" => filteredItems.OrderByDescending(item => item.CVE),
+                "plugin" or "plugin-asc" => filteredItems.OrderBy(item => item.PluginId),
+                "plugin-desc" => filteredItems.OrderByDescending(item => item.PluginId),
+                "status" or "status-asc" => filteredItems.OrderBy(item => item.AggregateStatus),
+                "status-desc" => filteredItems.OrderByDescending(item => item.AggregateStatus),
+                "hosts-asc" => filteredItems.OrderBy(item => item.AffectedHostCount),
+                "hosts-desc" => filteredItems.OrderByDescending(item => item.AffectedHostCount),
+                "host-asc" => filteredItems.OrderBy(item => item.Host),
+                "host-desc" => filteredItems.OrderByDescending(item => item.Host),
+                "newest" => filteredItems.OrderByDescending(item => item.RepresentativeId),
                 _ => null
             };
-            if (orderedQuery is null)
+            if (ordered is null)
                 return BadRequest(new { error = "Unsupported sort order." });
 
-            var vulnerabilities = await orderedQuery
+            var filteredCount = filteredItems.Count;
+            var vulnerabilities = ordered
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
-                .ToListAsync();
+                .ToList();
 
             return Ok(new
             {
@@ -147,6 +128,74 @@ namespace KryvnoqAPI.Controllers
                 PageSize = pageSize,
                 FilteredCount = filteredCount
             });
+        }
+
+        private static AggregatedFinding Aggregate(IGrouping<string, Vulnerability> group)
+        {
+            var hosts = group
+                .GroupBy(item => item.Host?.Trim() ?? "Unknown host", StringComparer.OrdinalIgnoreCase)
+                .Select(hostGroup =>
+                {
+                    var records = hostGroup.ToList();
+                    var representative = records.OrderByDescending(item => SeverityRank(item.Severity)).First();
+                    return new FindingHost(representative.ID, representative.Host ?? "Unknown host", representative.Severity ?? "Unknown",
+                        EffectiveStatus(representative.Status), JoinEvidence(records.Select(item => item.Evidence)),
+                        records.Select(item => item.TriageNote).FirstOrDefault(note => !string.IsNullOrWhiteSpace(note)));
+                })
+                .OrderBy(item => item.Host, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var source = group.OrderByDescending(item => SeverityRank(item.Severity)).ThenBy(item => item.ID).First();
+            var activeCount = hosts.Count(host => IsActive(host.Status));
+            var remediatedCount = hosts.Count(host => IsRemediated(host.Status));
+            var aggregateStatus = activeCount > 0 && remediatedCount > 0
+                ? $"Partially Remediated ({remediatedCount}/{hosts.Count})"
+                : activeCount > 0 ? "Active"
+                : remediatedCount == hosts.Count ? "Remediated"
+                : hosts.All(host => host.Status == "Accepted Risk") ? "Accepted Risk"
+                : hosts.All(host => host.Status == "False Positive") ? "False Positive"
+                : "In Review";
+
+            return new AggregatedFinding(source.ID, source.ID, source.PluginId, source.PluginName, source.CVE,
+                hosts.MaxBy(host => SeverityRank(host.Severity))?.Severity ?? "Unknown", source.Description, source.Remediation,
+                hosts[0].Host, aggregateStatus, hosts.Count, activeCount, remediatedCount, hosts[0].Evidence,
+                hosts[0].TriageNote, hosts);
+        }
+
+        private static string GetSignature(Vulnerability item)
+        {
+            if (!string.IsNullOrWhiteSpace(item.PluginId)) return $"plugin:{item.PluginId.Trim()}";
+            if (!string.IsNullOrWhiteSpace(item.CVE)) return $"cve:{item.CVE.Trim()}";
+            return $"name:{item.PluginName?.Trim() ?? "unidentified"}";
+        }
+
+        private static string EffectiveStatus(string? status) =>
+            string.IsNullOrWhiteSpace(status) || status == "Open" ? "Active" : status;
+
+        private static bool IsActive(string? status) => status is "Active" or "Open";
+        private static bool IsRemediated(string? status) => status is "Remediated" or "Resolved";
+        private static int SeverityRank(string? severity) => severity?.Trim().ToLowerInvariant() switch
+        {
+            "critical" or "severe" => 4,
+            "high" => 3,
+            "medium" => 2,
+            "low" => 1,
+            "info" or "information" or "informational" => 0,
+            _ => -1
+        };
+
+        private static bool Contains(string? value, string term) => value?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+        private static string JoinEvidence(IEnumerable<string?> evidence) => string.Join("\n\n", evidence
+            .Where(item => !string.IsNullOrWhiteSpace(item)).Distinct(StringComparer.Ordinal));
+
+        public sealed record FindingHost(int Id, string Host, string Severity, string Status, string? Evidence, string? TriageNote);
+        public sealed record AggregatedFinding(
+            int Id, int RepresentativeId, string? PluginId, string? PluginName, string? CVE,
+            string HighestSeverity, string? Description, string? Remediation, string Host, string AggregateStatus,
+            int AffectedHostCount, int ActiveHostCount, int RemediatedHostCount, string? Evidence,
+            string? TriageNote, IReadOnlyList<FindingHost> Hosts)
+        {
+            public string Severity => HighestSeverity;
+            public string Status => AggregateStatus;
         }
 
         // Resolve context by database ID on the server; the client cannot substitute arbitrary finding fields into tutor policy.

@@ -36,6 +36,7 @@ public partial class HomePageViewModel : ViewModelBase
     private bool _isRefreshingTickets;
     private bool _isPersistingSortMode;
     private Ticket? _lastSelectedTicket;
+    private PendingTriageRefresh? _pendingTriageRefresh;
 
     // Keep only the active page in the bound collection; the API owns filtering and paging over large scans.
     public ObservableCollection<Ticket> Tickets { get; } = [];
@@ -114,6 +115,12 @@ public partial class HomePageViewModel : ViewModelBase
     private string _triageNote = "";
 
     [ObservableProperty]
+    private FindingHost? _selectedHostFinding;
+
+    [ObservableProperty]
+    private string _triageScope = "This host only";
+
+    [ObservableProperty]
     private ApiClient.TutorialDto? _relatedLearningTutorial;
 
     [ObservableProperty]
@@ -160,6 +167,7 @@ public partial class HomePageViewModel : ViewModelBase
             OnPropertyChanged(nameof(TutorContextStatusText));
         }
     }
+    public Task RefreshRelatedLearningPreviewAsync() => LoadRelatedLearningPreviewAsync(InspectedTicket);
     // This reflects both the user preference and a valid persisted finding ID, not merely row selection.
     public bool IsVulnerabilityContextAttached =>
         _settings.ChatUsesSelectedVulnerability &&
@@ -175,9 +183,9 @@ public partial class HomePageViewModel : ViewModelBase
         ? "No description supplied."
         : InspectedTicket.Description;
     // Evidence explains what the scan observed; it is deliberately not reused as a suggested fix.
-    public string SelectedEvidence => string.IsNullOrWhiteSpace(InspectedTicket?.Evidence)
-        ? "No scan evidence supplied."
-        : InspectedTicket.Evidence;
+    public string SelectedEvidence => !string.IsNullOrWhiteSpace(SelectedHostFinding?.Evidence)
+        ? SelectedHostFinding.Evidence
+        : string.IsNullOrWhiteSpace(InspectedTicket?.Evidence) ? "No scan evidence supplied." : InspectedTicket.Evidence;
     // Never invent remediation when the vendor supplied no solution field.
     public string SelectedRemediation => string.IsNullOrWhiteSpace(InspectedTicket?.Remediation)
         ? "No vendor remediation supplied"
@@ -185,8 +193,10 @@ public partial class HomePageViewModel : ViewModelBase
     public bool HasRelatedLearningPreview => RelatedLearningTutorial is not null;
     public string RelatedLearningExerciseTitle => RelatedLearningTutorial?.LinkedExercises.FirstOrDefault()?.Title
         ?? "No connected exercise yet";
-    public bool IsRelatedLearningAiGenerateVisible => HasSelectedTicket && !IsRelatedLearningPreviewLoading &&
-        RelatedLearningTutorial?.MatchType is not ("Direct CVE Match" or "Category Match") && !IsGeneratingRelatedModule;
+    public bool IsRelatedLearningAiGenerateVisible => HasSelectedTicket && !IsGeneratingRelatedModule;
+    public bool HasMultipleAffectedHosts => (InspectedTicket?.AffectedHostCount ?? 0) > 1;
+    public string SelectedHostName => SelectedHostFinding?.Host ?? InspectedTicket?.Host ?? "Unknown host";
+    public List<string> TriageScopes => ["This host only", $"All {InspectedTicket?.AffectedHostCount ?? 0} affected hosts"];
     public bool HasRelatedModuleGenerationMessage => !string.IsNullOrWhiteSpace(RelatedModuleGenerationMessage);
     public string IdSortLabel => GetSortLabel("ID", "id");
     public string VulnerabilitySortLabel => GetSortLabel("Vulnerability", "title");
@@ -194,7 +204,7 @@ public partial class HomePageViewModel : ViewModelBase
     public string CveSortLabel => GetSortLabel("CVE", "cve");
     public string PluginSortLabel => GetSortLabel("Plugin ID", "plugin");
     public string StatusSortLabel => GetSortLabel("Status", "status");
-    public string HostSortLabel => GetSortLabel("Host", "host");
+    public string HostSortLabel => GetSortLabel("Affected hosts", "hosts");
 
     partial void OnIsInspectorOpenChanged(bool value) => OnPropertyChanged(nameof(SidePanelWidth));
     partial void OnIsGlobalNotesOpenChanged(bool value) => OnPropertyChanged(nameof(SidePanelWidth));
@@ -245,6 +255,9 @@ public partial class HomePageViewModel : ViewModelBase
     partial void OnSearchTextChanged(string value) => _ = SearchDebouncedAsync();
     partial void OnSelectedTicketChanged(Ticket? value)
     {
+        if (value is not null && _pendingTriageRefresh is { } pending && value.Id != pending.FindingId)
+            _pendingTriageRefresh = null;
+
         if (value is not null)
             _lastSelectedTicket = value;
         else if (!_isRefreshingTickets)
@@ -254,6 +267,9 @@ public partial class HomePageViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedDescription));
         OnPropertyChanged(nameof(SelectedEvidence));
         OnPropertyChanged(nameof(SelectedRemediation));
+        OnPropertyChanged(nameof(HasMultipleAffectedHosts));
+        OnPropertyChanged(nameof(SelectedHostName));
+        OnPropertyChanged(nameof(TriageScopes));
         OnPropertyChanged(nameof(IsVulnerabilityContextAttached));
         OnPropertyChanged(nameof(IsTutorContextUnavailable));
         OnPropertyChanged(nameof(TutorContextStatusText));
@@ -263,6 +279,7 @@ public partial class HomePageViewModel : ViewModelBase
 
         if (value is null)
         {
+            SelectedHostFinding = null;
             HasSelectedTicket = false;
             IsInspectorOpen = false;
             SelectedDisposition = "Active";
@@ -272,7 +289,9 @@ public partial class HomePageViewModel : ViewModelBase
         }
 
         HasSelectedTicket = true;
-        SelectedDisposition = value?.Status switch
+        TriageScope = "This host only";
+        SelectedHostFinding = value.Hosts.FirstOrDefault();
+        SelectedDisposition = (SelectedHostFinding?.Status ?? value.Status) switch
         {
             null or "Open" => "Active",
             "Active" => "Active",
@@ -282,7 +301,7 @@ public partial class HomePageViewModel : ViewModelBase
             "Resolved" => "Resolved",
             _ => "Active"
         };
-        TriageNote = value?.TriageNote ?? "";
+        TriageNote = SelectedHostFinding?.TriageNote ?? value.TriageNote ?? "";
 
         if (!_isRefreshingTickets)
         {
@@ -303,6 +322,23 @@ public partial class HomePageViewModel : ViewModelBase
         }
 
         _ = LoadRelatedLearningPreviewAsync(value);
+    }
+    partial void OnSelectedHostFindingChanged(FindingHost? value)
+    {
+        OnPropertyChanged(nameof(SelectedEvidence));
+        OnPropertyChanged(nameof(SelectedHostName));
+        if (value is null)
+            return;
+        SelectedDisposition = value.Status switch
+        {
+            "Open" => "Active",
+            "Remediated" => "Remediated",
+            "False Positive" => "False Positive",
+            "Accepted Risk" => "Accepted Risk",
+            "Resolved" => "Resolved",
+            _ => "Active"
+        };
+        TriageNote = value.TriageNote ?? "";
     }
     partial void OnRelatedLearningTutorialChanged(ApiClient.TutorialDto? value)
     {
@@ -738,8 +774,10 @@ public partial class HomePageViewModel : ViewModelBase
             "PluginDesc" => "plugin-desc",
             "StatusAsc" => "status-asc",
             "StatusDesc" => "status-desc",
-            "HostAsc" => "host-asc",
-            "HostDesc" => "host-desc",
+            "HostAsc" => "hosts-asc",
+            "HostDesc" => "hosts-desc",
+            "HostsAsc" => "hosts-asc",
+            "HostsDesc" => "hosts-desc",
             _ => "newest"
         };
         PersistSelectedSort();
@@ -757,7 +795,7 @@ public partial class HomePageViewModel : ViewModelBase
             "cve" => "cve",
             "plugin" => "plugin",
             "status" => "status",
-            "host" => "host",
+            "host" or "hosts" => "hosts",
             _ => null
         };
         if (key is null)
@@ -815,28 +853,57 @@ public partial class HomePageViewModel : ViewModelBase
         if (InspectedTicket is null || !int.TryParse(InspectedTicket.Id, out var id))
             return;
 
+        var findingId = InspectedTicket.Id;
+        var inspectorWasOpen = IsInspectorOpen;
+        var disposition = SelectedDisposition;
+        var triageNote = TriageNote;
         BeginIndependentBusyOperation();
         ErrorMessage = "";
         try
         {
-            await _apiClient.UpdateVulnerabilityStatusAsync(id, SelectedDisposition, TriageNote);
+            var updateAllHosts = TriageScope.StartsWith("All ", StringComparison.Ordinal) &&
+                                 InspectedTicket.Hosts.Count > 1;
+            var ids = updateAllHosts
+                ? InspectedTicket.Hosts.Select(host => host.Id).Distinct().ToList()
+                : SelectedHostFinding is { } selectedHost ? [selectedHost.Id] : [id];
+            if (updateAllHosts)
+                await _apiClient.UpdateVulnerabilityStatusesAsync(ids, disposition, triageNote);
+            else
+                await _apiClient.UpdateVulnerabilityStatusAsync(ids[0], disposition, triageNote);
             if (InspectedTicket is { } inspectedTicket)
             {
-                _lastSelectedTicket = inspectedTicket with
+                var selectedHostId = SelectedHostFinding?.Id;
+                var updatedHosts = inspectedTicket.Hosts.Select(host => ids.Contains(host.Id)
+                    ? host with { Status = disposition, TriageNote = triageNote }
+                    : host).ToList();
+                var updatedTicket = inspectedTicket with
                 {
-                    Status = SelectedDisposition,
-                    TriageNote = TriageNote
+                    Status = ids.Count == inspectedTicket.AffectedHostCount ? disposition : inspectedTicket.Status,
+                    TriageNote = triageNote,
+                    Hosts = updatedHosts
                 };
+                _lastSelectedTicket = updatedTicket;
+                if (SelectedTicket?.Id == inspectedTicket.Id)
+                    SelectedTicket = updatedTicket;
+                SelectedHostFinding = updatedHosts.FirstOrDefault(host => host.Id == selectedHostId);
                 OnPropertyChanged(nameof(InspectedTicket));
+                _pendingTriageRefresh = new PendingTriageRefresh(
+                    findingId,
+                    inspectorWasOpen,
+                    selectedHostId,
+                    ids.ToHashSet(),
+                    disposition,
+                    triageNote,
+                    updatedTicket);
             }
             var keepFindingVisible = string.Equals(_statusFilter, "Active", StringComparison.OrdinalIgnoreCase) &&
-                                     !string.Equals(SelectedDisposition, "Active", StringComparison.OrdinalIgnoreCase);
+                                     !string.Equals(disposition, "Active", StringComparison.OrdinalIgnoreCase);
             if (keepFindingVisible)
                 _statusFilter = "All";
             await RefreshAsync();
             StatusMessage = keepFindingVisible
-                ? $"Saved as {SelectedDisposition}. Status filter changed to All to keep this finding visible."
-                : "Triage disposition and note saved.";
+                ? $"Saved as {disposition}. Status filter changed to All to keep this finding visible."
+                : ids.Count > 1 ? $"Updated {ids.Count} affected hosts." : "Triage disposition and note saved.";
         }
         catch (Exception ex)
         {
@@ -903,22 +970,36 @@ public partial class HomePageViewModel : ViewModelBase
         FilteredCount = summary.FilteredCount;
         PageCount = Math.Max(1, (FilteredCount + PageSize - 1) / PageSize);
 
-        _allTickets = summary.Vulnerabilities.Select(v => new Ticket(
-            v.Id.ToString(),
-            v.PluginName ?? v.Cve ?? (string.IsNullOrWhiteSpace(v.PluginId) ? "Unidentified finding" : $"Plugin {v.PluginId}"),
-            v.PluginId,
-            v.PluginName,
-            v.Cve,
-            v.Severity ?? "Unknown",
-            v.Status ?? "Active",
-            v.Host ?? "Unknown host",
-            v.Description,
-            v.Evidence,
-            v.Remediation,
-            v.TriageNote,
-            GetTicketRowPadding())).ToList();
+        _allTickets = summary.Vulnerabilities.Select(v =>
+        {
+            var hosts = v.Hosts.Select(host => new FindingHost(
+                host.Id, host.Host, host.Severity, host.Status, host.Evidence, host.TriageNote)).ToList();
+            var host = hosts.FirstOrDefault()?.Host ?? v.Host ?? "Unknown host";
+            return new Ticket(
+                (v.RepresentativeId > 0 ? v.RepresentativeId : v.Id).ToString(),
+                v.PluginName ?? v.Cve ?? (string.IsNullOrWhiteSpace(v.PluginId) ? "Unidentified finding" : $"Plugin {v.PluginId}"),
+                v.PluginId,
+                v.PluginName,
+                v.Cve,
+                v.HighestSeverity ?? v.Severity ?? "Unknown",
+                v.AggregateStatus ?? v.Status ?? "Active",
+                host,
+                v.Description,
+                v.Evidence,
+                v.Remediation,
+                v.TriageNote,
+                GetTicketRowPadding())
+            {
+                AffectedHostCount = Math.Max(1, v.AffectedHostCount == 0 ? hosts.Count : v.AffectedHostCount),
+                ActiveHostCount = v.ActiveHostCount,
+                RemediatedHostCount = v.RemediatedHostCount,
+                Hosts = hosts
+            };
+        }).ToList();
 
         var selectedTicketId = SelectedTicket?.Id ?? _lastSelectedTicket?.Id;
+        if (_pendingTriageRefresh is { } pendingTriage)
+            selectedTicketId = pendingTriage.FindingId;
         _isRefreshingTickets = true;
         try
         {
@@ -935,10 +1016,63 @@ public partial class HomePageViewModel : ViewModelBase
         }
         IsEmpty = Tickets.Count == 0;
 
+        if (_pendingTriageRefresh is { } pending && pending.FindingId == selectedTicketId)
+        {
+            var selectedIndex = -1;
+            for (var index = 0; index < Tickets.Count; index++)
+            {
+                if (Tickets[index].Id == pending.FindingId)
+                {
+                    selectedIndex = index;
+                    break;
+                }
+            }
+
+            if (selectedIndex >= 0)
+            {
+                var refreshed = Tickets[selectedIndex];
+                var updatedHosts = refreshed.Hosts.Select(host => pending.HostIds.Contains(host.Id)
+                    ? host with { Status = pending.Disposition, TriageNote = pending.TriageNote }
+                    : host).ToList();
+                var allHostsUpdated = updatedHosts.Count == 0 || pending.HostIds.Count >= refreshed.AffectedHostCount;
+                var status = allHostsUpdated ? pending.Disposition : GetAggregateStatusAfterTriage(refreshed, updatedHosts);
+                var updated = refreshed with { Status = status, TriageNote = pending.TriageNote, Hosts = updatedHosts };
+                Tickets[selectedIndex] = updated;
+                var allTicketsIndex = _allTickets.FindIndex(ticket => ticket.Id == pending.FindingId);
+                if (allTicketsIndex >= 0)
+                    _allTickets[allTicketsIndex] = updated;
+
+                SelectedTicket = updated;
+                _lastSelectedTicket = updated;
+                SelectedHostFinding = updatedHosts.FirstOrDefault(host => host.Id == pending.SelectedHostId)
+                    ?? updatedHosts.FirstOrDefault();
+                SelectedDisposition = pending.Disposition;
+                TriageNote = pending.TriageNote;
+                HasSelectedTicket = true;
+                IsInspectorOpen = pending.InspectorWasOpen;
+                OnPropertyChanged(nameof(InspectedTicket));
+                OnPropertyChanged(nameof(SelectedDescription));
+                OnPropertyChanged(nameof(SelectedEvidence));
+                OnPropertyChanged(nameof(SelectedRemediation));
+            }
+            else
+            {
+                _lastSelectedTicket = pending.UpdatedTicket;
+                HasSelectedTicket = true;
+                IsInspectorOpen = pending.InspectorWasOpen;
+                SelectedDisposition = pending.Disposition;
+                TriageNote = pending.TriageNote;
+                OnPropertyChanged(nameof(InspectedTicket));
+                OnPropertyChanged(nameof(SelectedDescription));
+                OnPropertyChanged(nameof(SelectedEvidence));
+                OnPropertyChanged(nameof(SelectedRemediation));
+            }
+        }
+
         if (selectedTicketId is not null && SelectedTicket is null && _lastSelectedTicket is not null)
         {
             HasSelectedTicket = _lastSelectedTicket is not null;
-            IsInspectorOpen = _lastSelectedTicket is not null;
+            IsInspectorOpen = _pendingTriageRefresh?.InspectorWasOpen ?? (_lastSelectedTicket is not null);
             OnPropertyChanged(nameof(InspectedTicket));
             OnPropertyChanged(nameof(SelectedDescription));
             OnPropertyChanged(nameof(SelectedEvidence));
@@ -962,6 +1096,9 @@ public partial class HomePageViewModel : ViewModelBase
             OnPropertyChanged(nameof(IsTutorContextUnavailable));
             OnPropertyChanged(nameof(TutorContextStatusText));
         }
+
+        if (_pendingTriageRefresh?.FindingId == selectedTicketId)
+            _pendingTriageRefresh = null;
 
     }
 
@@ -1073,7 +1210,9 @@ public partial class HomePageViewModel : ViewModelBase
         "Status Z to A" => "status-desc",
         "Host A to Z" => "host-asc",
         "Host Z to A" => "host-desc",
-        _ => "newest"
+        "Affected hosts low to high" => "hosts-asc",
+        "Affected hosts high to low" => "hosts-desc",
+        _ => "severity-desc"
     };
 
     private void PersistSelectedSort()
@@ -1094,7 +1233,9 @@ public partial class HomePageViewModel : ViewModelBase
             "status-desc" => "Status Z to A",
             "host-asc" => "Host A to Z",
             "host-desc" => "Host Z to A",
-            _ => "Newest first"
+            "hosts-asc" => "Affected hosts low to high",
+            "hosts-desc" => "Affected hosts high to low",
+            _ => "Severity high to low"
         };
 
         _isPersistingSortMode = true;
@@ -1116,5 +1257,24 @@ public partial class HomePageViewModel : ViewModelBase
         var direction = _sortMode.EndsWith("-asc", StringComparison.OrdinalIgnoreCase) ? "▼" : "▲";
         return $"{label} {direction}";
     }
+
+    private static string GetAggregateStatusAfterTriage(Ticket refreshed, IReadOnlyList<FindingHost> hosts)
+    {
+        var remediatedCount = hosts.Count(host => host.Status is "Remediated" or "Resolved");
+        if (remediatedCount == hosts.Count && hosts.Count > 0)
+            return "Remediated";
+        if (remediatedCount > 0)
+            return $"Partially Remediated ({remediatedCount}/{hosts.Count})";
+        return refreshed.Status;
+    }
+
+    private sealed record PendingTriageRefresh(
+        string FindingId,
+        bool InspectorWasOpen,
+        int? SelectedHostId,
+        HashSet<int> HostIds,
+        string Disposition,
+        string TriageNote,
+        Ticket UpdatedTicket);
 
 }

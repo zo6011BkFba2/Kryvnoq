@@ -20,6 +20,14 @@
             <SolidColorBrush x:Key="AppSeverityHighBrush" Color="#C2410C"/>
             <SolidColorBrush x:Key="AppSeverityMediumBrush" Color="#854D0E"/>
             <SolidColorBrush x:Key="AppSeverityLowBrush" Color="#15803D"/>
+            <SolidColorBrush x:Key="AppSeverityCriticalTintBrush" Color="#FEE2E2"/>
+            <SolidColorBrush x:Key="AppSeverityHighTintBrush" Color="#FFEDD5"/>
+            <SolidColorBrush x:Key="AppSeverityMediumTintBrush" Color="#FEF9C3"/>
+            <SolidColorBrush x:Key="AppSeverityLowTintBrush" Color="#DCFCE7"/>
+            <SolidColorBrush x:Key="AppInfoTintBrush" Color="#E0F2FE"/>
+            <SolidColorBrush x:Key="AppMixedTintBrush" Color="#EDE9FE"/>
+            <SolidColorBrush x:Key="AppMixedBrush" Color="#7C3AED"/>
+            <SolidColorBrush x:Key="AppNeutralTintBrush" Color="#E2E8F0"/>
             <SolidColorBrush x:Key="AppFocusBrush" Color="#2563EB"/>
             <SolidColorBrush x:Key="AppSelectionBrush" Color="#DBEAFE"/>
             <SolidColorBrush x:Key="AppWarningBrush" Color="#FEF3C7"/>

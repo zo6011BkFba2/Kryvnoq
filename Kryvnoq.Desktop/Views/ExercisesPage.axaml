@@ -4,6 +4,22 @@
 			 xmlns:models="using:Kryvnoq.Desktop.Models"
 			 x:Class="Kryvnoq.Desktop.Views.ExercisesPage"
 			 x:DataType="vm:ExercisesPageViewModel">
+	<UserControl.Resources>
+	  <DataTemplate x:Key="TutorialContentBlockTemplate" x:DataType="models:TutorialContentBlock">
+		<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,2">
+		  <Border Classes="guideStepMarker" IsVisible="{Binding HasMarker}">
+			<TextBlock Text="{Binding Marker}" FontWeight="SemiBold"/>
+		  </Border>
+		  <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="22"
+					 IsVisible="{Binding !IsCallout}"/>
+		  <Border Grid.Column="0" Grid.ColumnSpan="2" Classes="guideCallout"
+				  IsVisible="{Binding IsCallout}">
+			<TextBlock Text="{Binding Text}" TextWrapping="Wrap" LineHeight="22"
+					   AutomationProperties.Name="Technical telemetry or command callout"/>
+		  </Border>
+		</Grid>
+	  </DataTemplate>
+	</UserControl.Resources>
   <UserControl.Styles>
 	<Style Selector="Border.card">
 	  <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
@@ -35,10 +51,69 @@
 	<Style Selector="TextBlock.muted">
 	  <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
 	</Style>
+	<Style Selector="TextBlock.guideSectionHeading">
+	  <Setter Property="FontSize" Value="15"/>
+	  <Setter Property="FontWeight" Value="SemiBold"/>
+	  <Setter Property="Margin" Value="0,5,0,1"/>
+	</Style>
+	<Style Selector="Border.guideStepMarker">
+	  <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
+	  <Setter Property="CornerRadius" Value="5"/>
+	  <Setter Property="Padding" Value="8,3"/>
+	  <Setter Property="VerticalAlignment" Value="Top"/>
+	</Style>
+	<Style Selector="Border.guideCallout">
+	  <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
+	  <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+	  <Setter Property="BorderThickness" Value="1"/>
+	  <Setter Property="CornerRadius" Value="6"/>
+	  <Setter Property="Padding" Value="12,9"/>
+	</Style>
 	<Style Selector="Border.badge">
 	  <Setter Property="Background" Value="{DynamicResource AppInsetBrush}"/>
-	  <Setter Property="CornerRadius" Value="5"/>
+	  <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+	  <Setter Property="BorderThickness" Value="1"/>
+	  <Setter Property="CornerRadius" Value="9"/>
 	  <Setter Property="Padding" Value="{DynamicResource AppBadgePadding}"/>
+	</Style>
+	<Style Selector="Border.badge[Tag=Beginner]">
+	  <Setter Property="Background" Value="{DynamicResource AppSeverityLowTintBrush}"/>
+	  <Setter Property="BorderBrush" Value="{DynamicResource AppSeverityLowBrush}"/>
+	</Style>
+	<Style Selector="Border.badge[Tag=Beginner] TextBlock">
+	  <Setter Property="Foreground" Value="{DynamicResource AppSeverityLowBrush}"/>
+	  <Setter Property="FontWeight" Value="SemiBold"/>
+	</Style>
+	<Style Selector="Border.badge[Tag=Intermediate]">
+	  <Setter Property="Background" Value="{DynamicResource AppSeverityMediumTintBrush}"/>
+	  <Setter Property="BorderBrush" Value="{DynamicResource AppSeverityMediumBrush}"/>
+	</Style>
+	<Style Selector="Border.badge[Tag=Intermediate] TextBlock">
+	  <Setter Property="Foreground" Value="{DynamicResource AppSeverityMediumBrush}"/>
+	  <Setter Property="FontWeight" Value="SemiBold"/>
+	</Style>
+	<Style Selector="Border.badge[Tag=Advanced]">
+	  <Setter Property="Background" Value="{DynamicResource AppSeverityCriticalTintBrush}"/>
+	  <Setter Property="BorderBrush" Value="{DynamicResource AppSeverityCriticalBrush}"/>
+	</Style>
+	<Style Selector="Border.badge[Tag=Advanced] TextBlock">
+	  <Setter Property="Foreground" Value="{DynamicResource AppSeverityCriticalBrush}"/>
+	  <Setter Property="FontWeight" Value="SemiBold"/>
+	</Style>
+	<Style Selector="Border.badge[Tag=Mixed]">
+	  <Setter Property="Background" Value="{DynamicResource AppMixedTintBrush}"/>
+	  <Setter Property="BorderBrush" Value="{DynamicResource AppMixedBrush}"/>
+	</Style>
+	<Style Selector="Border.badge[Tag=Mixed] TextBlock">
+	  <Setter Property="Foreground" Value="{DynamicResource AppMixedBrush}"/>
+	  <Setter Property="FontWeight" Value="SemiBold"/>
+	</Style>
+	<Style Selector="Border.matchBadge">
+	  <Setter Property="Background" Value="{DynamicResource AppSelectionBrush}"/>
+	  <Setter Property="BorderBrush" Value="{DynamicResource AppFocusBrush}"/>
+	</Style>
+	<Style Selector="Border.matchBadge TextBlock">
+	  <Setter Property="Foreground" Value="{DynamicResource AppFocusBrush}"/>
 	</Style>
 	<Style Selector="ListBox.moduleList ListBoxItem:pointerover Border.moduleRow">
 	  <Setter Property="Background" Value="{DynamicResource AppPanelBrush}"/>
@@ -115,7 +190,7 @@
 		</Button.Flyout>
 		</Button>
 	  </Grid>
-		<Grid Grid.Row="1" ColumnDefinitions="130,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+		<Grid Grid.Row="1" ColumnDefinitions="130,*,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
 		<ComboBox ItemsSource="{Binding DifficultyFilters}"
 				SelectedItem="{Binding SelectedDifficulty, Mode=TwoWay}"
 				AutomationProperties.Name="Filter learning modules by exercise difficulty"/>
@@ -127,6 +202,9 @@
 		<Border Grid.Column="2" Classes="badge" VerticalAlignment="Center">
 		  <TextBlock Text="{Binding ModuleCountText}" FontWeight="SemiBold"/>
 		</Border>
+		<Button Grid.Column="3" Content="Show all modules" Command="{Binding ClearModuleFiltersCommand}"
+				IsVisible="{Binding HasActiveModuleFilters}" ToolTip.Tip="Clear the search and difficulty filters"
+				AutomationProperties.Name="Show all training modules"/>
 	</Grid>
 
 	<Grid Grid.Row="2" ColumnDefinitions="320,*" ColumnSpacing="14">
@@ -181,10 +259,14 @@
 					  <TextBlock Grid.Column="1" Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold"
 								 FontSize="{DynamicResource AppRowFontSize}"
 								 AutomationProperties.Name="Training module title"/>
-					  <Border Grid.Column="2" Classes="badge" VerticalAlignment="Top">
-								<TextBlock Text="{Binding Difficulty}" FontSize="{DynamicResource AppBadgeFontSize}"/>
+					  <Border Grid.Column="2" Classes="badge" Tag="{Binding Difficulty}"
+							  HorizontalAlignment="Right" VerticalAlignment="Center" MinWidth="0" Padding="8,3"
+							  ToolTip.Tip="{Binding DifficultyTooltip}">
+								<TextBlock Text="{Binding Difficulty}" FontSize="{DynamicResource AppBadgeFontSize}"
+									   HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" FontWeight="SemiBold"/>
 					  </Border>
-					  <Border Grid.Row="1" Grid.Column="1" Classes="badge" HorizontalAlignment="Left"
+					  <Border Grid.Row="1" Grid.Column="1" Classes="badge matchBadge" Tag="{Binding MatchType}"
+							  HorizontalAlignment="Left" ToolTip.Tip="{Binding MatchTooltip}"
 							  IsVisible="{Binding HasMatchBadge}">
 							<TextBlock Text="{Binding MatchBadge}" FontSize="{DynamicResource AppBadgeFontSize}" FontWeight="SemiBold"/>
 					  </Border>
@@ -340,7 +422,9 @@
 						 AutomationProperties.Name="Learn reference guide"/>
 			  <TextBlock Text="{Binding SelectedModule.TutorialTitle}" FontSize="17" FontWeight="SemiBold"
 						 TextWrapping="Wrap" IsVisible="{Binding SelectedModule.HasTutorial}"/>
-			  <Border Classes="badge" HorizontalAlignment="Left" IsVisible="{Binding SelectedModule.HasMatchBadge}">
+				  <Border Classes="badge matchBadge" HorizontalAlignment="Left" Tag="{Binding SelectedModule.MatchType}"
+						  ToolTip.Tip="{Binding SelectedModule.MatchTooltip}"
+						  IsVisible="{Binding SelectedModule.HasMatchBadge}">
 				<StackPanel Spacing="3">
 				  <TextBlock Text="{Binding SelectedModule.MatchBadge}" FontWeight="SemiBold"
 							 AutomationProperties.Name="Tutorial match type"/>
@@ -351,14 +435,22 @@
 						 IsVisible="{Binding SelectedModule.HasTutorial}"/>
 			  <TextBlock Text="Standalone practice scenario — no linked guide" Classes="muted"
 						 IsVisible="{Binding !SelectedModule.HasTutorial}"/>
-			  <Expander Header="Reference steps" IsExpanded="True"
-						IsVisible="{Binding SelectedModule.HasTutorial}"
-						AutomationProperties.Name="Expand or collapse numbered reference guide steps">
-				<Border Background="{DynamicResource AppInsetBrush}" CornerRadius="6" Padding="12" Margin="0,8,0,0">
-				  <TextBlock Text="{Binding SelectedModule.TutorialInstructions}" TextWrapping="Wrap"
-							 AutomationProperties.Name="Numbered learning instructions"/>
-				</Border>
-			  </Expander>
+			  <Border Background="{DynamicResource AppInsetBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
+					  BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,2,0,0"
+					  IsVisible="{Binding SelectedModule.HasTutorial}">
+				<ItemsControl ItemsSource="{Binding TutorialSections}"
+							  AutomationProperties.Name="Formatted reference guide sections">
+				  <ItemsControl.ItemTemplate>
+					<DataTemplate x:DataType="models:TutorialContentSection">
+					  <StackPanel Spacing="7" Margin="0,0,0,12">
+						<TextBlock Text="{Binding Heading}" Classes="guideSectionHeading" TextWrapping="Wrap"/>
+						<ItemsControl ItemsSource="{Binding Blocks}"
+									  ItemTemplate="{StaticResource TutorialContentBlockTemplate}"/>
+					  </StackPanel>
+					</DataTemplate>
+				  </ItemsControl.ItemTemplate>
+				</ItemsControl>
+			  </Border>
 			</StackPanel>
 		  </Border>
 
@@ -388,8 +480,15 @@
 			  </ItemsControl>
 			  <TextBlock Text="{Binding SelectedExercise.Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
 				<StackPanel Orientation="Horizontal" Spacing="6">
-				<Border Classes="badge"><TextBlock Text="{Binding ExerciseTypeLabel}" FontWeight="SemiBold"/></Border>
-				<Border Classes="badge"><TextBlock Text="{Binding SelectedExercise.Difficulty}"/></Border>
+				<Border Classes="badge matchBadge" ToolTip.Tip="{Binding ExerciseTypeTooltip}">
+				  <TextBlock Text="{Binding ExerciseTypeLabel}" FontWeight="SemiBold"/>
+				</Border>
+				<Border Classes="badge" Tag="{Binding SelectedExercise.Difficulty}"
+						ToolTip.Tip="{Binding SelectedDifficultyTooltip}"
+						HorizontalAlignment="Right" VerticalAlignment="Center" MinWidth="0" Padding="8,3">
+				  <TextBlock Text="{Binding SelectedExercise.Difficulty}" HorizontalAlignment="Center"
+						 VerticalAlignment="Center" TextAlignment="Center" FontWeight="SemiBold"/>
+				</Border>
 				<Border Classes="badge" IsVisible="{Binding IsSelectedExerciseCompleted}"><TextBlock Text="Completed" Foreground="{DynamicResource AppSeverityLowBrush}"/></Border>
 			  </StackPanel>
 			  <TextBlock Text="{Binding SelectedExercise.Scenario}" TextWrapping="Wrap"/>

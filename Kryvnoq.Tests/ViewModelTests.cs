@@ -75,6 +75,73 @@ public sealed class ViewModelTests
     }
 
     [Fact]
+    public async Task SavingTriageKeepsInspectorOpenAndDisplaysSavedValues()
+    {
+        using var userData = new TemporaryUserData();
+        var saved = 0;
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/api/dashboard/summary" => FakeApiHandler.JsonResponse(
+                    DashboardWithFindingAndNote("Active", "Old note")),
+                "/api/vulnerabilities/1/status" when request.Method == HttpMethod.Put =>
+                    SaveAndRespond(() => Interlocked.Exchange(ref saved, 1)),
+                "/api/tutorials" => FakeApiHandler.JsonResponse("{\"tutorials\":[],\"matchNotice\":null}"),
+                _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+            }));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        var viewModel = new HomePageViewModel(api, settings, localDataDirectory: userData.Root);
+        await WaitUntilAsync(() => !viewModel.IsBusy && viewModel.Tickets.Count == 1);
+
+        viewModel.IsChatExpanded = false;
+        viewModel.SelectedTicket = viewModel.Tickets.Single();
+        viewModel.IsInspectorOpen = true;
+        viewModel.SelectedDisposition = "Remediated";
+        viewModel.TriageNote = "Verified after patch deployment.";
+
+        await viewModel.SaveTriageCommand.ExecuteAsync(null);
+        await WaitUntilAsync(() => !viewModel.IsBusy);
+
+        Assert.True(Volatile.Read(ref saved) == 1);
+        Assert.True(viewModel.IsInspectorOpen);
+        Assert.True(viewModel.HasSelectedTicket);
+        Assert.Equal("1", viewModel.SelectedTicket?.Id);
+        Assert.Equal("Remediated", viewModel.SelectedTicket?.Status);
+        Assert.Equal("Verified after patch deployment.", viewModel.SelectedTicket?.TriageNote);
+        Assert.Equal("Remediated", viewModel.InspectedTicket?.Status);
+        Assert.Equal("Verified after patch deployment.", viewModel.TriageNote);
+    }
+
+    [Fact]
+    public void TutorialGuideFormattingSeparatesSectionsStepsAndTechnicalCallouts()
+    {
+        const string instructions = """
+            ## Purpose and scope
+
+            Review the case and establish the affected service.
+
+            ## Investigation workflow
+
+            1. Correlate the request ID with the server audit record.
+            > Telemetry: Compare HTTP status, request ID, and authorization result.
+
+            ### Telemetry cues, pitfalls, and verification
+
+            Review the gathered records against the approved scope before closure.
+            """;
+
+        var sections = TutorialContentFormatter.Parse(instructions);
+
+        Assert.Equal(["Purpose and scope", "Investigation workflow", "Telemetry cues, pitfalls, and verification"],
+            sections.Select(section => section.Heading));
+        Assert.Contains(sections[0].Blocks, block => block.Kind == "Paragraph" && block.Text.Contains("affected service", StringComparison.Ordinal));
+        Assert.Contains(sections[1].Blocks, block => block.IsStep && block.Marker == "1");
+        Assert.Contains(sections[1].Blocks, block => block.IsCallout && block.Text.StartsWith("Telemetry:", StringComparison.Ordinal));
+        Assert.All(sections[2].Blocks, block => Assert.True(block.IsCallout));
+    }
+
+    [Fact]
     public async Task NextPageKeepsInspectedFindingAndTriageNoteOpen()
     {
         using var userData = new TemporaryUserData();
@@ -335,6 +402,43 @@ public sealed class ViewModelTests
     }
 
     [Fact]
+    public async Task LinkedExerciseSwitcherTracksSelectionAcrossExercisesInOneModule()
+    {
+        using var userData = new TemporaryUserData();
+        const string tutorialsJson = """
+            {"tutorials":[{"id":1,"title":"SOC-01 Alert triage","description":"Guide summary","stepByStepInstructions":"Detailed guide","relationalTags":"SOC-01"}],"matchNotice":null}
+            """;
+        const string exercisesJson = """
+            [
+              {"id":"triage-1","tutorialId":1,"relatedTutorialTitle":"SOC-01 Alert triage","title":"Validate the alert","difficulty":"Beginner","scenario":"Review the alert.","question":"What is the first step?","options":[{"text":"Validate source","feedback":"Confirms the signal."},{"text":"Close immediately","feedback":"Leaves the alert unverified."}],"correctAnswer":"Validate source","explanation":"Validate before disposition."},
+              {"id":"triage-2","tutorialId":1,"relatedTutorialTitle":"SOC-01 Alert triage","title":"Correlate telemetry","difficulty":"Beginner","scenario":"Review independent records.","question":"What should be correlated?","options":[{"text":"Request ID","feedback":"Connects source records."},{"text":"Display color","feedback":"Not evidence."}],"correctAnswer":"Request ID","explanation":"Correlate independent evidence."}
+            ]
+            """;
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/api/tutorials" => FakeApiHandler.JsonResponse(tutorialsJson),
+                "/api/exercises" => FakeApiHandler.JsonResponse(exercisesJson),
+                _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+            }));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        var information = new InfomationPageViewModel(api, Path.Combine(userData.Root, "notes.txt"));
+        var viewModel = new ExercisesPageViewModel(api, settings, information, userData.Root);
+        await WaitUntilAsync(() => !viewModel.IsLoading && !information.IsTutorialLoading && viewModel.TrainingModules.Count == 1);
+        viewModel.SelectedModule = viewModel.TrainingModules.Single();
+
+        Assert.True(viewModel.SelectedModule!.HasMultipleExercises);
+        Assert.Equal(2, viewModel.PracticeExerciseChoices.Count);
+        Assert.Equal(viewModel.SelectedExercise?.Id, viewModel.PracticeExerciseChoices.Single(choice => choice.IsSelected).Id);
+        var nextChoice = viewModel.PracticeExerciseChoices.Single(choice => !choice.IsSelected);
+        nextChoice.SelectCommand.Execute(nextChoice.Id);
+
+        Assert.Equal(nextChoice.Id, viewModel.SelectedExercise?.Id);
+        Assert.Equal(nextChoice.Id, viewModel.PracticeExerciseChoices.Single(choice => choice.IsSelected).Id);
+    }
+
+    [Fact]
     public async Task GenerateModuleWithAiCommandAddsAndSelectsTheCreatedModule()
     {
         using var userData = new TemporaryUserData();
@@ -396,6 +500,45 @@ public sealed class ViewModelTests
         Assert.Contains("\"vulnerabilityId\":1", request.Body);
         Assert.Equal(77, generatedTutorialId);
         Assert.Contains("Module generated and saved", viewModel.RelatedModuleGenerationMessage);
+    }
+
+    [Fact]
+    public async Task InspectorSwitchesHostEvidenceAndBulkTriageUpdatesAllInstances()
+    {
+        using var userData = new TemporaryUserData();
+        const string aggregatedDashboard = """
+            {"vulnerabilities":[{"id":1,"representativeId":1,"pluginId":"500","pluginName":"Example","cve":"CVE-2025-5000","highestSeverity":"High","aggregateStatus":"Partially Remediated (1/2)","affectedHostCount":2,"activeHostCount":1,"remediatedHostCount":1,"host":"web-01","description":"Finding description","remediation":"Apply the vendor update","hosts":[{"id":1,"host":"web-01","severity":"High","status":"Active","evidence":"web-01 evidence"},{"id":2,"host":"web-02","severity":"High","status":"Remediated","evidence":"web-02 evidence","triageNote":"Verified"}]}],"counts":{"severe":0,"high":1,"medium":0,"low":0,"info":0,"unknown":0,"total":1},"page":1,"pageSize":50,"filteredCount":1}
+            """;
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            "/api/dashboard/summary" => FakeApiHandler.JsonResponse(aggregatedDashboard),
+            "/api/tutorials" => FakeApiHandler.JsonResponse("{\"tutorials\":[],\"matchNotice\":null}"),
+            "/api/vulnerabilities/bulk-status" when request.Method == HttpMethod.Put =>
+                new HttpResponseMessage(System.Net.HttpStatusCode.OK),
+            _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+        }));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        var viewModel = new HomePageViewModel(api, settings, localDataDirectory: userData.Root);
+        await WaitUntilAsync(() => !viewModel.IsBusy && viewModel.Tickets.Count == 1);
+        viewModel.SelectedTicket = viewModel.Tickets[0];
+
+        Assert.True(viewModel.HasMultipleAffectedHosts);
+        Assert.Equal("web-01 evidence", viewModel.SelectedEvidence);
+        viewModel.SelectedHostFinding = viewModel.SelectedTicket!.Hosts.Single(host => host.Host == "web-02");
+        Assert.Equal("web-02 evidence", viewModel.SelectedEvidence);
+        Assert.Equal("Remediated", viewModel.SelectedDisposition);
+        viewModel.TriageScope = "All affected hosts";
+        viewModel.SelectedDisposition = "Remediated";
+        viewModel.TriageNote = "Verified on every affected host.";
+
+        await viewModel.SaveTriageCommand.ExecuteAsync(null);
+
+        var request = await ReadRequestUntilAsync(handler, item => item.Url.StartsWith("/api/vulnerabilities/bulk-status", StringComparison.Ordinal));
+        Assert.Contains("\"vulnerabilityIds\":[1,2]", request.Body);
+        Assert.Contains("\"status\":\"Remediated\"", request.Body);
+        Assert.Contains("Verified on every affected host.", request.Body);
+        Assert.Contains("2 affected hosts", viewModel.StatusMessage);
     }
 
     [Fact]
@@ -611,6 +754,88 @@ public sealed class ViewModelTests
         Assert.Equal("A05: Injection guide", main.ExercisesVm.SelectedModule.TutorialTitle);
     }
 
+    [Fact]
+    public async Task RelatedLearningKeepsAllModulesVisibleAndSelectsTheCveMatch()
+    {
+        using var userData = new TemporaryUserData();
+        const string allTutorialsJson = """
+            {"tutorials":[
+              {"id":41,"title":"SOC-01 Alert Triage","description":"Triage alerts.","stepByStepInstructions":"Review evidence.","relationalTags":"SOC-01","matchType":"General OWASP Reference","matchReason":"General guidance."},
+              {"id":42,"title":"A05: Injection guide","description":"Keep input separate from query syntax.","stepByStepInstructions":"Use parameters.","relationalTags":"A05,CVE-2026-1234","matchType":"General OWASP Reference","matchReason":"General guidance."}
+            ],"matchNotice":null}
+            """;
+        const string matchedTutorialJson = """
+            {"tutorials":[{"id":42,"title":"A05: Injection guide","description":"Keep input separate from query syntax.","stepByStepInstructions":"Use parameters.","relationalTags":"A05,CVE-2026-1234","matchType":"Direct CVE Match","matchReason":"Tagged with CVE-2026-1234."}],"matchNotice":null}
+            """;
+        const string exercisesJson = """
+            [
+              {"id":"SOC-01","title":"Alert triage","difficulty":"Beginner","scenario":"Review an alert.","question":"What is next?","options":[{"text":"Correlate","feedback":"Uses evidence."},{"text":"Guess","feedback":"Insufficient."}],"correctAnswer":"Correlate","explanation":"Correlate evidence.","tutorialId":41,"relatedTutorialTitle":"SOC-01 Alert Triage"},
+              {"id":"A05","title":"Injection triage","difficulty":"Advanced","scenario":"Review a request.","question":"What is safe?","options":[{"text":"Use parameters","feedback":"Separates data."},{"text":"Concatenate","feedback":"Unsafe."}],"correctAnswer":"Use parameters","explanation":"Parameters are safer.","tutorialId":42,"relatedTutorialTitle":"A05: Injection guide"}
+            ]
+            """;
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/api/tutorials" => FakeApiHandler.JsonResponse(
+                    request.RequestUri.Query.Contains("CVE-2026-1234", StringComparison.OrdinalIgnoreCase) ||
+                    request.RequestUri.Query.Contains("tag=A05", StringComparison.OrdinalIgnoreCase)
+                        ? matchedTutorialJson
+                        : allTutorialsJson),
+                "/api/exercises" => FakeApiHandler.JsonResponse(exercisesJson),
+                _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+            }));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        var information = new InfomationPageViewModel(api, Path.Combine(userData.Root, "notes.txt"));
+        var viewModel = new ExercisesPageViewModel(api, settings, information, userData.Root);
+        await WaitUntilAsync(() => !information.IsTutorialLoading && !viewModel.IsLoading && viewModel.TrainingModules.Count == 2);
+
+        await viewModel.OpenRelatedLearningAsync(CreateFindingTicket());
+        await WaitUntilAsync(() => !information.IsTutorialLoading &&
+                                   viewModel.TrainingModules.Count == 2 &&
+                                   viewModel.SelectedModule?.Key == "tutorial:42");
+
+        Assert.Equal(2, information.Tutorials.Count);
+        Assert.Equal(2, viewModel.TrainingModules.Count);
+        Assert.Equal("Direct CVE Match", viewModel.SelectedModule?.MatchType);
+        Assert.Equal("Tagged with CVE-2026-1234.", viewModel.SelectedModule?.MatchReason);
+    }
+
+    [Fact]
+    public async Task MixedDifficultyFilterKeepsAllExercisesFromMixedModules()
+    {
+        using var userData = new TemporaryUserData();
+        const string tutorialsJson = """
+            {"tutorials":[{"id":42,"title":"A05: Injection guide","description":"Input safety.","stepByStepInstructions":"Use parameters.","relationalTags":"A05"}],"matchNotice":null}
+            """;
+        const string exercisesJson = """
+            [
+              {"id":"A05-B","title":"Beginner injection practice","difficulty":"Beginner","scenario":"Scenario.","question":"Question?","options":[{"text":"Safe","feedback":"Safe."},{"text":"Unsafe","feedback":"Unsafe."}],"correctAnswer":"Safe","explanation":"Explanation.","tutorialId":42},
+              {"id":"A05-A","title":"Advanced injection practice","difficulty":"Advanced","scenario":"Scenario.","question":"Question?","options":[{"text":"Safe","feedback":"Safe."},{"text":"Unsafe","feedback":"Unsafe."}],"correctAnswer":"Safe","explanation":"Explanation.","tutorialId":42},
+              {"id":"SOC-01","title":"Standalone triage","difficulty":"Intermediate","scenario":"Scenario.","question":"Question?","options":[{"text":"Safe","feedback":"Safe."},{"text":"Unsafe","feedback":"Unsafe."}],"correctAnswer":"Safe","explanation":"Explanation."}
+            ]
+            """;
+        var handler = new FakeApiHandler((_, request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/api/tutorials" => FakeApiHandler.JsonResponse(tutorialsJson),
+                "/api/exercises" => FakeApiHandler.JsonResponse(exercisesJson),
+                _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+            }));
+        var api = CreateApiClient(handler);
+        var settings = new SettingsPageViewModel(api, userData.Root);
+        var information = new InfomationPageViewModel(api, Path.Combine(userData.Root, "notes.txt"));
+        var viewModel = new ExercisesPageViewModel(api, settings, information, userData.Root);
+        await WaitUntilAsync(() => !information.IsTutorialLoading && !viewModel.IsLoading && viewModel.TrainingModules.Count > 0);
+
+        viewModel.SelectedDifficulty = "Mixed";
+
+        var module = Assert.Single(viewModel.TrainingModules);
+        Assert.Equal("Mixed", module.Difficulty);
+        Assert.Equal(new[] { "A05-A", "A05-B" }, module.Exercises.Select(exercise => exercise.Id).OrderBy(id => id));
+        Assert.All(module.Exercises, exercise => Assert.Contains(viewModel.Exercises, item => item.Id == exercise.Id));
+    }
+
     private static (ApiClient Api, SettingsPageViewModel Settings) CreateEmptyApiAndSettings(string localDataDirectory)
     {
         var api = CreateApiClient(new FakeApiHandler((_, _, _) => Task.FromResult(
@@ -636,6 +861,10 @@ public sealed class ViewModelTests
 
     private static string DashboardWithFinding(string status) => $$"""
         {"vulnerabilities":[{"id":1,"pluginId":"42","pluginName":"SQL injection","cve":"CVE-2026-1234","severity":"High","status":"{{status}}","host":"training-host"}],"counts":{"severe":0,"high":1,"medium":0,"low":0,"info":0,"unknown":0,"total":1},"page":1,"pageSize":50,"filteredCount":1}
+        """;
+
+    private static string DashboardWithFindingAndNote(string status, string note) => $$"""
+        {"vulnerabilities":[{"id":1,"pluginId":"42","pluginName":"SQL injection","cve":"CVE-2026-1234","severity":"High","status":"{{status}}","host":"training-host","triageNote":"{{note}}"}],"counts":{"severe":0,"high":1,"medium":0,"low":0,"info":0,"unknown":0,"total":1},"page":1,"pageSize":50,"filteredCount":1}
         """;
 
     private const string DashboardPageOne = """

@@ -94,6 +94,23 @@ public sealed class OllamaTutorService : IOllamaTutorService
             Existing module titles (avoid duplicates and substantially overlapping lessons):
             {existing}
             Return an object with a tutorial object (title, description, stepByStepInstructions, relationalTags) and exactly two exercises.
+            The stepByStepInstructions value must be a full-length, in-depth tutorial (roughly 900-1400 words), not a checklist or terse summary.
+            Write it as readable multi-section prose using these exact Markdown headings in this order, each on its own line:
+            ## Purpose and scope
+            ## Evidence to collect
+            ## Investigation workflow
+            ## Common false positives and traps
+            ## Containment and escalation
+            ## Verification and closure
+            Put each heading on its own line, leave a blank line after every heading and between paragraphs, and put each numbered step on its own line.
+            Keep paragraphs concise and scannable rather than combining the whole tutorial into one block. Put especially useful telemetry or safe command examples
+            on separate lines beginning with '> Telemetry:' or '> Command:' so the learning interface can render them as callouts. Do not use code fences.
+            Tailor the explanations to the requested topic and any supplied finding. Explain what each action establishes and why it matters.
+            Name concrete telemetry fields or examples when relevant: Windows Security 4624/4625/4688 and Sysmon Event ID 1/3/11/22,
+            HTTP methods/status codes/request IDs, DNS query/answer/resolver, proxy user-agent/destination/decision, identity-provider MFA/session events,
+            and Nessus plugin ID, CVE, severity, host, plugin_output, and solution. Do not invent unavailable evidence; explain how to handle missing telemetry.
+            Include the false-positive caveats relevant to this topic and define safe, observable evidence required to close or escalate.
+            Recommend only authorized, proportionate, reversible defensive actions; never direct the learner to probe or exploit live targets.
             Each exercise must contain id (may be omitted), title, difficulty (Beginner, Intermediate, or Advanced), scenario, question, exerciseType,
             artifactContent (required for ArtifactAnalysis), options (array of text and educational feedback), correctAnswer, hint, and explanation.
             Use supported exerciseType values: SingleChoice, MultiSelect, OrderedSteps, ArtifactAnalysis.
@@ -119,7 +136,7 @@ public sealed class OllamaTutorService : IOllamaTutorService
 
         try
         {
-            using var response = await _httpClient.PostAsJsonAsync("api/generate", new
+            using HttpResponseMessage response = await _httpClient.PostAsJsonAsync("api/generate", new
             {
                 model = _model,
                 prompt,

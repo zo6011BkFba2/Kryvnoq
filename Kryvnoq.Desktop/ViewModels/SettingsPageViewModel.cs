@@ -34,6 +34,14 @@ namespace Kryvnoq.Desktop.ViewModels
             ["AppSeverityHighBrush"] = ("#C2410C", "#FB923C"),
             ["AppSeverityMediumBrush"] = ("#854D0E", "#FACC15"),
             ["AppSeverityLowBrush"] = ("#15803D", "#4ADE80"),
+            ["AppSeverityCriticalTintBrush"] = ("#FEE2E2", "#3B1519"),
+            ["AppSeverityHighTintBrush"] = ("#FFEDD5", "#3B2012"),
+            ["AppSeverityMediumTintBrush"] = ("#FEF9C3", "#362B12"),
+            ["AppSeverityLowTintBrush"] = ("#DCFCE7", "#133322"),
+            ["AppInfoTintBrush"] = ("#E0F2FE", "#132B3E"),
+            ["AppMixedTintBrush"] = ("#EDE9FE", "#271D45"),
+            ["AppMixedBrush"] = ("#7C3AED", "#A78BFA"),
+            ["AppNeutralTintBrush"] = ("#E2E8F0", "#1E293B"),
             ["AppFocusBrush"] = ("#2563EB", "#38BDF8"),
             ["AppSelectionBrush"] = ("#DBEAFE", "#1E3A5F"),
             ["AppWarningBrush"] = ("#FEF3C7", "#3C341A"),
@@ -53,7 +61,7 @@ namespace Kryvnoq.Desktop.ViewModels
         {
             "Newest first", "ID low to high", "ID high to low", "Title A to Z", "Title Z to A",
             "Severity low to high", "Severity high to low", "Status A to Z", "Status Z to A",
-            "Host A to Z", "Host Z to A", "CVE A to Z", "CVE Z to A",
+            "Host A to Z", "Host Z to A", "Affected hosts low to high", "Affected hosts high to low", "CVE A to Z", "CVE Z to A",
             "Plugin ID low to high", "Plugin ID high to low"
         };
         public List<string> Priority { get; } = new() { "All", "Severe", "High", "Medium", "Low", "Info", "Unknown" };
@@ -66,7 +74,7 @@ namespace Kryvnoq.Desktop.ViewModels
         [ObservableProperty] private string _selectedDensity = "Comfortable";
 
         // Ticket list defaults
-        [ObservableProperty] private string _defaultSort = "Newest first";
+        [ObservableProperty] private string _defaultSort = "Severity high to low";
         [ObservableProperty] private string _defaultPriorityFilter = "All";
         [ObservableProperty] private string _defaultStatusFilter = "All";
         [ObservableProperty] private bool _autoOpenInspectorOnSelect = true;
@@ -311,7 +319,7 @@ namespace Kryvnoq.Desktop.ViewModels
         {
             SelectedTheme = "System";
             SelectedDensity = "Comfortable";
-            DefaultSort = "Newest first";
+            DefaultSort = "Severity high to low";
             DefaultPriorityFilter = "All";
             DefaultStatusFilter = "All";
             AutoOpenInspectorOnSelect = true;

@@ -97,7 +97,7 @@ namespace KryvnoqAPI.Services
             var skippedRows = 0;
             var importedRows = 0;
             var duplicateRows = 0;
-            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var seen = new Dictionary<string, Vulnerability>(StringComparer.Ordinal);
             while (!parser.EndOfData)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -114,7 +114,10 @@ namespace KryvnoqAPI.Services
                 var pluginName = GetField(fields, headerMap, "pluginname", "name");
                 var description = GetField(fields, headerMap, "description") ?? GetField(fields, headerMap, "synopsis");
                 // plugin_output is what the scanner observed; never present it as a vendor fix when solution is absent.
-                var evidence = GetField(fields, headerMap, "pluginoutput");
+                var evidence = FormatEvidence(
+                    GetField(fields, headerMap, "pluginoutput"),
+                    GetField(fields, headerMap, "port"),
+                    GetField(fields, headerMap, "protocol"));
                 var remediationValue = GetField(fields, headerMap, "solution", "remediation");
                 var remediation = IsUnavailableValue(remediationValue) ? null : remediationValue;
 
@@ -163,7 +166,7 @@ namespace KryvnoqAPI.Services
         {
             var vulnerabilities = new List<Vulnerability>();
             const int batchSize = 200;
-            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var seen = new Dictionary<string, Vulnerability>(StringComparer.Ordinal);
             var parsedRows = 0;
             var skippedRows = 0;
             var importedRows = 0;
@@ -268,6 +271,7 @@ namespace KryvnoqAPI.Services
                             var evidence = outputElem is not null && !IsUnavailableValue(outputElem.Value)
                                 ? outputElem.Value.Trim()
                                 : null;
+                            evidence = FormatEvidence(evidence, (string?)item.Attribute("port"), (string?)item.Attribute("protocol"));
 
                             var vuln = new Vulnerability
                             {
@@ -332,21 +336,25 @@ namespace KryvnoqAPI.Services
         private async Task<(int ImportedRows, int DuplicateRows)> SaveBatchAsync(
             IReadOnlyCollection<Vulnerability> vulnerabilities,
             bool persist,
-            HashSet<string> seen,
+            Dictionary<string, Vulnerability> seen,
             CancellationToken cancellationToken)
         {
             var hosts = vulnerabilities
                 .Select(v => (v.Host ?? string.Empty).Trim().ToUpperInvariant())
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
-            var existing = await _db.Vulnerabilities.AsNoTracking()
+            var existingQuery = _db.Vulnerabilities
                 .Where(v => hosts.Contains((v.Host ?? string.Empty).Trim().ToUpper()))
-                .ToListAsync(cancellationToken);
+                .AsQueryable();
+            if (!persist)
+                existingQuery = existingQuery.AsNoTracking();
+            var existing = await existingQuery.ToListAsync(cancellationToken);
             // Limit the database lookup to hosts in this batch, then compare canonical keys rather than display text.
-            var existingKeys = new HashSet<string>(
-                existing.Select(v => Vulnerability.CreateDeduplicationKey(v.Host, v.PluginId, v.CVE)),
+            var existingByKey = existing.ToDictionary(
+                v => Vulnerability.CreateDeduplicationKey(v.Host, v.PluginId, v.CVE),
                 StringComparer.Ordinal);
             var toAdd = new List<Vulnerability>();
+            var hasExistingUpdates = false;
             var duplicateRows = 0;
             foreach (var vulnerability in vulnerabilities)
             {
@@ -354,24 +362,94 @@ namespace KryvnoqAPI.Services
                     vulnerability.Host,
                     vulnerability.PluginId,
                     vulnerability.CVE);
-                // Keep seen across all batches so duplicates later in the same file are caught before database commit.
-                if (existingKeys.Contains(key) || !seen.Add(key))
+                if (seen.TryGetValue(key, out var previouslySeen))
                 {
+                    previouslySeen.Evidence = MergeEvidence(previouslySeen.Evidence, vulnerability.Evidence);
+                    if (persist)
+                        RefreshScannerMetadata(previouslySeen, vulnerability, includeEvidence: false);
                     duplicateRows++;
                     continue;
                 }
 
                 vulnerability.DeduplicationKey = key;
-                toAdd.Add(vulnerability);
+                if (existingByKey.TryGetValue(key, out var existingFinding))
+                {
+                    if (persist)
+                        hasExistingUpdates |= RefreshScannerMetadata(existingFinding, vulnerability);
+                    seen.Add(key, existingFinding);
+                    duplicateRows++;
+                }
+                else
+                {
+                    toAdd.Add(vulnerability);
+                    seen.Add(key, vulnerability);
+                }
             }
 
             if (persist && toAdd.Count > 0)
-            {
                 await _db.Vulnerabilities.AddRangeAsync(toAdd, cancellationToken);
+            if (persist && (toAdd.Count > 0 || hasExistingUpdates))
                 await _db.SaveChangesAsync(cancellationToken);
-            }
 
             return (toAdd.Count, duplicateRows);
+        }
+
+        private static bool RefreshScannerMetadata(Vulnerability existing, Vulnerability incoming, bool includeEvidence = true)
+        {
+            var changed = false;
+            changed |= ReplaceWhenAvailable(existing.PluginName, incoming.PluginName, value => existing.PluginName = value);
+            changed |= ReplaceWhenAvailable(existing.Description, incoming.Description, value => existing.Description = value);
+            if (incoming.Remediation is null && existing.Remediation is not null)
+            {
+                existing.Remediation = null;
+                changed = true;
+            }
+            else
+            {
+                changed |= ReplaceWhenAvailable(existing.Remediation, incoming.Remediation, value => existing.Remediation = value);
+            }
+            changed |= ReplaceWhenAvailable(existing.Severity, incoming.Severity, value => existing.Severity = value);
+            if (includeEvidence)
+                changed |= ReplaceWhenAvailable(existing.Evidence, incoming.Evidence, value => existing.Evidence = value);
+            if (string.Equals(existing.Status, "Remediated", StringComparison.OrdinalIgnoreCase))
+            {
+                existing.Status = "Active";
+                changed = true;
+            }
+            return changed;
+        }
+
+        private static bool ReplaceWhenAvailable(string? current, string? incoming, Action<string> assign)
+        {
+            if (string.IsNullOrWhiteSpace(incoming) || string.Equals(current, incoming, StringComparison.Ordinal))
+                return false;
+            assign(incoming.Trim());
+            return true;
+        }
+
+        private static string? MergeEvidence(string? existing, string? incoming)
+        {
+            if (string.IsNullOrWhiteSpace(incoming))
+                return existing;
+            var entries = (existing ?? string.Empty).Split("\n\n", StringSplitOptions.RemoveEmptyEntries)
+                .Concat(incoming.Split("\n\n", StringSplitOptions.RemoveEmptyEntries))
+                .Select(value => value.Trim())
+                .Where(value => value.Length > 0)
+                .Distinct(StringComparer.Ordinal);
+            return string.Join("\n\n", entries);
+        }
+
+        private static string? FormatEvidence(string? evidence, string? port, string? protocol)
+        {
+            if (string.IsNullOrWhiteSpace(evidence))
+                return null;
+            var endpoint = new[]
+            {
+                string.IsNullOrWhiteSpace(port) ? null : $"port {port.Trim()}",
+                string.IsNullOrWhiteSpace(protocol) ? null : protocol.Trim().ToLowerInvariant()
+            };
+            var label = string.Join('/', endpoint.Where(value => value is not null));
+            return label.Length == 0 ? evidence.Trim() : $"[{label}]\n{evidence.Trim()}";
         }
 
         private static bool HasHeader(IReadOnlyDictionary<string, int> headers, params string[] aliases) =>

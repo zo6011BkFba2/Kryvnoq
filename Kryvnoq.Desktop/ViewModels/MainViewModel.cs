@@ -33,10 +33,10 @@ public partial class MainViewModel : ViewModelBase
         SettingsVm.DeveloperDataChanged += OnDeveloperDataChanged;
         SettingsVm.TrainingContentChanged += OnTrainingContentChanged;
         // Keep the cross-tab shortcut here so Home remains independent of the Information page implementation.
-        HomeVm.ViewRelatedTutorialsRequested += ticket =>
+        HomeVm.ViewRelatedTutorialsRequested += async ticket =>
         {
-            ExercisesVm.OpenRelatedLearning(ticket);
             CurrentPage = "Exercises";
+            await ExercisesVm.OpenRelatedLearningAsync(ticket);
         };
         HomeVm.GeneratedTrainingModule += OnGeneratedTrainingModule;
     }
@@ -49,7 +49,11 @@ public partial class MainViewModel : ViewModelBase
         CurrentPage = "Exercises";
     }
 
-    private void OnTrainingContentChanged(object? sender, System.EventArgs e) => _ = ExercisesVm.ReloadContentAsync();
+    private async void OnTrainingContentChanged(object? sender, System.EventArgs e)
+    {
+        await ExercisesVm.ReloadContentAsync();
+        await HomeVm.RefreshRelatedLearningPreviewAsync();
+    }
 
     private async Task RefreshDeveloperDataAsync()
     {
