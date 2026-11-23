@@ -1,0 +1,228 @@
+,
+    {
+      "id": "A01-2025-SC-02",
+      "tutorialTitle": "A01:2025 Broken Access Control — Authorization Triage",
+      "title": "Validate suspected cross-tenant access",
+      "difficulty": "Intermediate",
+      "exerciseType": "SingleChoice",
+      "scenario": "An application alert reports a successful request for an invoice belonging to another tenant. The audit record includes a request ID, authenticated subject, tenant claim, and response status 200; no response body was retained.",
+      "question": "What is the best next validation action?",
+      "options": [
+        {
+          "text": "Correlate the request ID with server-side authorization and data-access audit events, then establish the resource owner and tenant policy.",
+          "feedback": "This tests whether protected data was actually returned and whether the identity crossed a documented boundary."
+        },
+        {
+          "text": "Treat status 200 as proof of data exposure and notify all customers immediately.",
+          "feedback": "A successful HTTP status alone does not establish which data was returned or whether the request was authorized."
+        },
+        {
+          "text": "Dismiss the alert because invoice identifiers are not secrets.",
+          "feedback": "Opaque identifiers do not replace server-side authorization; cross-tenant access must be validated."
+        }
+      ],
+      "correctAnswer": "Correlate the request ID with server-side authorization and data-access audit events, then establish the resource owner and tenant policy.",
+      "hint": "Distinguish a successful request from confirmed unauthorized data access.",
+      "explanation": "Use the correlation ID to inspect authorization decisions and returned-resource audit evidence. Preserve scope and escalate only after the tenant boundary and access outcome are established."
+    },
+    {
+      "id": "A03-2025-AA-02",
+      "tutorialTitle": "A03:2025 Software Supply Chain Failures — Component Response",
+      "title": "Analyze an unexpected build dependency",
+      "difficulty": "Advanced",
+      "exerciseType": "ArtifactAnalysis",
+      "artifactContent": "build_id=release-4821\nrepository=payments-service\nlockfile_sha256=7f2a...\npackage=lib-example@4.2.1\nsource_registry=registry.internal.example\nsignature=missing\nprovenance_attestation=not_found\ndeploy_time=2025-10-12T18:42:11Z",
+      "scenario": "A release-monitoring rule flags a production dependency whose version is within an advisory's affected range. The build record does not show a provenance attestation.",
+      "question": "Which conclusion and next step are most defensible?",
+      "options": [
+        {
+          "text": "Treat the record as a lead; verify the advisory range and compare the lockfile, approved registry, and build provenance with the release owner.",
+          "feedback": "This corroborates the component identity and provenance without assuming compromise from one missing field."
+        },
+        {
+          "text": "Declare the package malicious because its signature field is missing.",
+          "feedback": "Missing signature or attestation is a gap to investigate, not proof of malicious code."
+        },
+        {
+          "text": "Immediately remove the dependency from every environment without checking service impact.",
+          "feedback": "Uncoordinated removal can cause outages; prioritize with the owner and use an approved mitigation plan."
+        }
+      ],
+      "correctAnswer": "Treat the record as a lead; verify the advisory range and compare the lockfile, approved registry, and build provenance with the release owner.",
+      "hint": "A provenance gap is an indicator to validate, not a verdict.",
+      "explanation": "Confirm affected version and artifact identity against trusted records, determine deployed scope, then coordinate a supported update or mitigation with the service owner."
+    },
+    {
+      "id": "A05-2025-MS-02",
+      "tutorialTitle": "A05:2025 Injection — Safe Alert Validation",
+      "title": "Separate blocked probes from confirmed impact",
+      "difficulty": "Intermediate",
+      "exerciseType": "MultiSelect",
+      "scenario": "A WAF records several rejected requests containing suspicious input. Application logs show HTTP 403 responses and no correlated database errors, but one request ID is missing from the application trace.",
+      "question": "Select all sound analyst actions.",
+      "options": [
+        {
+          "text": "Correlate WAF request IDs, application traces, response codes, and time windows to determine whether any request reached processing logic.",
+          "feedback": "Cross-layer correlation distinguishes blocked traffic from requests that reached the application."
+        },
+        {
+          "text": "Treat the missing trace as a telemetry gap and ask the service owner to verify logging health for that interval.",
+          "feedback": "A missing event limits confidence and should be investigated rather than interpreted as proof of success or compromise."
+        },
+        {
+          "text": "Replay the suspicious request against the production endpoint to see what happens.",
+          "feedback": "Replaying payloads against a live service is unsafe and is not required for defensive validation."
+        },
+        {
+          "text": "Preserve the alert records and escalate confirmed unsafe processing or data impact through the approved incident process.",
+          "feedback": "Preservation and evidence-based escalation support a proportionate response."
+        }
+      ],
+      "correctAnswer": "Correlate WAF request IDs, application traces, response codes, and time windows to determine whether any request reached processing logic. || Treat the missing trace as a telemetry gap and ask the service owner to verify logging health for that interval. || Preserve the alert records and escalate confirmed unsafe processing or data impact through the approved incident process.",
+      "hint": "Confirm what reached the application and account explicitly for missing telemetry.",
+      "explanation": "A WAF block and HTTP 403 are useful but not conclusive without correlated application evidence. Never replay requests against production; document uncertainty and verify the logging gap."
+    },
+    {
+      "id": "A07-2025-SC-02",
+      "tutorialTitle": "A07:2025 Authentication Failures — Account Takeover Triage",
+      "title": "Correlate a suspicious identity session",
+      "difficulty": "Advanced",
+      "exerciseType": "SingleChoice",
+      "scenario": "An identity provider records repeated MFA denials followed by a successful sign-in. A new refresh token was issued from a new device, while the account owner has not yet responded.",
+      "question": "What should the analyst do next?",
+      "options": [
+        {
+          "text": "Correlate provider event IDs, MFA outcomes, session/token issuance, device and source context, then contact the user through a trusted channel and follow the approved containment authority.",
+          "feedback": "This establishes whether a valid session may exist and enables scoped response based on evidence."
+        },
+        {
+          "text": "Approve a new MFA prompt to test whether the user recognizes it.",
+          "feedback": "Approving an unexpected prompt can enable unauthorized access and is not a safe verification method."
+        },
+        {
+          "text": "Assume the account is compromised and disable every account sharing the same network address.",
+          "feedback": "Shared egress and NAT can implicate unrelated users; verify scope and use proportionate identity controls."
+        }
+      ],
+      "correctAnswer": "Correlate provider event IDs, MFA outcomes, session/token issuance, device and source context, then contact the user through a trusted channel and follow the approved containment authority.",
+      "hint": "Correlate the authentication sequence and confirm through a trusted channel before scoped account actions.",
+      "explanation": "Repeated MFA denials followed by token issuance are concerning but need identity-context validation. If compromise is credible, revoke the affected session and reset credentials through approved procedures."
+    },
+    {
+      "id": "SOC-01-OS-02",
+      "tutorialTitle": "SOC-01 Alert Triage — Signal, Scope, and Priority",
+      "title": "Sequence a defensible alert assessment",
+      "difficulty": "Beginner",
+      "exerciseType": "OrderedSteps",
+      "scenario": "A medium-confidence alert identifies unusual outbound traffic from a production endpoint. The asset owner and expected network dependencies are available in inventory.",
+      "question": "Arrange the analyst workflow from initial validation to documented disposition.",
+      "options": [
+        {
+          "text": "Validate alert time, source fields, rule version, and endpoint identity against authoritative inventory.",
+          "feedback": "This ensures the signal refers to the correct event and asset."
+        },
+        {
+          "text": "Correlate relevant DNS, proxy, endpoint, and identity events in a narrow time window.",
+          "feedback": "Independent telemetry adds context and helps separate facts from assumptions."
+        },
+        {
+          "text": "Assess impact, confidence, and business criticality separately, recording uncertainty and what evidence would change the assessment.",
+          "feedback": "Separating confidence from impact prevents unsupported severity decisions."
+        },
+        {
+          "text": "Record the disposition, accountable owner, next action, and review time with the supporting evidence.",
+          "feedback": "A traceable handoff makes the outcome actionable and reviewable."
+        }
+      ],
+      "correctAnswer": "Validate alert time, source fields, rule version, and endpoint identity against authoritative inventory. || Correlate relevant DNS, proxy, endpoint, and identity events in a narrow time window. || Assess impact, confidence, and business criticality separately, recording uncertainty and what evidence would change the assessment. || Record the disposition, accountable owner, next action, and review time with the supporting evidence.",
+      "hint": "Confirm the alert first, enrich it, assess it explicitly, and leave an actionable record.",
+      "explanation": "A defensible triage process validates source data, correlates independent evidence, distinguishes confidence from impact, and documents the decision and follow-up."
+    },
+    {
+      "id": "SOC-02-MS-02",
+      "tutorialTitle": "SOC-02 Endpoint Investigation — Process and Persistence",
+      "title": "Corroborate an endpoint process alert",
+      "difficulty": "Intermediate",
+      "exerciseType": "MultiSelect",
+      "scenario": "EDR flags an unsigned process spawned by a signed updater. The command line is unusual, but the device is undergoing an approved software rollout.",
+      "question": "Select all evidence that should be correlated before concluding the process is malicious.",
+      "options": [
+        {
+          "text": "Review process ancestry, command line, signer, hash, file origin, and EDR sensor health.",
+          "feedback": "Process context and telemetry reliability are essential to interpret the alert."
+        },
+        {
+          "text": "Check deployment/change records and compare the file hash and version with the approved package.",
+          "feedback": "A valid rollout can explain unusual process activity, but its artifact should still be verified."
+        },
+        {
+          "text": "Correlate nearby file, service, scheduled-task, registry, and network events with timestamps.",
+          "feedback": "Related telemetry helps determine whether the process created persistence or communicated unexpectedly."
+        },
+        {
+          "text": "Run the suspicious executable on the production endpoint to observe its behavior.",
+          "feedback": "Executing a potentially unsafe file on a production host can cause harm and contaminate evidence."
+        }
+      ],
+      "correctAnswer": "Review process ancestry, command line, signer, hash, file origin, and EDR sensor health. || Check deployment/change records and compare the file hash and version with the approved package. || Correlate nearby file, service, scheduled-task, registry, and network events with timestamps.",
+      "hint": "Use independent endpoint and change-management evidence; do not execute the file.",
+      "explanation": "An unsigned child process can be suspicious or part of a legitimate update. Verify provenance and correlate endpoint events before escalating or requesting authorized containment."
+    },
+    {
+      "id": "SOC-04-AA-02",
+      "tutorialTitle": "SOC-04 Phishing Triage — Message and Identity Evidence",
+      "title": "Analyze sender alignment and recipient scope",
+      "difficulty": "Intermediate",
+      "exerciseType": "ArtifactAnalysis",
+      "artifactContent": "From: Payroll Team <payroll@example-payments.test>\nReturn-Path: bounce@mailer.example.test\nReceived: from relay.example.test by mx.corp.test; Tue, 21 Oct 2025 09:14:00 +0000\nAuthentication-Results: mx.corp.test; spf=pass smtp.mailfrom=mailer.example.test; dkim=fail header.d=example-payments.test; dmarc=fail header.from=example-payments.test\nMessage-ID: <training-482@example.test>\nX-Original-Recipient: analyst@example.test",
+      "scenario": "A user reports an unexpected payroll message. The sanitized headers show a visible sender domain that differs from the envelope sender, and authentication checks are inconsistent.",
+      "question": "What is the most responsible next investigation step?",
+      "options": [
+        {
+          "text": "Preserve the original message and correlate Message-ID and recipients in approved mail telemetry; inspect sender alignment and URL metadata in approved isolated tools.",
+          "feedback": "Preservation and scoped mail telemetry determine exposure without interacting with suspicious content unsafely."
+        },
+        {
+          "text": "Trust the message because SPF passed and click the link to confirm the destination.",
+          "feedback": "SPF validates only one domain path; DKIM and DMARC failures and sender alignment still matter. Do not click suspicious links."
+        },
+        {
+          "text": "Delete the reported message and close the case because only one recipient is shown.",
+          "feedback": "The header's recipient field is not a complete scope assessment; search mail telemetry for other recipients."
+        }
+      ],
+      "correctAnswer": "Preserve the original message and correlate Message-ID and recipients in approved mail telemetry; inspect sender alignment and URL metadata in approved isolated tools.",
+      "hint": "Preserve the message, assess authentication together, and establish recipient scope safely.",
+      "explanation": "A passing SPF result does not override DKIM/DMARC failures. Preserve the message, search by Message-ID, safely assess URLs, and correlate recipient interaction with identity or endpoint events."
+    },
+    {
+      "id": "SOC-06-MS-02",
+      "tutorialTitle": "SOC-06 Vulnerability Validation — Scanner Finding to Owner Action",
+      "title": "Validate a Nessus finding across hosts",
+      "difficulty": "Advanced",
+      "exerciseType": "MultiSelect",
+      "artifactContent": "Host: web-02.example.test\nPlugin ID: 123456\nCVE: CVE-2025-12345\nSeverity: High\nplugin_output: Detected package version 4.2.1 on TCP/8443; banner observed during authenticated scan.\nsolution: Upgrade to vendor-supported version 4.2.4 or later after compatibility review.",
+      "scenario": "A second host has the same plugin and CVE, but its plugin_output reports package version 4.2.4. The owner says the patch was deployed last week; no verification scan is attached.",
+      "question": "Select all appropriate validation and triage actions.",
+      "options": [
+        {
+          "text": "Keep host-specific status and evidence separate; verify web-02's installed version through an approved inventory or package source.",
+          "feedback": "One host's remediation does not establish the state of another host, and scanner output should be corroborated."
+        },
+        {
+          "text": "Compare scan time, plugin ID, CVE, severity, host and port context, and the vendor solution before deciding whether the finding remains applicable.",
+          "feedback": "These fields establish what was detected and which vendor guidance applies."
+        },
+        {
+          "text": "Mark every host remediated because the first host's deployment was successful.",
+          "feedback": "Remediation status is per host; a change on one system cannot prove rollout completion elsewhere."
+        },
+        {
+          "text": "Request a targeted rescan or equivalent approved verification evidence, then document the owner decision and remaining risk.",
+          "feedback": "A rescan or reliable alternative provides evidence for closure without relying only on an assertion."
+        }
+      ],
+      "correctAnswer": "Keep host-specific status and evidence separate; verify web-02's installed version through an approved inventory or package source. || Compare scan time, plugin ID, CVE, severity, host and port context, and the vendor solution before deciding whether the finding remains applicable. || Request a targeted rescan or equivalent approved verification evidence, then document the owner decision and remaining risk.",
+      "hint": "Validate the individual host and keep scanner evidence distinct from the vendor fix and owner claim.",
+      "explanation": "A Nessus finding is host-specific. Validate current package state, interpret the plugin output and solution separately, and close only with a rescan or equivalent observable evidence."
+    }

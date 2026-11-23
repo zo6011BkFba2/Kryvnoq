@@ -325,7 +325,7 @@
               <DoubleTransition Property="Opacity" Duration="0:0:0.18"/>
             </Transitions>
           </Setter>
-          <Style.Animations>
+          <!--<Style.Animations>
             <Animation Duration="0:0:0.18">
               <KeyFrame Cue="0%">
                 <Setter Property="Opacity" Value="0"/>
@@ -336,7 +336,7 @@
                 <Setter Property="TranslateTransform.Y" Value="0"/>
               </KeyFrame>
             </Animation>
-          </Style.Animations>
+          </Style.Animations>-->
        </Style>
        <Style Selector="Border.bubble TextBlock">
           <Setter Property="Foreground" Value="{DynamicResource AppChatBubbleTextBrush}"/>
