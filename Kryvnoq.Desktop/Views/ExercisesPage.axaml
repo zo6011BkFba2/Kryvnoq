@@ -164,11 +164,11 @@
 		<TextBlock Text="Learn &amp; Practice" FontSize="22" FontWeight="SemiBold"/>
 		<TextBlock Text="Study a guide, then apply it to a realistic scenario." Classes="muted" FontSize="12"/>
 	  </StackPanel>
-		<Button Grid.Column="1" Command="{Binding ToggleAiGeneratorCommand}"
+		<!--<Button Grid.Column="1" Command="{Binding ToggleAiGeneratorCommand}"
 				ToolTip.Tip="Generate a new local AI learning module"
 				AutomationProperties.Name="Generate a training module with AI">
 		  <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="M12,2 L13.8,9.2 L21,11 L13.8,12.8 L12,20 L10.2,12.8 L3,11 L10.2,9.2 Z" Width="15" Height="15" Foreground="{DynamicResource AppFocusBrush}"/><TextBlock Text="Generate with AI"/></StackPanel>
-		</Button>
+		</Button>-->
 		<Button Grid.Column="2" ToolTip.Tip="Add, edit, import, or delete training modules"
 				AutomationProperties.Name="Manage training content">
 		  <Button.Content><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="M4,5 L20,5 L20,17 L13,17 L9,21 L9,17 L4,17 Z M8,9 L16,9 M8,13 L14,13" Width="15" Height="15" Foreground="{DynamicResource AppTextBrush}"/><TextBlock Text="Manage Content ▾"/></StackPanel></Button.Content>
