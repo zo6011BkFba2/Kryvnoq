@@ -62,6 +62,14 @@ try {
 	Get-ChildItem -LiteralPath $packageDirectory -File -Recurse -Filter 'app.db*' |
 		Remove-Item -Force
 
+	$modelfileSource = Join-Path $repositoryRoot 'Ollama\Modelfile'
+	if (-not (Test-Path -LiteralPath $modelfileSource -PathType Leaf)) {
+		throw "Required Ollama Modelfile was not found at: $modelfileSource"
+	}
+	$ollamaPackageDirectory = Join-Path $packageDirectory 'Ollama'
+	New-Item -ItemType Directory -Path $ollamaPackageDirectory -Force | Out-Null
+	Copy-Item -LiteralPath $modelfileSource -Destination (Join-Path $ollamaPackageDirectory 'Modelfile') -Force
+
 	$packageReadme = @'
 Kryvnoq for Windows
 
@@ -75,6 +83,8 @@ The package does not include a development database or development tools.
 
 The AI tutor is optional and requires a separately installed local Ollama service.
 Kryvnoq uses http://localhost:11434 and the configured Gemma model by default.
+To create the local model from the bundled Modelfile, run:
+ollama create gemma4-optimized -f .\Ollama\Modelfile
 
 Kryvnoq's API listens only on this computer at 127.0.0.1:5102. Do not change this
 binding or expose the API to a network: the application does not configure user login.
